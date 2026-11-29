@@ -6,6 +6,39 @@ Entries describe what changed for someone using the app. Internal refactoring,
 test and CI work is left out unless it changed behaviour. Dates are release
 dates; the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## 1.1.28 — 2026-11-29
+
+### Added
+
+- **Stop the sessions on quitting, as a restart would.** Quitting with sessions
+  running on this computer asks what to do with them: stop them and quit, quit and
+  leave them running, or cancel — and the answer can be remembered (Settings → On
+  quitting). Stopped ones come back exactly as after a restart: the next launch
+  offers to reopen them, with the tabs that were running. Sessions on servers keep
+  running, and so do the projects another window has open.
+- **Tidy copied text.** Claude Code and Codex wrap their own output at the pane's
+  width with real line breaks and put a margin in front of every line, so a copied
+  answer used to arrive broken into screen-wide lines with spaces in front. Copying
+  now joins those lines and removes the margin, keeping lists, headings, code
+  indentation and frames as they are. It applies to the agents that wrap their own
+  output — Claude and Codex by default — and can be switched off or chosen per agent
+  in Settings; a terminal tab's text is copied as it is.
+
+### Changed
+
+- **Every way of closing asks once.** The title bar's button, Alt+F4 and the window
+  manager now all ask before quitting. With sessions running, the question about
+  them is the confirmation; there is no second window to answer.
+
+### Fixed
+
+- **Much less CPU on a computer without 3D acceleration**, such as a virtual machine.
+  The app drew through a software imitation of a graphics card, which took several
+  cores; it now draws in software directly where nothing can render. Measured on a
+  Hyper-V machine at rest: from more than a core to a third of one.
+- **A finished Claude turn no longer shows as working** while a spawned agent waits on
+  a background shell, as newer Claude Code versions show it.
+
 ## 1.1.27 — 2026-11-13
 
 ### Added
