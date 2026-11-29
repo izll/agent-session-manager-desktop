@@ -1228,6 +1228,13 @@ func hasBackgroundAgentRow(lines []string) bool {
 // agentRowTimer finds a row's running time: "1h 0m 27s · ↓ 298.8k tokens".
 var agentRowTimer = regexp.MustCompile(`((?:\d+h\s+)?(?:\d+m\s+)?\d+s)\s+·\s`)
 
+// agentRowWaiting finds a row whose agent says it is waiting: "waiting on 1 shell ·
+// Final fix wave · since 3:16". Newer Claude Code draws such a row with the time it
+// started instead of a running clock; with no clock it would count as working.
+// Waiting on a shell is not the tab working, as for the status bar's shell count:
+// a test run cannot be told from a dev server waited on for days.
+var agentRowWaiting = regexp.MustCompile(`\bwaiting on\b`)
+
 // agentTickWindow is how long a timer that moved counts as moving. Longer than the
 // second it ticks by, since polls can land twice inside one.
 const agentTickWindow = 5 * time.Second
@@ -1267,6 +1274,9 @@ func backgroundAgentTicking(lines []string, target string) bool {
 	timers := make(map[string]string, len(rows))
 	untimed := false
 	for _, row := range rows {
+		if agentRowWaiting.MatchString(row) {
+			continue
+		}
 		match := agentRowTimer.FindStringSubmatchIndex(row)
 		if match == nil {
 			untimed = true

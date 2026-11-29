@@ -516,3 +516,41 @@ func TestShippedPatternsIgnoreTheShellCount(t *testing.T) {
 		t.Fatal("the shipped patterns read the shell count as work")
 	}
 }
+
+// Seen with a newer Claude Code: the turn is over ("done 4:02"), and the one agent
+// left says what it waits on, with the time it started rather than a running clock.
+// Waiting on a shell is not work the tab is doing — a dev server is waited on for
+// days — so the tab is idle, look after look.
+func TestAnAgentWaitingOnAShellIsNotBusy(t *testing.T) {
+	advance := useAgentClock(t)
+	patterns := getAgentPatterns(AgentClaude)
+	pane := []string{
+		"  A telefonos értesítés elment, a munka-naplóba „kész” állapottal bekerült.",
+		"",
+		"✻ Sautéed for 30s · done 4:02 · 1 shell still running",
+		"",
+		strings.Repeat("─", 120),
+		"❯ ",
+		strings.Repeat("─", 120),
+		"  ↑/↓ to select" + strings.Repeat(" ", 60) + "new task? /clear to save 479.5k tokens",
+		"",
+		"❯ ● main",
+		"  ○ general-purpose  waiting on 1 shell · Final fix wave for the branch · since 3:16",
+	}
+	for look := 0; look < 3; look++ {
+		if got := detectClaudeActivity(pane, patterns, "pane"); got != ActivityIdle {
+			t.Fatalf("look %d = %v, want idle", look, got)
+		}
+		advance(time.Second)
+	}
+}
+
+// The same list with an agent at work: no clock, and nothing said about waiting.
+// Older Claude Code draws working agents that way, and they still count.
+func TestAnUntimedAgentNotWaitingStillCounts(t *testing.T) {
+	useAgentClock(t)
+	pane := agentListPaneOf("  ○ general-purpose  Final fix wave for the branch")
+	if got := detectClaudeActivity(pane, getAgentPatterns(AgentClaude), "pane"); got != ActivityBusy {
+		t.Fatalf("got %v, want busy", got)
+	}
+}
