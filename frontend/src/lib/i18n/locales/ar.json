@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "لا يمكن بعد ربط مجلدات على خادم، فقط مجلدات هذا الحاسوب.",
   "error.folderOnServer": "لا يمكن بعد اختيار مجلدات على خادم هنا، فقط مجلدات هذا الحاسوب.",
   "error.tabClosed": "أُغلقت علامة التبويب هذه في هذه الأثناء.",
-  "linkedFolders.history": "سجل الإيداعات"
+  "linkedFolders.history": "سجل الإيداعات",
+  "settings.terminalCopyClean": "ترتيب النص المنسوخ",
+  "settings.terminalCopyCleanDesc": "يدمج الأسطر التي قسمها وكيل مثل Claude Code أو Codex عند عرض اللوحة ويزيل الهامش في بداية كل سطر. عند الإيقاف يُنسخ النص كما يظهر على الشاشة.",
+  "settings.terminalCopyCleanAgents": "نص من علامات التبويب هذه",
+  "settings.terminalCopyCleanAgentsDesc": "الوكلاء الذين يقسّمون مخرجاتهم بأنفسهم عند عرض اللوحة. في الصدفة تأتي فواصل الأسطر من البرامج، لذا تبقى علامات تبويب الطرفية كما هي ما لم تخترها."
 }

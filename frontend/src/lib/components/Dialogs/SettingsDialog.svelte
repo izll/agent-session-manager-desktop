@@ -28,7 +28,8 @@
   import { NOTES_BACKGROUNDS, NOTES_TEXT_COLORS, DEFAULT_NOTES_BACKGROUND, AUTO_NOTES_TEXT,
            CUSTOM_NOTES_COLOR, MIN_NOTES_CONTRAST, normaliseHex, contrastRatio,
            resolveNotesBackground, effectiveNotesText, defaultNotesBackgroundOver } from '../../utils/notesColors';
-  import { agents } from '../../stores/agents';
+  import { agents, loadAgents } from '../../stores/agents';
+  import { DEFAULT_COPY_CLEAN_AGENTS } from '../../utils/copyText';
   import ShortcutEditor from '../Settings/ShortcutEditor.svelte';
   import { t, loadTranslations } from '../../i18n';
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
@@ -284,6 +285,23 @@
 
   // Tab state
   let activeTab: 'general' | 'terminal' | 'shortcuts' | 'agents' | 'dictation' | 'maintenance' = 'general';
+
+  // The agents whose copied text is tidied: those that wrap their own output.
+  $: copyCleanAgents = $settings.terminalCopyCleanAgents ?? DEFAULT_COPY_CLEAN_AGENTS;
+  // Asked once per opening: with no agents to answer, asking on every change of
+  // the list would ask for ever.
+  let agentsAsked = false;
+  $: if (!show) agentsAsked = false;
+  $: if (show && !agentsAsked && !$agents?.length) {
+    agentsAsked = true;
+    void loadAgents();
+  }
+  function toggleCopyCleanAgent(type: string) {
+    const next = copyCleanAgents.includes(type)
+      ? copyCleanAgents.filter((t) => t !== type)
+      : [...copyCleanAgents, type];
+    saveSettings({ terminalCopyCleanAgents: next });
+  }
   let settingsList: HTMLDivElement | null = null;
   // The tabs share one scrolling list, so a new tab would open at the place
   // the previous one was scrolled to.
@@ -1059,6 +1077,46 @@
                 options={copyModeOptions}
                 on:change={(e) => changeCopyMode(e.detail)}
               />
+            </div>
+
+            <label class="setting-item">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.terminalCopyClean')}</span>
+                <span class="setting-desc">{$t('settings.terminalCopyCleanDesc')}</span>
+              </span>
+              <button
+                class="toggle-btn"
+                data-setting="copy-clean"
+                aria-label={$t('settings.terminalCopyClean')}
+                aria-pressed={!$settings.terminalCopyKeepLayout}
+                class:active={!$settings.terminalCopyKeepLayout}
+                on:click={() => saveSettings({ terminalCopyKeepLayout: !$settings.terminalCopyKeepLayout })}
+              >
+                <span class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </span>
+              </button>
+            </label>
+
+            <!-- Which tabs: the agents that wrap their own output. A shell's newlines
+                 are its programs', so it is left out unless chosen. -->
+            <div class="setting-item copy-clean-agents">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.terminalCopyCleanAgents')}</span>
+                <span class="setting-desc">{$t('settings.terminalCopyCleanAgentsDesc')}</span>
+              </span>
+              <div class="agent-chips">
+                {#each $agents ?? [] as agent (agent.type)}
+                  <button
+                    class="agent-chip"
+                    class:active={copyCleanAgents.includes(agent.type)}
+                    data-copy-clean-agent={agent.type}
+                    aria-pressed={copyCleanAgents.includes(agent.type)}
+                    disabled={$settings.terminalCopyKeepLayout}
+                    on:click={() => toggleCopyCleanAgent(agent.type)}
+                  >{agent.name}</button>
+                {/each}
+              </div>
             </div>
           </div>
 
@@ -2836,4 +2894,27 @@
       transform: scale(0.8);
     }
   }
+  .copy-clean-agents { align-items: flex-start; }
+  .agent-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: 55%;
+  }
+  .agent-chip {
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: transparent;
+    color: #a1a1aa;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .agent-chip.active {
+    border-color: rgba(var(--accent-rgb), 0.55);
+    background: rgba(var(--accent-rgb), 0.18);
+    color: #e4e4e7;
+  }
+  .agent-chip:disabled { opacity: 0.4; cursor: not-allowed; }
 </style>

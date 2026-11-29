@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Le cartelle di un server non si possono ancora collegare, solo quelle di questo computer.",
   "error.folderOnServer": "Le cartelle di un server non si possono ancora scegliere qui, solo quelle di questo computer.",
   "error.tabClosed": "Questa scheda è stata chiusa nel frattempo.",
-  "linkedFolders.history": "Cronologia dei commit"
+  "linkedFolders.history": "Cronologia dei commit",
+  "settings.terminalCopyClean": "Riordina il testo copiato",
+  "settings.terminalCopyCleanDesc": "Unisce le righe che un agente come Claude Code o Codex ha spezzato alla larghezza del pannello e toglie il margine all'inizio di ogni riga. Disattivato, il testo viene copiato com'è sullo schermo.",
+  "settings.terminalCopyCleanAgents": "Testo da queste schede",
+  "settings.terminalCopyCleanAgentsDesc": "Gli agenti che spezzano da soli il loro output alla larghezza del pannello. In una shell gli a capo sono dei programmi, quindi le schede terminale restano come sono, a meno che non le scegli."
 }

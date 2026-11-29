@@ -19,7 +19,8 @@ export const agents = writable<Agent[]>([]);
 export async function loadAgents() {
   try {
     const data = await App.GetAgents();
-    agents.set(data as Agent[]);
+    // No answer is no agents, not a store every reader has to check for undefined.
+    agents.set((data as Agent[] | null) ?? []);
   } catch (e) {
     console.error('Failed to load agents:', e);
   }

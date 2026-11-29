@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Mappar på en server kan inte länkas än, bara mappar på den här datorn.",
   "error.folderOnServer": "Mappar på en server kan inte väljas här än, bara mappar på den här datorn.",
   "error.tabClosed": "Fliken har stängts under tiden.",
-  "linkedFolders.history": "Commit-historik"
+  "linkedFolders.history": "Commit-historik",
+  "settings.terminalCopyClean": "Städa kopierad text",
+  "settings.terminalCopyCleanDesc": "Sätter ihop rader som en agent som Claude Code eller Codex bröt vid panelens bredd och tar bort marginalen före varje rad. Av: texten kopieras som den står på skärmen.",
+  "settings.terminalCopyCleanAgents": "Text från dessa flikar",
+  "settings.terminalCopyCleanAgentsDesc": "Agenter som själva bryter sin utdata vid panelens bredd. I ett skal kommer radbrytningarna från programmen, så terminalflikar lämnas orörda om du inte väljer dem."
 }

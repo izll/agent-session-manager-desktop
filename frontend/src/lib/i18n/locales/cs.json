@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Složky na serveru zatím nelze propojit, jen složky na tomto počítači.",
   "error.folderOnServer": "Složky na serveru zde zatím nelze vybrat, jen složky na tomto počítači.",
   "error.tabClosed": "Tato karta se mezitím zavřela.",
-  "linkedFolders.history": "Historie commitů"
+  "linkedFolders.history": "Historie commitů",
+  "settings.terminalCopyClean": "Uklidit zkopírovaný text",
+  "settings.terminalCopyCleanDesc": "Spojí řádky, které agent jako Claude Code nebo Codex zalomil na šířce panelu, a odstraní okraj na začátku každého řádku. Vypnuto: text se zkopíruje tak, jak je na obrazovce.",
+  "settings.terminalCopyCleanAgents": "Text z těchto karet",
+  "settings.terminalCopyCleanAgentsDesc": "Agenti, kteří sami zalamují svůj výstup na šířku panelu. V shellu zalomení řádků dělají programy, takže karty terminálu zůstanou beze změny, pokud je nevyberete."
 }

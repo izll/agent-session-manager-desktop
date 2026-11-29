@@ -43,6 +43,7 @@ const tasks = [
 ];
 
 const params = new URLSearchParams(location.search);
+const settingsSaves: Record<string, unknown>[] = [];
 const mcp = params.get('dialog') === 'taskPRD' || params.get('dialog') === 'taskComplexity';
 
 const backend = new Proxy({
@@ -65,6 +66,8 @@ const backend = new Proxy({
   GetLogSources: async () => [],
   DetectedEditor: async () => '',
   GetAgents: async () => [{ type: 'claude', name: 'Claude', icon: '', supportsResume: true, supportsAutoYes: true, supportsFork: true }],
+  GetSettings: async () => null,
+  SaveSettings: async (value: Record<string, unknown>) => { settingsSaves.push(structuredClone(value)); },
   GetAgentsForServer: async () => [{ type: 'claude', name: 'Claude', icon: '', supportsResume: true, supportsAutoYes: true, supportsFork: true }],
   GetSessionTemplates: async () => [],
   GetProjects: async () => [{ id: 'project-a', name: 'Project A', isLocked: false }],
@@ -126,7 +129,9 @@ projects.set([{ id: 'project-a', name: 'Project A', isLocked: false } as any]);
 sessions.set([session as any]);
 selectedSessionId.set(session.id);
 selectedWindowIdx.set(0);
-agents.set([{ type: 'claude', name: 'Claude', icon: '', supportsResume: true, supportsAutoYes: true, supportsFork: true } as any]);
+// ?agents: every agent, for the settings that list them; otherwise Claude alone.
+agents.set((params.has('agents') ? ['claude', 'codex', 'gemini', 'terminal'] : ['claude'])
+  .map((type) => ({ type, name: type[0].toUpperCase() + type.slice(1), icon: '', supportsResume: true, supportsAutoYes: true, supportsFork: true } as any)));
 if (mcp) settings.update((value) => ({ ...value, taskMasterEnabled: true }));
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -250,7 +255,7 @@ const dialogs: Record<string, Entry> = {
   },
 };
 
-(window as any).dialogChromeFixture = { dialogs: Object.keys(dialogs) };
+(window as any).dialogChromeFixture = { dialogs: Object.keys(dialogs), settingsSaves: () => structuredClone(settingsSaves) };
 
 const name = params.get('dialog') || 'settings';
 const entry = dialogs[name];

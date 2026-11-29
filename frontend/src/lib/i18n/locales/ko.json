@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "서버의 폴더는 아직 연결할 수 없습니다. 이 컴퓨터의 폴더만 가능합니다.",
   "error.folderOnServer": "서버의 폴더는 아직 여기서 선택할 수 없습니다. 이 컴퓨터의 폴더만 가능합니다.",
   "error.tabClosed": "그사이에 이 탭이 닫혔습니다.",
-  "linkedFolders.history": "커밋 기록"
+  "linkedFolders.history": "커밋 기록",
+  "settings.terminalCopyClean": "복사한 텍스트 정리",
+  "settings.terminalCopyCleanDesc": "Claude Code나 Codex 같은 에이전트가 창 너비에서 줄바꿈한 줄을 이어 붙이고, 각 줄 앞의 여백을 없앱니다. 끄면 화면에 보이는 그대로 복사합니다.",
+  "settings.terminalCopyCleanAgents": "이 탭의 텍스트",
+  "settings.terminalCopyCleanAgentsDesc": "창 너비에서 출력을 직접 줄바꿈하는 에이전트입니다. 셸의 줄바꿈은 프로그램이 넣은 것이므로, 선택하지 않으면 터미널 탭은 그대로 둡니다."
 }

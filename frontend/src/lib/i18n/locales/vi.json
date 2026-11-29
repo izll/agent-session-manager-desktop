@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Chưa thể liên kết thư mục trên máy chủ, chỉ thư mục trên máy này.",
   "error.folderOnServer": "Chưa thể chọn thư mục trên máy chủ tại đây, chỉ thư mục trên máy này.",
   "error.tabClosed": "Tab này đã đóng trong lúc đó.",
-  "linkedFolders.history": "Lịch sử commit"
+  "linkedFolders.history": "Lịch sử commit",
+  "settings.terminalCopyClean": "Làm gọn văn bản đã sao chép",
+  "settings.terminalCopyCleanDesc": "Nối lại các dòng mà một agent như Claude Code hoặc Codex ngắt theo độ rộng khung và bỏ lề ở đầu mỗi dòng. Khi tắt, văn bản được sao chép đúng như trên màn hình.",
+  "settings.terminalCopyCleanAgents": "Văn bản từ các tab này",
+  "settings.terminalCopyCleanAgentsDesc": "Các agent tự ngắt dòng đầu ra theo độ rộng khung. Trong shell, ngắt dòng là của chương trình, nên tab terminal được giữ nguyên trừ khi bạn chọn."
 }

@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Mappen op een server kunnen nog niet worden gekoppeld, alleen mappen op deze computer.",
   "error.folderOnServer": "Mappen op een server kunnen hier nog niet worden gekozen, alleen mappen op deze computer.",
   "error.tabClosed": "Dit tabblad is intussen gesloten.",
-  "linkedFolders.history": "Commitgeschiedenis"
+  "linkedFolders.history": "Commitgeschiedenis",
+  "settings.terminalCopyClean": "Gekopieerde tekst opschonen",
+  "settings.terminalCopyCleanDesc": "Voegt regels samen die een agent zoals Claude Code of Codex op de paneelbreedte afbrak en haalt de marge voor elke regel weg. Uit: tekst wordt gekopieerd zoals hij op het scherm staat.",
+  "settings.terminalCopyCleanAgents": "Tekst uit deze tabbladen",
+  "settings.terminalCopyCleanAgentsDesc": "Agents die hun uitvoer zelf op de paneelbreedte afbreken. In een shell komen regeleinden van de programma's, dus terminaltabbladen blijven ongemoeid, tenzij je ze kiest."
 }

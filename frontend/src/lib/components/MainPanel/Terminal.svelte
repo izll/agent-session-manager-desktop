@@ -8,8 +8,9 @@
   import { EventsOn } from '../../../../wailsjs/runtime/runtime';
   import { LogFrontend, SetTabFontSize, GetTerminalScroll, SettleTerminalScroll, LeaveTerminalScroll } from '../../../../wailsjs/go/main/App';
   import { createCopyModeWatch, type PaneScroll } from '../../utils/copyModeWatch';
+  import { DEFAULT_COPY_CLEAN_AGENTS } from '../../utils/copyText';
   import { TerminalPool } from '../../utils/terminalPool';
-  import { setTerminalRenderer, setTerminalCopyMode, setTerminalFontFamily, setTerminalThemeContext, defaultTerminalRenderer, TERMINAL_REFUSED_EVENT, type TerminalRefusedDetail } from '../../utils/terminal';
+  import { setTerminalRenderer, setTerminalCopyMode, setTerminalCopyClean, setTerminalFontFamily, setTerminalThemeContext, defaultTerminalRenderer, TERMINAL_REFUSED_EVENT, type TerminalRefusedDetail } from '../../utils/terminal';
   import { refusalMessageKey } from '../../utils/terminalRefusal';
   import { t } from '../../i18n';
   import { matchesShortcut, shortcutForEvent } from '../../stores/shortcuts';
@@ -791,6 +792,7 @@
   // Copy-on-select mode. No terminal needs recreating: the handler reads the
   // current value at mouseup, so open panes pick the change up immediately.
   $: setTerminalCopyMode(($settings?.terminalCopyMode || 'shift') as 'shift' | 'select');
+  $: setTerminalCopyClean(!$settings?.terminalCopyKeepLayout, $settings?.terminalCopyCleanAgents ?? DEFAULT_COPY_CLEAN_AGENTS);
 
   // Font choice. Applied to open panes directly — xterm re-measures its glyphs
   // and reflows, so no terminal has to be rebuilt.

@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Les dossiers d'un serveur ne peuvent pas encore être liés : seulement ceux de cet ordinateur.",
   "error.folderOnServer": "Les dossiers d'un serveur ne peuvent pas encore être choisis ici : seulement ceux de cet ordinateur.",
   "error.tabClosed": "Cet onglet a été fermé entre-temps.",
-  "linkedFolders.history": "Historique des commits"
+  "linkedFolders.history": "Historique des commits",
+  "settings.terminalCopyClean": "Nettoyer le texte copié",
+  "settings.terminalCopyCleanDesc": "Rejoint les lignes qu'un agent comme Claude Code ou Codex a coupées à la largeur du panneau et retire la marge en tête de chaque ligne. Désactivé, le texte est copié tel qu'il apparaît à l'écran.",
+  "settings.terminalCopyCleanAgents": "Texte de ces onglets",
+  "settings.terminalCopyCleanAgentsDesc": "Les agents qui coupent eux-mêmes leur sortie à la largeur du panneau. Dans un shell, les retours à la ligne viennent des programmes : les onglets terminal restent tels quels, sauf si vous les choisissez."
 }

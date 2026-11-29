@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "サーバー上のフォルダーはまだ関連付けできません。このコンピューターのフォルダーのみです。",
   "error.folderOnServer": "サーバー上のフォルダーはまだここでは選べません。このコンピューターのフォルダーのみです。",
   "error.tabClosed": "このタブはその間に閉じられました。",
-  "linkedFolders.history": "コミット履歴"
+  "linkedFolders.history": "コミット履歴",
+  "settings.terminalCopyClean": "コピーしたテキストを整える",
+  "settings.terminalCopyCleanDesc": "Claude Code や Codex などのエージェントがペインの幅で折り返した行をつなぎ、各行の先頭の余白を取り除きます。オフにすると、画面に表示されたとおりにコピーします。",
+  "settings.terminalCopyCleanAgents": "これらのタブのテキスト",
+  "settings.terminalCopyCleanAgentsDesc": "ペインの幅で自分で出力を折り返すエージェントです。シェルの改行はプログラムによるものなので、選ばない限りターミナルタブはそのままにします。"
 }

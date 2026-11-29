@@ -200,6 +200,13 @@ type Settings struct {
 	// TerminalCopyMode decides what copies a terminal selection: "shift"
 	// (default) for a Shift-held drag only, or "select" for any drag.
 	TerminalCopyMode string `json:"terminal_copy_mode,omitempty"`
+	// TerminalCopyKeepLayout copies terminal text as it stands on screen. Off, the
+	// default, the lines Claude Code wrapped are joined and its margin goes.
+	TerminalCopyKeepLayout bool `json:"terminal_copy_keep_layout,omitempty"`
+	// TerminalCopyCleanAgents are the agents whose tabs that cleaning applies to:
+	// the ones that wrap their own output. Nil, never chosen, means the default;
+	// an empty list means none, which is why it is not omitempty.
+	TerminalCopyCleanAgents []string `json:"terminal_copy_clean_agents"`
 	// TerminalFontFamily overrides the terminal's font stack. Empty means the
 	// built-in default.
 	TerminalFontFamily string `json:"terminal_font_family,omitempty"`

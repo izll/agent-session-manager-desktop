@@ -38,6 +38,16 @@ const copy = source.match(/const copySelection = \(([\s\S]*?)\n {2}\};/);
 assert.ok(copy, 'copySelection is missing');
 assert.match(copy[0], /ClipboardSetText\(text\)/, 'the selection goes to the runtime');
 
+// Claude Code wraps its output with real newlines and a two-space margin; what
+// reaches the clipboard is the text without them, unless the setting keeps them.
+// Only in the tabs of the agents chosen for it: a shell's newlines are its programs'.
+assert.match(
+  copy[0],
+  /const text = copyCleansFor\(__copyClean, __copyCleanAgents, themeCtx\.agent\) \? cleanCopiedText\(raw, terminal\.cols\) : raw;/,
+  'the copy is cleaned at the pane\'s width, for the chosen agents only',
+);
+assert.match(source, /export function setTerminalCopyClean\(on: boolean, agents: readonly string\[\]\)/, 'the setting reaches the terminal');
+
 /**
  * And a refusal has to be recorded.
  *

@@ -1,3 +1,4 @@
+import { cleanCopiedText, copyCleansFor, DEFAULT_COPY_CLEAN_AGENTS } from './copyText';
 import { Terminal, type IDisposable } from '@xterm/xterm';
 import { matchesDictationHotkey } from './dictationHotkey';
 import { keyClaimedByDialog } from './dialogKeys';
@@ -224,6 +225,14 @@ export function terminalFontStack(): string {
 }
 
 let __terminalCopyMode: 'shift' | 'select' = 'shift';
+// Whether copied text loses an agent's own wrap and margin, and for which agents'
+// tabs: see copyText.ts.
+let __copyClean = true;
+let __copyCleanAgents: readonly string[] = DEFAULT_COPY_CLEAN_AGENTS;
+export function setTerminalCopyClean(on: boolean, agents: readonly string[]): void {
+  __copyClean = on;
+  __copyCleanAgents = agents;
+}
 export function setTerminalCopyMode(m: 'shift' | 'select'): void {
   if (m === 'shift' || m === 'select') __terminalCopyMode = m;
 }
@@ -479,8 +488,12 @@ export function createTerminal(
    * and is what the diff and log views already use. It reports whether it
    * worked, so a failure can at least reach the log instead of vanishing.
    */
-  const copySelection = (text: string) => {
-    if (!text) return;
+  const copySelection = (raw: string) => {
+    if (!raw) return;
+    // Claude Code and Codex wrap their output at the pane's width with real
+    // newlines and a two-space margin; the clipboard gets the text without them.
+    // A shell's newlines are its programs', and stay.
+    const text = copyCleansFor(__copyClean, __copyCleanAgents, themeCtx.agent) ? cleanCopiedText(raw, terminal.cols) : raw;
     ClipboardSetText(text)
       .then((ok) => {
         if (!ok) LogFrontend('[terminal] the clipboard refused the selection');

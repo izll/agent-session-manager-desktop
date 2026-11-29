@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Folderów na serwerze nie można jeszcze powiązać, tylko foldery na tym komputerze.",
   "error.folderOnServer": "Folderów na serwerze nie można tu jeszcze wybrać, tylko foldery na tym komputerze.",
   "error.tabClosed": "Ta karta została w międzyczasie zamknięta.",
-  "linkedFolders.history": "Historia commitów"
+  "linkedFolders.history": "Historia commitów",
+  "settings.terminalCopyClean": "Porządkuj kopiowany tekst",
+  "settings.terminalCopyCleanDesc": "Łączy wiersze, które agent taki jak Claude Code lub Codex złamał na szerokości panelu, i usuwa margines na początku każdego wiersza. Wyłączone: tekst jest kopiowany tak, jak wygląda na ekranie.",
+  "settings.terminalCopyCleanAgents": "Tekst z tych kart",
+  "settings.terminalCopyCleanAgentsDesc": "Agenci, którzy sami łamią swoje wyjście na szerokości panelu. W powłoce podziały wierszy pochodzą od programów, więc karty terminala zostają bez zmian, chyba że je wybierzesz."
 }

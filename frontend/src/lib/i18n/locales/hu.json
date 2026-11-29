@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Szerveren lévő mappát még nem lehet kapcsolni, csak ezen a gépen lévőt.",
   "error.folderOnServer": "Szerveren lévő mappa itt még nem választható, csak ezen a gépen lévő.",
   "error.tabClosed": "Ez a fül közben bezárult.",
-  "linkedFolders.history": "Commit-előzmények"
+  "linkedFolders.history": "Commit-előzmények",
+  "settings.terminalCopyClean": "Kimásolt szöveg rendbetétele",
+  "settings.terminalCopyCleanDesc": "Összevonja a sorokat, amelyeket egy agent (például a Claude Code vagy a Codex) a panel szélességénél tört meg, és leveszi a sorok elejéről a margót. Kikapcsolva a szöveg úgy kerül a vágólapra, ahogy a képernyőn áll.",
+  "settings.terminalCopyCleanAgents": "Ezeken a füleken",
+  "settings.terminalCopyCleanAgentsDesc": "Azok az agentek, amelyek maguk tördelik a kimenetüket a panel szélességénél. A shellben a sortöréseket a programok teszik, ezért a terminálfülek érintetlenek maradnak, hacsak ki nem választod őket."
 }

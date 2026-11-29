@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Folders on a server cannot be linked yet: only folders on this computer.",
   "error.folderOnServer": "Folders on a server cannot be chosen here yet: only folders on this computer.",
   "error.tabClosed": "This tab has closed in the meantime.",
-  "linkedFolders.history": "Commit history"
+  "linkedFolders.history": "Commit history",
+  "settings.terminalCopyClean": "Tidy copied text",
+  "settings.terminalCopyCleanDesc": "Joins the lines an agent such as Claude Code or Codex wrapped at the pane's width, and removes the margin it puts in front of every line. Off, text is copied as it stands on screen.",
+  "settings.terminalCopyCleanAgents": "Tidy text from these tabs",
+  "settings.terminalCopyCleanAgentsDesc": "Agents that wrap their own output at the pane's width. A shell's line breaks are its programs', so terminal tabs are left as they are unless chosen."
 }

@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Aún no se pueden vincular carpetas de un servidor, solo de este equipo.",
   "error.folderOnServer": "Aún no se pueden elegir aquí carpetas de un servidor, solo de este equipo.",
   "error.tabClosed": "Esta pestaña se ha cerrado mientras tanto.",
-  "linkedFolders.history": "Historial de commits"
+  "linkedFolders.history": "Historial de commits",
+  "settings.terminalCopyClean": "Ordenar el texto copiado",
+  "settings.terminalCopyCleanDesc": "Une las líneas que un agente como Claude Code o Codex cortó al ancho del panel y quita el margen al inicio de cada línea. Desactivado, el texto se copia tal como aparece en pantalla.",
+  "settings.terminalCopyCleanAgents": "Texto de estas pestañas",
+  "settings.terminalCopyCleanAgentsDesc": "Agentes que cortan su propia salida al ancho del panel. En una shell los saltos de línea son de los programas, así que las pestañas de terminal quedan igual salvo que las elijas."
 }

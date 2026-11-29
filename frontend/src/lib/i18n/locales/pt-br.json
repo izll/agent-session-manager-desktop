@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Ainda não é possível vincular pastas de um servidor, só deste computador.",
   "error.folderOnServer": "Ainda não é possível escolher aqui pastas de um servidor, só deste computador.",
   "error.tabClosed": "Esta aba foi fechada nesse meio-tempo.",
-  "linkedFolders.history": "Histórico de commits"
+  "linkedFolders.history": "Histórico de commits",
+  "settings.terminalCopyClean": "Arrumar o texto copiado",
+  "settings.terminalCopyCleanDesc": "Junta as linhas que um agente como o Claude Code ou o Codex quebrou na largura do painel e tira a margem no início de cada linha. Desligado, o texto é copiado como está na tela.",
+  "settings.terminalCopyCleanAgents": "Texto destas abas",
+  "settings.terminalCopyCleanAgentsDesc": "Agentes que quebram a própria saída na largura do painel. Num shell as quebras de linha são dos programas, então as abas de terminal ficam como estão, a menos que você as escolha."
 }

@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "Sunucudaki klasörler henüz bağlanamaz, yalnızca bu bilgisayardakiler.",
   "error.folderOnServer": "Sunucudaki klasörler burada henüz seçilemez, yalnızca bu bilgisayardakiler.",
   "error.tabClosed": "Bu sekme bu arada kapandı.",
-  "linkedFolders.history": "Commit geçmişi"
+  "linkedFolders.history": "Commit geçmişi",
+  "settings.terminalCopyClean": "Kopyalanan metni düzenle",
+  "settings.terminalCopyCleanDesc": "Claude Code veya Codex gibi bir ajanın panel genişliğinde böldüğü satırları birleştirir ve her satırın başındaki kenar boşluğunu kaldırır. Kapalıyken metin ekranda göründüğü gibi kopyalanır.",
+  "settings.terminalCopyCleanAgents": "Bu sekmelerdeki metin",
+  "settings.terminalCopyCleanAgentsDesc": "Çıktılarını panel genişliğinde kendileri bölen ajanlar. Bir kabukta satır sonlarını programlar koyar; bu yüzden terminal sekmeleri seçilmedikçe olduğu gibi kalır."
 }

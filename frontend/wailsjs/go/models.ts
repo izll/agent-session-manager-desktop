@@ -2224,6 +2224,8 @@ export namespace main {
 	    notesTextColor: string;
 	    terminalRenderer: string;
 	    terminalCopyMode: string;
+	    terminalCopyKeepLayout: boolean;
+	    terminalCopyCleanAgents: string[];
 	    terminalFontFamily: string;
 	    terminalShell: string;
 	    shellChoices: session.ShellChoice[];
@@ -2299,6 +2301,8 @@ export namespace main {
 	        this.notesTextColor = source["notesTextColor"];
 	        this.terminalRenderer = source["terminalRenderer"];
 	        this.terminalCopyMode = source["terminalCopyMode"];
+	        this.terminalCopyKeepLayout = source["terminalCopyKeepLayout"];
+	        this.terminalCopyCleanAgents = source["terminalCopyCleanAgents"];
 	        this.terminalFontFamily = source["terminalFontFamily"];
 	        this.terminalShell = source["terminalShell"];
 	        this.shellChoices = this.convertValues(source["shellChoices"], session.ShellChoice);

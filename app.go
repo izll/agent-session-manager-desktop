@@ -5084,38 +5084,40 @@ type SettingsInfo struct {
 	HideStatusLines bool `json:"hideStatusLines"`
 	ShowAgentIcons  bool `json:"showAgentIcons"`
 	// Usage rings; see session.Settings for why these gate the fetching too.
-	ShowClaudeFiveHourRing    bool   `json:"showClaudeFiveHourRing"`
-	ShowClaudeSevenDayRing    bool   `json:"showClaudeSevenDayRing"`
-	ShowCodexUsageRing        bool   `json:"showCodexUsageRing"`
-	ShowGeminiUsageRing       bool   `json:"showGeminiUsageRing"`
-	SortByActivity            bool   `json:"sortByActivity"`
-	SidebarHideInactive       bool   `json:"sidebarHideInactive"`
-	SidebarActiveWithinDays   int    `json:"sidebarActiveWithinDays"`
-	FavoritesCollapsed        bool   `json:"favoritesCollapsed"`
-	DictationSendWithoutEnter bool   `json:"dictationSendWithoutEnter"`
-	CodexUseDaemon            bool   `json:"codexUseDaemon"`
-	HideYoloBadge             bool   `json:"hideYoloBadge"`
-	ShowUpdateBadge           bool   `json:"showUpdateBadge"`
-	HideTabUpdateBadge        bool   `json:"hideTabUpdateBadge"`
-	ShowResumeBadge           bool   `json:"showResumeBadge"`
-	HideRemoteBadge           bool   `json:"hideRemoteBadge"`
-	SplitView                 bool   `json:"splitView"`
-	MarkedSessionID           string `json:"markedSessionId"`
-	LastSessionID             string `json:"lastSessionId"`
-	MarkedWindowIdx           int    `json:"markedWindowIdx"`
-	Language                  string `json:"language"`
-	UITheme                   string `json:"uiTheme"`
-	UIAccent                  string `json:"uiAccent"`
-	UIBackground              string `json:"uiBackground"`
-	UIBackgroundColor         string `json:"uiBackgroundColor"`
-	NotesBackground           string `json:"notesBackground"`
-	NotesBackgroundColor      string `json:"notesBackgroundColor"`
-	NotesText                 string `json:"notesText"`
-	NotesTextColor            string `json:"notesTextColor"`
-	TerminalRenderer          string `json:"terminalRenderer"`
-	TerminalCopyMode          string `json:"terminalCopyMode"`
-	TerminalFontFamily        string `json:"terminalFontFamily"`
-	TerminalShell             string `json:"terminalShell"`
+	ShowClaudeFiveHourRing    bool     `json:"showClaudeFiveHourRing"`
+	ShowClaudeSevenDayRing    bool     `json:"showClaudeSevenDayRing"`
+	ShowCodexUsageRing        bool     `json:"showCodexUsageRing"`
+	ShowGeminiUsageRing       bool     `json:"showGeminiUsageRing"`
+	SortByActivity            bool     `json:"sortByActivity"`
+	SidebarHideInactive       bool     `json:"sidebarHideInactive"`
+	SidebarActiveWithinDays   int      `json:"sidebarActiveWithinDays"`
+	FavoritesCollapsed        bool     `json:"favoritesCollapsed"`
+	DictationSendWithoutEnter bool     `json:"dictationSendWithoutEnter"`
+	CodexUseDaemon            bool     `json:"codexUseDaemon"`
+	HideYoloBadge             bool     `json:"hideYoloBadge"`
+	ShowUpdateBadge           bool     `json:"showUpdateBadge"`
+	HideTabUpdateBadge        bool     `json:"hideTabUpdateBadge"`
+	ShowResumeBadge           bool     `json:"showResumeBadge"`
+	HideRemoteBadge           bool     `json:"hideRemoteBadge"`
+	SplitView                 bool     `json:"splitView"`
+	MarkedSessionID           string   `json:"markedSessionId"`
+	LastSessionID             string   `json:"lastSessionId"`
+	MarkedWindowIdx           int      `json:"markedWindowIdx"`
+	Language                  string   `json:"language"`
+	UITheme                   string   `json:"uiTheme"`
+	UIAccent                  string   `json:"uiAccent"`
+	UIBackground              string   `json:"uiBackground"`
+	UIBackgroundColor         string   `json:"uiBackgroundColor"`
+	NotesBackground           string   `json:"notesBackground"`
+	NotesBackgroundColor      string   `json:"notesBackgroundColor"`
+	NotesText                 string   `json:"notesText"`
+	NotesTextColor            string   `json:"notesTextColor"`
+	TerminalRenderer          string   `json:"terminalRenderer"`
+	TerminalCopyMode          string   `json:"terminalCopyMode"`
+	TerminalCopyKeepLayout    bool     `json:"terminalCopyKeepLayout"`
+	TerminalCopyCleanAgents   []string `json:"terminalCopyCleanAgents"`
+	TerminalFontFamily        string   `json:"terminalFontFamily"`
+	TerminalShell             string   `json:"terminalShell"`
 	// ShellChoices is what this platform offers for TerminalShell. Supplied by
 	// the backend because the answer is platform-specific and the frontend has
 	// no way to know which platform it is running on.
@@ -5259,6 +5261,8 @@ func (a *App) GetSettings() (*SettingsInfo, error) {
 		TerminalShell:             settings.TerminalShell,
 		ShellChoices:              session.ShellChoices(),
 		TerminalCopyMode:          copyMode,
+		TerminalCopyKeepLayout:    settings.TerminalCopyKeepLayout,
+		TerminalCopyCleanAgents:   copyCleanAgentsOrDefault(settings.TerminalCopyCleanAgents),
 		TerminalFontFamily:        settings.TerminalFontFamily,
 		GitBranchDisplay:          branchDisplay,
 		NotesDefaultScope:         lastUsedIfUnset(settings.NotesDefaultScope),
@@ -5360,6 +5364,11 @@ func (a *App) SaveSettings(settings SettingsInfo, expectedProjectID string) erro
 		current.NotesTextColor = settings.NotesTextColor
 		current.TerminalRenderer = settings.TerminalRenderer
 		current.TerminalCopyMode = settings.TerminalCopyMode
+		current.TerminalCopyKeepLayout = settings.TerminalCopyKeepLayout
+		// Nil is a save that did not mention it, not a choice of none.
+		if settings.TerminalCopyCleanAgents != nil {
+			current.TerminalCopyCleanAgents = settings.TerminalCopyCleanAgents
+		}
 		current.TerminalFontFamily = settings.TerminalFontFamily
 		current.TerminalShell = settings.TerminalShell
 		current.GitBranchDisplay = settings.GitBranchDisplay
@@ -7485,4 +7494,16 @@ func lastActivityTime(inst *session.Instance) time.Time {
 		return inst.LastActiveAt
 	}
 	return inst.UpdatedAt
+}
+
+// defaultCopyCleanAgents wrap their own output at the pane's width, with real
+// newlines and a margin, so their copied text is cleaned unless chosen otherwise.
+// Measured on live panes; see frontend/src/lib/utils/copyText.ts.
+var defaultCopyCleanAgents = []string{string(session.AgentClaude), string(session.AgentCodex)}
+
+func copyCleanAgentsOrDefault(agents []string) []string {
+	if agents == nil {
+		return append([]string(nil), defaultCopyCleanAgents...)
+	}
+	return agents
 }

@@ -125,6 +125,10 @@ export interface Settings {
    * selection changes, because output-driven clipboard writes freeze WebKit.
    */
   terminalCopyMode: TerminalCopyMode;
+  /** Copy terminal text as on screen; off, Claude Code's wrap and margin go. */
+  terminalCopyKeepLayout: boolean;
+  /** The agents whose tabs the cleaning applies to. */
+  terminalCopyCleanAgents: string[];
   /** Where to show the session's git branch; 'header' by default. */
   gitBranchDisplay: GitBranchDisplay;
   notesDefaultScope: NotesDefaultScope;
@@ -214,6 +218,8 @@ function defaultSettings(): Settings {
     terminalFontFamily: '',
     terminalShell: '',
     terminalCopyMode: 'shift',
+    terminalCopyKeepLayout: false,
+    terminalCopyCleanAgents: ['claude', 'codex'],
     gitBranchDisplay: 'header',
     notesDefaultScope: 'last',
     tasksDefaultFilter: 'last',

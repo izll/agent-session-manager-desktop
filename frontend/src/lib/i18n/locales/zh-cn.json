@@ -1910,5 +1910,9 @@
   "linkedFolders.serverHint": "暂不能关联服务器上的文件夹，只能关联本机的文件夹。",
   "error.folderOnServer": "暂不能在此选择服务器上的文件夹，只能选择本机的文件夹。",
   "error.tabClosed": "此标签页已在此期间关闭。",
-  "linkedFolders.history": "提交历史"
+  "linkedFolders.history": "提交历史",
+  "settings.terminalCopyClean": "整理复制的文本",
+  "settings.terminalCopyCleanDesc": "把 Claude Code 或 Codex 等代理按窗格宽度折行的行重新接上，并去掉每行开头的边距。关闭时，按屏幕上的样子复制。",
+  "settings.terminalCopyCleanAgents": "这些标签页的文本",
+  "settings.terminalCopyCleanAgentsDesc": "会按窗格宽度自行折行输出的代理。Shell 中的换行来自程序本身，因此除非选中，终端标签页保持原样。"
 }
