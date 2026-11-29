@@ -183,6 +183,9 @@
   import StartDialog from './lib/components/Dialogs/StartDialog.svelte';
   import ResumeChoiceDialog from './lib/components/Dialogs/ResumeChoiceDialog.svelte';
   import InterruptedWorkDialog from './lib/components/Dialogs/InterruptedWorkDialog.svelte';
+  import QuitDialog from './lib/components/Dialogs/QuitDialog.svelte';
+  import { quitFlow } from './lib/utils/quitFlow';
+  import { QuitPlan, QuitApp } from '../wailsjs/go/main/App';
   import ResumeSessionPickerDialog from './lib/components/Dialogs/ResumeSessionPickerDialog.svelte';
   import type { Session } from './lib/stores/sessions';
   import { error as sessionError } from './lib/stores/sessions';
@@ -204,7 +207,7 @@
   import GitBranchBadge from './lib/components/common/GitBranchBadge.svelte';
   import { agents, loadAgents } from './lib/stores/agents';
   import { startSidebarPolling, stopSidebarPolling } from './lib/stores/sidebarPolling';
-  import { WindowMinimise, WindowToggleMaximise, Quit, EventsOn, EventsOff, EventsEmit } from '../wailsjs/runtime/runtime';
+  import { WindowMinimise, WindowToggleMaximise, EventsOn, EventsOff, EventsEmit } from '../wailsjs/runtime/runtime';
   import { afterUnsavedChanges } from './lib/stores/unsavedChanges';
   import * as DictationService from '../wailsjs/go/main/DictationService';
   import { IsDevMode, GetMultiplexerStatus, InstallMultiplexer, UnfinishedTasksForSession, GetDiffFolder, GetUsageRings } from '../wailsjs/go/main/App';
@@ -1101,6 +1104,9 @@
       backgroundFailureRevision += 1;
       showBackgroundFailure = true;
     });
+    // A close from outside the title bar (Alt+F4, the window manager): the backend
+    // holds it until this has asked.
+    EventsOn('app:quit-requested', () => { void handleQuit(); });
     EventsOn('update:available', (info: { version: string; current: string }) => {
       if (!appMounted) return;
       availableUpdate = info?.version || '';
@@ -1343,7 +1349,32 @@
   let runningCommands: main.RunningTabCommand[] = [];
   let quitPromptRevision = 0;
 
-  function handleQuit() {
+  // The session question, when it is the quit's confirmation (see quitFlow.ts).
+  let showQuitSessions = false;
+  let quitRunning = 0;
+  /** Whether the plain confirmation stops the sessions, as the setting says. */
+  let quitStopOnConfirm = false;
+  let quitAsking = false;
+
+  // Every way of closing lands here, once: the title bar's button, and Alt+F4 or
+  // the window manager through the backend's hold on the close.
+  async function handleQuit() {
+    if (quitAsking || quitting || showQuitConfirm || showQuitSessions) return;
+    quitAsking = true;
+    let plan = null;
+    try {
+      plan = await QuitPlan();
+    } catch {
+      // Not knowing is the plain question, stopping nothing.
+    }
+    quitAsking = false;
+    const step = quitFlow(plan);
+    if (step.ask === 'sessions') {
+      quitRunning = plan?.running ?? 0;
+      showQuitSessions = true;
+      return;
+    }
+    quitStopOnConfirm = step.stop;
     // Shown at once and filled in after: the list is a tmux round trip per
     // runner tab, and a dialog that waits for it would feel like a stall on
     // the one action people expect to be instant.
@@ -1380,10 +1411,19 @@
    * requesting both in the same frame would show nothing at all.
    */
   function confirmQuit() {
-    afterUnsavedChanges(() => { void finishQuit(); });
+    afterUnsavedChanges(() => { void finishQuit(quitStopOnConfirm, false); });
   }
 
-  async function finishQuit() {
+  function chooseQuitSessions(e: CustomEvent<{ stop: boolean; remember: boolean }>) {
+    const { stop, remember } = e.detail;
+    afterUnsavedChanges(() => { void finishQuit(stop, remember); });
+  }
+
+  /** Whether the quit under way stops the sessions: it takes a few seconds. */
+  let quittingStops = false;
+
+  async function finishQuit(stopSessions: boolean, remember: boolean) {
+    quittingStops = stopSessions;
     quitting = true;
     // tick() first: setting the flag only queues the DOM update, and a frame
     // callback can run before Svelte has applied it — so the frame we waited
@@ -1395,7 +1435,14 @@
     // Settings writes are queued whole-object snapshots. Let the queue reach
     // disk before the Wails runtime tears down, or a last toggle can vanish.
     await flushSettingsSaves();
-    Quit();
+    // The backend stops the sessions if asked, then closes the window it was
+    // holding — the overlay above says why it takes a moment.
+    try {
+      await QuitApp(stopSessions, remember);
+    } catch (e) {
+      console.error('Quitting failed:', e);
+      quitting = false;
+    }
   }
 
   function handleStop() {
@@ -1639,7 +1686,7 @@
           <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
           <line x1="12" y1="2" x2="12" y2="12"/>
         </svg>
-        <strong>{$t('quit.inProgress')}</strong>
+        <strong>{quittingStops ? $t('quit.stopping') : $t('quit.inProgress')}</strong>
         <span>{$t('quit.inProgressDetail')}</span>
       </div>
     </div>
@@ -2244,6 +2291,7 @@
     projectName={interruptedProjectName}
     on:done={(e) => { if (e.detail.failed === 0) announceReopen(e.detail); }}
   />
+  <QuitDialog bind:show={showQuitSessions} running={quitRunning} on:choose={chooseQuitSessions} />
 </main>
 
 <Toast bind:show={showDictationError} message={dictationErrorMessage} revision={dictationErrorRevision} variant="error" duration={9000} />

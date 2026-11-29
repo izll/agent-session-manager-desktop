@@ -187,6 +187,12 @@
     { value: 'tab', label: $t('tasks.tabFilterThisTab') },
   ];
 
+  $: quitOptions = [
+    { value: 'ask', label: $t('settings.quitAsk') },
+    { value: 'stop', label: $t('settings.quitStop') },
+    { value: 'keep', label: $t('settings.quitKeep') },
+  ];
+
   $: restartReopenOptions = [
     { value: 'ask', label: $t('settings.restartReopenAsk') },
     { value: 'auto', label: $t('settings.restartReopenAuto') },
@@ -1318,6 +1324,20 @@
                 value={$settings.restartReopen || 'ask'}
                 options={restartReopenOptions}
                 on:change={(e) => saveSettings({ restartReopen: e.detail as RestartReopen })}
+              />
+            </div>
+
+            <!-- Its other half: a quit that stops the sessions leaves them for the
+                 restart offer above. -->
+            <div class="setting-item input-item" data-setting="quit-stops-sessions">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.quitStopsSessions')}</span>
+                <span class="setting-desc">{$t('settings.quitStopsSessionsDesc')}</span>
+              </span>
+              <Select
+                value={$settings.quitStopsSessions || 'ask'}
+                options={quitOptions}
+                on:change={(e) => saveSettings({ quitStopsSessions: e.detail === 'ask' ? '' : e.detail as 'stop' | 'keep' })}
               />
             </div>
           </div>

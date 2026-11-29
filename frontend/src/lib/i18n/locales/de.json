@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Kopierten Text aufräumen",
   "settings.terminalCopyCleanDesc": "Fügt Zeilen zusammen, die ein Agent wie Claude Code oder Codex an der Breite des Bereichs umbrochen hat, und entfernt den Rand vor jeder Zeile. Aus: Text wird kopiert, wie er auf dem Bildschirm steht.",
   "settings.terminalCopyCleanAgents": "Text aus diesen Tabs",
-  "settings.terminalCopyCleanAgentsDesc": "Agents, die ihre Ausgabe selbst an der Breite des Bereichs umbrechen. In einer Shell stammen Zeilenumbrüche von den Programmen; Terminal-Tabs bleiben daher unberührt, außer sie werden gewählt."
+  "settings.terminalCopyCleanAgentsDesc": "Agents, die ihre Ausgabe selbst an der Breite des Bereichs umbrechen. In einer Shell stammen Zeilenumbrüche von den Programmen; Terminal-Tabs bleiben daher unberührt, außer sie werden gewählt.",
+  "quit.title": "Sitzungen beenden?",
+  "quit.message": "Auf diesem Computer laufen {count} Sitzung(en). Jetzt beendet, kommen sie wie nach einem Neustart zurück: Beim nächsten Start werden sie mit den laufenden Tabs zum Wiederöffnen angeboten. Sitzungen auf Servern laufen in jedem Fall weiter.",
+  "quit.stop": "Beenden und schließen",
+  "quit.stopping": "Wird beendet…",
+  "quit.keep": "Schließen, weiterlaufen lassen",
+  "quit.remember": "Immer so, ohne zu fragen",
+  "settings.quitStopsSessions": "Beim Beenden",
+  "settings.quitStopsSessionsDesc": "Was beim Beenden der App mit den Sitzungen auf diesem Computer geschieht. Beendete werden beim nächsten Start wieder angeboten, wie nach einem Neustart.",
+  "settings.quitAsk": "Fragen",
+  "settings.quitStop": "Sitzungen beenden",
+  "settings.quitKeep": "Weiterlaufen lassen"
 }

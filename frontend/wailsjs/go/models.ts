@@ -1755,6 +1755,20 @@ export namespace main {
 	        this.isLocked = source["isLocked"];
 	    }
 	}
+	export class QuitPlan {
+	    running: number;
+	    mode: string;
+
+	    static createFrom(source: any = {}) {
+	        return new QuitPlan(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.running = source["running"];
+	        this.mode = source["mode"];
+	    }
+	}
 	export class RemoteDirEntryInfo {
 	    name: string;
 	    isDir: boolean;
@@ -2226,6 +2240,7 @@ export namespace main {
 	    terminalCopyMode: string;
 	    terminalCopyKeepLayout: boolean;
 	    terminalCopyCleanAgents: string[];
+	    quitStopsSessions: string;
 	    terminalFontFamily: string;
 	    terminalShell: string;
 	    shellChoices: session.ShellChoice[];
@@ -2303,6 +2318,7 @@ export namespace main {
 	        this.terminalCopyMode = source["terminalCopyMode"];
 	        this.terminalCopyKeepLayout = source["terminalCopyKeepLayout"];
 	        this.terminalCopyCleanAgents = source["terminalCopyCleanAgents"];
+	        this.quitStopsSessions = source["quitStopsSessions"];
 	        this.terminalFontFamily = source["terminalFontFamily"];
 	        this.terminalShell = source["terminalShell"];
 	        this.shellChoices = this.convertValues(source["shellChoices"], session.ShellChoice);

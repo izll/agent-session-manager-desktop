@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "整理复制的文本",
   "settings.terminalCopyCleanDesc": "把 Claude Code 或 Codex 等代理按窗格宽度折行的行重新接上，并去掉每行开头的边距。关闭时，按屏幕上的样子复制。",
   "settings.terminalCopyCleanAgents": "这些标签页的文本",
-  "settings.terminalCopyCleanAgentsDesc": "会按窗格宽度自行折行输出的代理。Shell 中的换行来自程序本身，因此除非选中，终端标签页保持原样。"
+  "settings.terminalCopyCleanAgentsDesc": "会按窗格宽度自行折行输出的代理。Shell 中的换行来自程序本身，因此除非选中，终端标签页保持原样。",
+  "quit.title": "停止会话吗？",
+  "quit.message": "这台电脑上有 {count} 个会话正在运行。现在停止，它们会像重启后一样回来：下次启动时会提议重新打开它们，连同当时在运行的标签页。服务器上的会话无论如何都会继续运行。",
+  "quit.stop": "停止并退出",
+  "quit.stopping": "正在停止…",
+  "quit.keep": "退出，让它们继续运行",
+  "quit.remember": "以后都这样，不再询问",
+  "settings.quitStopsSessions": "退出时",
+  "settings.quitStopsSessionsDesc": "应用退出时如何处理这台电脑上的会话。已停止的会话会像重启后一样，在下次启动时重新提议。",
+  "settings.quitAsk": "询问",
+  "settings.quitStop": "停止会话",
+  "settings.quitKeep": "让它们继续运行"
 }

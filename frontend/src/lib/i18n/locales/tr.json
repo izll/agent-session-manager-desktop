@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Kopyalanan metni düzenle",
   "settings.terminalCopyCleanDesc": "Claude Code veya Codex gibi bir ajanın panel genişliğinde böldüğü satırları birleştirir ve her satırın başındaki kenar boşluğunu kaldırır. Kapalıyken metin ekranda göründüğü gibi kopyalanır.",
   "settings.terminalCopyCleanAgents": "Bu sekmelerdeki metin",
-  "settings.terminalCopyCleanAgentsDesc": "Çıktılarını panel genişliğinde kendileri bölen ajanlar. Bir kabukta satır sonlarını programlar koyar; bu yüzden terminal sekmeleri seçilmedikçe olduğu gibi kalır."
+  "settings.terminalCopyCleanAgentsDesc": "Çıktılarını panel genişliğinde kendileri bölen ajanlar. Bir kabukta satır sonlarını programlar koyar; bu yüzden terminal sekmeleri seçilmedikçe olduğu gibi kalır.",
+  "quit.title": "Oturumlar durdurulsun mu?",
+  "quit.message": "Bu bilgisayarda {count} oturum çalışıyor. Şimdi durdurulursa yeniden başlatma sonrasındaki gibi geri gelirler: sonraki açılışta uygulama, çalışan sekmeleriyle birlikte yeniden açmayı önerir. Sunuculardaki oturumlar her durumda çalışmaya devam eder.",
+  "quit.stop": "Durdur ve çık",
+  "quit.stopping": "Durduruluyor…",
+  "quit.keep": "Çık, çalışmaya devam etsinler",
+  "quit.remember": "Her zaman böyle, sormadan",
+  "settings.quitStopsSessions": "Çıkarken",
+  "settings.quitStopsSessionsDesc": "Uygulama kapanırken bu bilgisayardaki oturumlara ne olacağı. Durdurulanlar, yeniden başlatma sonrasındaki gibi sonraki açılışta yeniden önerilir.",
+  "settings.quitAsk": "Sor",
+  "settings.quitStop": "Oturumları durdur",
+  "settings.quitKeep": "Çalışmaya devam etsinler"
 }

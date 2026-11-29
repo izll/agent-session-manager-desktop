@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "コピーしたテキストを整える",
   "settings.terminalCopyCleanDesc": "Claude Code や Codex などのエージェントがペインの幅で折り返した行をつなぎ、各行の先頭の余白を取り除きます。オフにすると、画面に表示されたとおりにコピーします。",
   "settings.terminalCopyCleanAgents": "これらのタブのテキスト",
-  "settings.terminalCopyCleanAgentsDesc": "ペインの幅で自分で出力を折り返すエージェントです。シェルの改行はプログラムによるものなので、選ばない限りターミナルタブはそのままにします。"
+  "settings.terminalCopyCleanAgentsDesc": "ペインの幅で自分で出力を折り返すエージェントです。シェルの改行はプログラムによるものなので、選ばない限りターミナルタブはそのままにします。",
+  "quit.title": "セッションを停止しますか？",
+  "quit.message": "このコンピューターで {count} 個のセッションが実行中です。今停止すると、再起動後と同じように戻ります。次回起動時に、実行中だったタブとともに再オープンを提案します。サーバー上のセッションはどちらの場合も実行し続けます。",
+  "quit.stop": "停止して終了",
+  "quit.stopping": "停止中…",
+  "quit.keep": "終了し、実行したままにする",
+  "quit.remember": "毎回この操作をする（確認しない）",
+  "settings.quitStopsSessions": "終了時",
+  "settings.quitStopsSessionsDesc": "アプリ終了時に、このコンピューターのセッションをどうするか。停止したセッションは、再起動後と同じく次回起動時に再提案されます。",
+  "settings.quitAsk": "確認する",
+  "settings.quitStop": "セッションを停止する",
+  "settings.quitKeep": "実行したままにする"
 }

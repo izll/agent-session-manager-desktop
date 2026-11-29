@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "복사한 텍스트 정리",
   "settings.terminalCopyCleanDesc": "Claude Code나 Codex 같은 에이전트가 창 너비에서 줄바꿈한 줄을 이어 붙이고, 각 줄 앞의 여백을 없앱니다. 끄면 화면에 보이는 그대로 복사합니다.",
   "settings.terminalCopyCleanAgents": "이 탭의 텍스트",
-  "settings.terminalCopyCleanAgentsDesc": "창 너비에서 출력을 직접 줄바꿈하는 에이전트입니다. 셸의 줄바꿈은 프로그램이 넣은 것이므로, 선택하지 않으면 터미널 탭은 그대로 둡니다."
+  "settings.terminalCopyCleanAgentsDesc": "창 너비에서 출력을 직접 줄바꿈하는 에이전트입니다. 셸의 줄바꿈은 프로그램이 넣은 것이므로, 선택하지 않으면 터미널 탭은 그대로 둡니다.",
+  "quit.title": "세션을 중지할까요?",
+  "quit.message": "이 컴퓨터에서 세션 {count}개가 실행 중입니다. 지금 중지하면 재시작 후처럼 돌아옵니다. 다음 실행 때 실행 중이던 탭과 함께 다시 열기를 제안합니다. 서버의 세션은 어느 경우든 계속 실행됩니다.",
+  "quit.stop": "중지하고 종료",
+  "quit.stopping": "중지하는 중…",
+  "quit.keep": "종료, 계속 실행",
+  "quit.remember": "묻지 않고 항상 이렇게",
+  "settings.quitStopsSessions": "종료할 때",
+  "settings.quitStopsSessionsDesc": "앱을 종료할 때 이 컴퓨터의 세션을 어떻게 할지. 중지된 세션은 재시작 후처럼 다음 실행 때 다시 제안됩니다.",
+  "settings.quitAsk": "묻기",
+  "settings.quitStop": "세션 중지",
+  "settings.quitKeep": "계속 실행"
 }

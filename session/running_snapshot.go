@@ -165,6 +165,20 @@ func (snapshot *RunningSnapshot) Forget(sessionID string) bool {
 	return true
 }
 
+// MarkLostToQuit records that the app stopped a session on quitting, so that the
+// next launch treats it as lost with the machine: the multiplexer's identity goes,
+// and without it a server still running — for the user's own sessions, say — does
+// not make it "ended on its own". Its tabs stay, to come back as they were.
+func (snapshot *RunningSnapshot) MarkLostToQuit(sessionID string) bool {
+	record, ok := snapshot.Sessions[sessionID]
+	if !ok || record.Multiplexer == "" {
+		return false
+	}
+	record.Multiplexer = ""
+	snapshot.Sessions[sessionID] = record
+	return true
+}
+
 // ForgetTab takes one tab out of a session's record, after the user stopped it.
 func (snapshot *RunningSnapshot) ForgetTab(sessionID, tabID string) bool {
 	record, ok := snapshot.Sessions[sessionID]

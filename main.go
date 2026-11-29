@@ -125,7 +125,8 @@ func main() {
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
 			saveWindowGeometry(ctx, app)
-			return false
+			// Asks first, when sessions run here: see quit_sessions.go.
+			return app.beforeClose(ctx)
 		},
 		OnShutdown: app.shutdown,
 		Bind: []interface{}{

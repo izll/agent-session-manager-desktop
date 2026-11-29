@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Ordenar el texto copiado",
   "settings.terminalCopyCleanDesc": "Une las líneas que un agente como Claude Code o Codex cortó al ancho del panel y quita el margen al inicio de cada línea. Desactivado, el texto se copia tal como aparece en pantalla.",
   "settings.terminalCopyCleanAgents": "Texto de estas pestañas",
-  "settings.terminalCopyCleanAgentsDesc": "Agentes que cortan su propia salida al ancho del panel. En una shell los saltos de línea son de los programas, así que las pestañas de terminal quedan igual salvo que las elijas."
+  "settings.terminalCopyCleanAgentsDesc": "Agentes que cortan su propia salida al ancho del panel. En una shell los saltos de línea son de los programas, así que las pestañas de terminal quedan igual salvo que las elijas.",
+  "quit.title": "¿Detener las sesiones?",
+  "quit.message": "Hay {count} sesión(es) en este equipo. Si las detienes ahora, vuelven como tras un reinicio: el próximo inicio ofrece reabrirlas con las pestañas que estaban en marcha. Las sesiones en servidores siguen en marcha en cualquier caso.",
+  "quit.stop": "Detenerlas y salir",
+  "quit.stopping": "Deteniendo…",
+  "quit.keep": "Salir, dejarlas en marcha",
+  "quit.remember": "Hacerlo siempre así, sin preguntar",
+  "settings.quitStopsSessions": "Al salir",
+  "settings.quitStopsSessionsDesc": "Qué pasa con las sesiones de este equipo al cerrar la app. Las detenidas se vuelven a ofrecer en el próximo inicio, como tras un reinicio.",
+  "settings.quitAsk": "Preguntar",
+  "settings.quitStop": "Detener las sesiones",
+  "settings.quitKeep": "Dejarlas en marcha"
 }

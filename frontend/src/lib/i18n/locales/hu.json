@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Kimásolt szöveg rendbetétele",
   "settings.terminalCopyCleanDesc": "Összevonja a sorokat, amelyeket egy agent (például a Claude Code vagy a Codex) a panel szélességénél tört meg, és leveszi a sorok elejéről a margót. Kikapcsolva a szöveg úgy kerül a vágólapra, ahogy a képernyőn áll.",
   "settings.terminalCopyCleanAgents": "Ezeken a füleken",
-  "settings.terminalCopyCleanAgentsDesc": "Azok az agentek, amelyek maguk tördelik a kimenetüket a panel szélességénél. A shellben a sortöréseket a programok teszik, ezért a terminálfülek érintetlenek maradnak, hacsak ki nem választod őket."
+  "settings.terminalCopyCleanAgentsDesc": "Azok az agentek, amelyek maguk tördelik a kimenetüket a panel szélességénél. A shellben a sortöréseket a programok teszik, ezért a terminálfülek érintetlenek maradnak, hacsak ki nem választod őket.",
+  "quit.title": "Leállítsam a munkameneteket?",
+  "quit.message": "{count} munkamenet fut ezen a gépen. Ha most leállítod őket, úgy jönnek vissza, mint egy újraindítás után: a következő indításkor a program felajánlja az újranyitásukat, a futó füleikkel együtt. A szervereken futó munkamenetek mindenképp futnak tovább.",
+  "quit.stop": "Leállítás és kilépés",
+  "quit.stopping": "Leállítás…",
+  "quit.keep": "Kilépés, fussanak tovább",
+  "quit.remember": "Mindig így legyen, kérdés nélkül",
+  "settings.quitStopsSessions": "Kilépéskor",
+  "settings.quitStopsSessionsDesc": "Mi legyen a gépen futó munkamenetekkel, amikor kilépsz a programból. A leállítottakat a következő indításkor újra felajánlja, mint egy újraindítás után.",
+  "settings.quitAsk": "Rákérdez",
+  "settings.quitStop": "Leállítja a munkameneteket",
+  "settings.quitKeep": "Futni hagyja őket"
 }

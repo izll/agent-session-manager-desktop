@@ -179,6 +179,8 @@ const allowed = {
   'lib/components/Dialogs/ConfirmDialog.svelte': ['.dialog-content padding'],
   'lib/components/Dialogs/StartDialog.svelte': ['.dialog-content padding'],
   'lib/components/Dialogs/StopDialog.svelte': ['.dialog-content padding'],
+  // The quit question is one of these centred confirmations too.
+  'lib/components/Dialogs/QuitDialog.svelte': ['.dialog-content padding'],
   'lib/components/Dialogs/ResumeChoiceDialog.svelte': ['.dialog-content padding'],
   // A one-field prompt with no header, sized like the confirmations.
   'lib/components/Dialogs/QuickTerminalDialog.svelte': ['.quick-terminal padding'],

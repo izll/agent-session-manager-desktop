@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Arrumar o texto copiado",
   "settings.terminalCopyCleanDesc": "Junta as linhas que um agente como o Claude Code ou o Codex quebrou na largura do painel e tira a margem no início de cada linha. Desligado, o texto é copiado como está na tela.",
   "settings.terminalCopyCleanAgents": "Texto destas abas",
-  "settings.terminalCopyCleanAgentsDesc": "Agentes que quebram a própria saída na largura do painel. Num shell as quebras de linha são dos programas, então as abas de terminal ficam como estão, a menos que você as escolha."
+  "settings.terminalCopyCleanAgentsDesc": "Agentes que quebram a própria saída na largura do painel. Num shell as quebras de linha são dos programas, então as abas de terminal ficam como estão, a menos que você as escolha.",
+  "quit.title": "Parar as sessões?",
+  "quit.message": "{count} sessão(ões) rodando neste computador. Paradas agora, elas voltam como após uma reinicialização: na próxima abertura o app oferece reabri-las, com as abas que estavam rodando. Sessões em servidores continuam rodando de qualquer forma.",
+  "quit.stop": "Parar e sair",
+  "quit.stopping": "Parando…",
+  "quit.keep": "Sair, deixar rodando",
+  "quit.remember": "Sempre assim, sem perguntar",
+  "settings.quitStopsSessions": "Ao sair",
+  "settings.quitStopsSessionsDesc": "O que acontece com as sessões deste computador quando o app fecha. As paradas são oferecidas de novo na próxima abertura, como após uma reinicialização.",
+  "settings.quitAsk": "Perguntar",
+  "settings.quitStop": "Parar as sessões",
+  "settings.quitKeep": "Deixar rodando"
 }

@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Städa kopierad text",
   "settings.terminalCopyCleanDesc": "Sätter ihop rader som en agent som Claude Code eller Codex bröt vid panelens bredd och tar bort marginalen före varje rad. Av: texten kopieras som den står på skärmen.",
   "settings.terminalCopyCleanAgents": "Text från dessa flikar",
-  "settings.terminalCopyCleanAgentsDesc": "Agenter som själva bryter sin utdata vid panelens bredd. I ett skal kommer radbrytningarna från programmen, så terminalflikar lämnas orörda om du inte väljer dem."
+  "settings.terminalCopyCleanAgentsDesc": "Agenter som själva bryter sin utdata vid panelens bredd. I ett skal kommer radbrytningarna från programmen, så terminalflikar lämnas orörda om du inte väljer dem.",
+  "quit.title": "Stoppa sessionerna?",
+  "quit.message": "{count} session(er) körs på den här datorn. Stoppas de nu kommer de tillbaka som efter en omstart: nästa start erbjuder att öppna dem igen, med flikarna som körde. Sessioner på servrar fortsätter köra i vilket fall.",
+  "quit.stop": "Stoppa och avsluta",
+  "quit.stopping": "Stoppar…",
+  "quit.keep": "Avsluta, låt dem köra",
+  "quit.remember": "Gör alltid så, utan att fråga",
+  "settings.quitStopsSessions": "Vid avslut",
+  "settings.quitStopsSessionsDesc": "Vad som händer med sessionerna på den här datorn när appen avslutas. Stoppade erbjuds igen vid nästa start, som efter en omstart.",
+  "settings.quitAsk": "Fråga",
+  "settings.quitStop": "Stoppa sessionerna",
+  "settings.quitKeep": "Låt dem köra"
 }

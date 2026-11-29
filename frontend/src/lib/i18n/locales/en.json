@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Tidy copied text",
   "settings.terminalCopyCleanDesc": "Joins the lines an agent such as Claude Code or Codex wrapped at the pane's width, and removes the margin it puts in front of every line. Off, text is copied as it stands on screen.",
   "settings.terminalCopyCleanAgents": "Tidy text from these tabs",
-  "settings.terminalCopyCleanAgentsDesc": "Agents that wrap their own output at the pane's width. A shell's line breaks are its programs', so terminal tabs are left as they are unless chosen."
+  "settings.terminalCopyCleanAgentsDesc": "Agents that wrap their own output at the pane's width. A shell's line breaks are its programs', so terminal tabs are left as they are unless chosen.",
+  "quit.title": "Stop the sessions?",
+  "quit.message": "{count} session(s) are running on this computer. Stopped now, they come back as after a restart: the next launch offers to reopen them, with the tabs that were running. Sessions on servers keep running either way.",
+  "quit.stop": "Stop them and quit",
+  "quit.stopping": "Stopping…",
+  "quit.keep": "Quit, leave them running",
+  "quit.remember": "Do this every time, without asking",
+  "settings.quitStopsSessions": "On quitting",
+  "settings.quitStopsSessionsDesc": "What happens to the sessions running on this computer when the app quits. Stopped ones are offered back at the next launch, as after a restart.",
+  "settings.quitAsk": "Ask",
+  "settings.quitStop": "Stop the sessions",
+  "settings.quitKeep": "Leave them running"
 }

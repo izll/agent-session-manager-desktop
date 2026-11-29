@@ -5116,6 +5116,7 @@ type SettingsInfo struct {
 	TerminalCopyMode          string   `json:"terminalCopyMode"`
 	TerminalCopyKeepLayout    bool     `json:"terminalCopyKeepLayout"`
 	TerminalCopyCleanAgents   []string `json:"terminalCopyCleanAgents"`
+	QuitStopsSessions         string   `json:"quitStopsSessions"`
 	TerminalFontFamily        string   `json:"terminalFontFamily"`
 	TerminalShell             string   `json:"terminalShell"`
 	// ShellChoices is what this platform offers for TerminalShell. Supplied by
@@ -5263,6 +5264,7 @@ func (a *App) GetSettings() (*SettingsInfo, error) {
 		TerminalCopyMode:          copyMode,
 		TerminalCopyKeepLayout:    settings.TerminalCopyKeepLayout,
 		TerminalCopyCleanAgents:   copyCleanAgentsOrDefault(settings.TerminalCopyCleanAgents),
+		QuitStopsSessions:         normalQuitMode(settings.QuitStopsSessions),
 		TerminalFontFamily:        settings.TerminalFontFamily,
 		GitBranchDisplay:          branchDisplay,
 		NotesDefaultScope:         lastUsedIfUnset(settings.NotesDefaultScope),
@@ -5365,6 +5367,7 @@ func (a *App) SaveSettings(settings SettingsInfo, expectedProjectID string) erro
 		current.TerminalRenderer = settings.TerminalRenderer
 		current.TerminalCopyMode = settings.TerminalCopyMode
 		current.TerminalCopyKeepLayout = settings.TerminalCopyKeepLayout
+		current.QuitStopsSessions = normalQuitMode(settings.QuitStopsSessions)
 		// Nil is a save that did not mention it, not a choice of none.
 		if settings.TerminalCopyCleanAgents != nil {
 			current.TerminalCopyCleanAgents = settings.TerminalCopyCleanAgents

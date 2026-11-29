@@ -762,6 +762,14 @@ export function QuickReplyTab(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['QuickReplyTab'](arg1, arg2, arg3, arg4);
 }
 
+export function QuitApp(arg1, arg2) {
+  return window['go']['main']['App']['QuitApp'](arg1, arg2);
+}
+
+export function QuitPlan() {
+  return window['go']['main']['App']['QuitPlan']();
+}
+
 export function ReadSessionDirectoryFile(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['ReadSessionDirectoryFile'](arg1, arg2, arg3, arg4);
 }

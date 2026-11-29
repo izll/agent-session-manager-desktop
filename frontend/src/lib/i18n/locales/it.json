@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Riordina il testo copiato",
   "settings.terminalCopyCleanDesc": "Unisce le righe che un agente come Claude Code o Codex ha spezzato alla larghezza del pannello e toglie il margine all'inizio di ogni riga. Disattivato, il testo viene copiato com'è sullo schermo.",
   "settings.terminalCopyCleanAgents": "Testo da queste schede",
-  "settings.terminalCopyCleanAgentsDesc": "Gli agenti che spezzano da soli il loro output alla larghezza del pannello. In una shell gli a capo sono dei programmi, quindi le schede terminale restano come sono, a meno che non le scegli."
+  "settings.terminalCopyCleanAgentsDesc": "Gli agenti che spezzano da soli il loro output alla larghezza del pannello. In una shell gli a capo sono dei programmi, quindi le schede terminale restano come sono, a meno che non le scegli.",
+  "quit.title": "Fermare le sessioni?",
+  "quit.message": "Su questo computer sono attive {count} sessione/i. Fermate ora, tornano come dopo un riavvio: al prossimo avvio l'app propone di riaprirle con le schede che erano attive. Le sessioni sui server restano attive in ogni caso.",
+  "quit.stop": "Fermale ed esci",
+  "quit.stopping": "Arresto…",
+  "quit.keep": "Esci, lasciale attive",
+  "quit.remember": "Fai sempre così, senza chiedere",
+  "settings.quitStopsSessions": "All'uscita",
+  "settings.quitStopsSessionsDesc": "Cosa succede alle sessioni di questo computer quando l'app si chiude. Quelle fermate vengono riproposte al prossimo avvio, come dopo un riavvio.",
+  "settings.quitAsk": "Chiedi",
+  "settings.quitStop": "Ferma le sessioni",
+  "settings.quitKeep": "Lasciale attive"
 }

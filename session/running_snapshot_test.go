@@ -154,7 +154,7 @@ func TestJudgeInterruption(t *testing.T) {
 
 func TestParseMultiplexerIdentity(t *testing.T) {
 	for in, want := range map[string]string{
-		"179368 1790667066\n": "179368 1790667066",
+		"179368 1790667066\n":  "179368 1790667066",
 		"4242 \n":              "4242", // tmux before 3.2: no start_time
 		"":                     "",
 		"#{pid} #{start_time}": "", // echoed back unexpanded
@@ -201,5 +201,23 @@ func TestLiveTabsFromListingParkedMainWindow(t *testing.T) {
 func TestLiveTabsFromListingUnreadable(t *testing.T) {
 	if _, ok := liveTabsFromListing([]byte("garbage"), nil, ""); ok {
 		t.Error("an unreadable listing would record the session as having nothing running")
+	}
+}
+
+// A session closed on quit is judged as one lost to a reboot: without the
+// multiplexer's identity, a server still running does not make it "ended".
+func TestMarkLostToQuit(t *testing.T) {
+	snapshot := RunningSnapshot{Sessions: map[string]RunningRecord{
+		"a": {Tabs: []string{MainTabID}, Multiplexer: "123 456"},
+	}}
+	if !snapshot.MarkLostToQuit("a") || snapshot.MarkLostToQuit("a") || snapshot.MarkLostToQuit("missing") {
+		t.Fatal("changed reported wrongly")
+	}
+	record := snapshot.Sessions["a"]
+	if record.Multiplexer != "" || !record.Has(MainTabID) {
+		t.Fatalf("record = %+v", record)
+	}
+	if JudgeInterruption(false, true, record.Multiplexer, "123 456") != Interrupted {
+		t.Error("not judged interrupted")
 	}
 }

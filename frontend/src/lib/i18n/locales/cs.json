@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Uklidit zkopírovaný text",
   "settings.terminalCopyCleanDesc": "Spojí řádky, které agent jako Claude Code nebo Codex zalomil na šířce panelu, a odstraní okraj na začátku každého řádku. Vypnuto: text se zkopíruje tak, jak je na obrazovce.",
   "settings.terminalCopyCleanAgents": "Text z těchto karet",
-  "settings.terminalCopyCleanAgentsDesc": "Agenti, kteří sami zalamují svůj výstup na šířku panelu. V shellu zalomení řádků dělají programy, takže karty terminálu zůstanou beze změny, pokud je nevyberete."
+  "settings.terminalCopyCleanAgentsDesc": "Agenti, kteří sami zalamují svůj výstup na šířku panelu. V shellu zalomení řádků dělají programy, takže karty terminálu zůstanou beze změny, pokud je nevyberete.",
+  "quit.title": "Zastavit relace?",
+  "quit.message": "Na tomto počítači běží relací: {count}. Zastavené teď se vrátí jako po restartu: při příštím spuštění je aplikace nabídne k opětovnému otevření i s kartami, které běžely. Relace na serverech běží dál v každém případě.",
+  "quit.stop": "Zastavit a ukončit",
+  "quit.stopping": "Zastavování…",
+  "quit.keep": "Ukončit, nechat běžet",
+  "quit.remember": "Vždy takto, bez ptaní",
+  "settings.quitStopsSessions": "Při ukončení",
+  "settings.quitStopsSessionsDesc": "Co se stane s relacemi na tomto počítači, když se aplikace ukončí. Zastavené se při příštím spuštění znovu nabídnou, jako po restartu.",
+  "settings.quitAsk": "Zeptat se",
+  "settings.quitStop": "Zastavit relace",
+  "settings.quitKeep": "Nechat běžet"
 }

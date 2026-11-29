@@ -429,7 +429,7 @@ assert.match(tabBar, /geometryInteractionProjectId = \$activeProjectId[\s\S]*?pr
   'a dictation panel gesture must save only into the project where it began');
 assert.match(projectStore, /generation !== lockLoadGeneration \|\| projectId !== get\(activeProjectId\)/,
   'a lock response must belong to the project whose mutation controls it gates');
-assert.match(app, /await flushSettingsSaves\(\);[\s\S]*?Quit\(\)/,
+assert.match(app, /await flushSettingsSaves\(\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*try \{\s*await QuitApp\(/,
   'shutdown must drain settings snapshots before tearing down Wails');
 assert.match(app, /appMounted = false;[\s\S]*?stopSidebarPolling\(\)/,
   'unmount must invalidate async startup before tearing down its listeners');

@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Làm gọn văn bản đã sao chép",
   "settings.terminalCopyCleanDesc": "Nối lại các dòng mà một agent như Claude Code hoặc Codex ngắt theo độ rộng khung và bỏ lề ở đầu mỗi dòng. Khi tắt, văn bản được sao chép đúng như trên màn hình.",
   "settings.terminalCopyCleanAgents": "Văn bản từ các tab này",
-  "settings.terminalCopyCleanAgentsDesc": "Các agent tự ngắt dòng đầu ra theo độ rộng khung. Trong shell, ngắt dòng là của chương trình, nên tab terminal được giữ nguyên trừ khi bạn chọn."
+  "settings.terminalCopyCleanAgentsDesc": "Các agent tự ngắt dòng đầu ra theo độ rộng khung. Trong shell, ngắt dòng là của chương trình, nên tab terminal được giữ nguyên trừ khi bạn chọn.",
+  "quit.title": "Dừng các phiên?",
+  "quit.message": "Có {count} phiên đang chạy trên máy này. Nếu dừng bây giờ, chúng sẽ quay lại như sau khi khởi động lại: lần mở tiếp theo ứng dụng sẽ đề nghị mở lại, cùng các tab đang chạy. Các phiên trên máy chủ vẫn tiếp tục chạy trong mọi trường hợp.",
+  "quit.stop": "Dừng và thoát",
+  "quit.stopping": "Đang dừng…",
+  "quit.keep": "Thoát, để chúng chạy tiếp",
+  "quit.remember": "Luôn làm vậy, không hỏi",
+  "settings.quitStopsSessions": "Khi thoát",
+  "settings.quitStopsSessionsDesc": "Điều gì xảy ra với các phiên trên máy này khi ứng dụng đóng. Các phiên đã dừng sẽ được đề nghị lại ở lần mở tiếp theo, như sau khi khởi động lại.",
+  "settings.quitAsk": "Hỏi",
+  "settings.quitStop": "Dừng các phiên",
+  "settings.quitKeep": "Để chúng chạy tiếp"
 }

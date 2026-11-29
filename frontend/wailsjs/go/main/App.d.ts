@@ -386,6 +386,10 @@ export function PlanWorktreeOn(arg1:string,arg2:string,arg3:string,arg4:string,a
 
 export function QuickReplyTab(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
 
+export function QuitApp(arg1:boolean,arg2:boolean):Promise<void>;
+
+export function QuitPlan():Promise<main.QuitPlan>;
+
 export function ReadSessionDirectoryFile(arg1:string,arg2:string,arg3:number,arg4:string):Promise<session.BrowseFile>;
 
 export function ReadSessionFile():Promise<main.PortableFileInfo>;

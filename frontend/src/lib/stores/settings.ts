@@ -84,6 +84,8 @@ export interface Settings {
    * interrupted. Asks by default.
    */
   restartReopen: RestartReopen;
+  /** On quitting, with sessions running here: '' asks, 'stop' or 'keep'. */
+  quitStopsSessions: '' | 'stop' | 'keep';
   markedWindowIdx: number;
   language: string;
   /** Interface accent colour id (see uiThemes.ts). */
@@ -202,6 +204,7 @@ function defaultSettings(): Settings {
     lastSessionId: '',
     restoreLastSession: false,
     restartReopen: 'ask',
+    quitStopsSessions: '',
     markedWindowIdx: 0,
     language: 'en',
     uiTheme: 'violet',

@@ -203,6 +203,9 @@ type Settings struct {
 	// TerminalCopyKeepLayout copies terminal text as it stands on screen. Off, the
 	// default, the lines Claude Code wrapped are joined and its margin goes.
 	TerminalCopyKeepLayout bool `json:"terminal_copy_keep_layout,omitempty"`
+	// QuitStopsSessions is what quitting does with the sessions running on this
+	// computer: "" asks, "stop" stops them as a reboot would, "keep" leaves them.
+	QuitStopsSessions string `json:"quit_stops_sessions,omitempty"`
 	// TerminalCopyCleanAgents are the agents whose tabs that cleaning applies to:
 	// the ones that wrap their own output. Nil, never chosen, means the default;
 	// an empty list means none, which is why it is not omitempty.

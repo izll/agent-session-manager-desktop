@@ -1914,5 +1914,16 @@
   "settings.terminalCopyClean": "Gekopieerde tekst opschonen",
   "settings.terminalCopyCleanDesc": "Voegt regels samen die een agent zoals Claude Code of Codex op de paneelbreedte afbrak en haalt de marge voor elke regel weg. Uit: tekst wordt gekopieerd zoals hij op het scherm staat.",
   "settings.terminalCopyCleanAgents": "Tekst uit deze tabbladen",
-  "settings.terminalCopyCleanAgentsDesc": "Agents die hun uitvoer zelf op de paneelbreedte afbreken. In een shell komen regeleinden van de programma's, dus terminaltabbladen blijven ongemoeid, tenzij je ze kiest."
+  "settings.terminalCopyCleanAgentsDesc": "Agents die hun uitvoer zelf op de paneelbreedte afbreken. In een shell komen regeleinden van de programma's, dus terminaltabbladen blijven ongemoeid, tenzij je ze kiest.",
+  "quit.title": "Sessies stoppen?",
+  "quit.message": "Op deze computer draaien {count} sessie(s). Nu gestopt, komen ze terug als na een herstart: bij de volgende start worden ze aangeboden om te heropenen, met de tabbladen die draaiden. Sessies op servers blijven hoe dan ook draaien.",
+  "quit.stop": "Stoppen en afsluiten",
+  "quit.stopping": "Stoppen…",
+  "quit.keep": "Afsluiten, laten draaien",
+  "quit.remember": "Altijd zo, zonder te vragen",
+  "settings.quitStopsSessions": "Bij afsluiten",
+  "settings.quitStopsSessionsDesc": "Wat er met de sessies op deze computer gebeurt als de app sluit. Gestopte worden bij de volgende start weer aangeboden, zoals na een herstart.",
+  "settings.quitAsk": "Vragen",
+  "settings.quitStop": "Sessies stoppen",
+  "settings.quitKeep": "Laten draaien"
 }
