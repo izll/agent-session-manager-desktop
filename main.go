@@ -177,16 +177,48 @@ func applyGpuFallbackForOS(goos string) {
 	if os.Getenv("ASMGR_GPU") != "" {
 		return // user made the call; don't second-guess it
 	}
+	// Nothing on this machine renders: OpenGL would come from llvmpipe, on the
+	// CPU, and WebKit's compositing through it costs far more than drawing in
+	// software outright. Decided from the devices, before the probe — the probe
+	// would succeed here, as software EGL works.
+	if softwareOnlyGL() {
+		useSoftwareRendering("no GPU renders on this machine; OpenGL would run on the CPU")
+		return
+	}
 	if gbmEGLWorks() {
 		return
 	}
-	// Keep WebKit off the GPU paths that abort. DMABUF is the renderer that
-	// needs the GBM EGL display the log complains about.
+	useSoftwareRendering("GBM EGL is unavailable")
+}
+
+// useSoftwareRendering keeps WebKit off the GPU paths: no compositing, and no
+// DMABUF renderer, which needs the GBM EGL display.
+func useSoftwareRendering(why string) {
 	os.Setenv("ASMGR_GPU", "never")
 	os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
 	os.Setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
-	log.Println("GBM EGL is unavailable; falling back to software rendering " +
-		"(set ASMGR_GPU=ondemand|always to override)")
+	log.Printf("%s; falling back to software rendering (set ASMGR_GPU=ondemand|always to override)", why)
+}
+
+// gpuDeviceGlob finds device files; a variable so tests can supply a machine.
+var gpuDeviceGlob = filepath.Glob
+
+// softwareOnlyGL reports a machine with nothing that renders.
+//
+// Every GPU Mesa or a vendor driver renders on shows up as a DRM render node —
+// Intel, AMD, a VM with 3D (vmwgfx, virgl) and NVIDIA's nvidia-drm alike — or,
+// for NVIDIA's driver without one, as /dev/nvidia*. A VM without 3D, such as
+// Hyper-V's hyperv_drm, has a display card and neither.
+//
+// Measured on such a Hyper-V machine: WebKit's web process at 107% of a core
+// idle with compositing on (through llvmpipe), 33% with it off.
+func softwareOnlyGL() bool {
+	for _, pattern := range []string{"/dev/dri/renderD*", "/dev/nvidia[0-9]*", "/dev/nvidiactl"} {
+		if found, err := gpuDeviceGlob(pattern); err == nil && len(found) > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // gbmEGLWorks reports whether a GBM EGL display can actually be created —
