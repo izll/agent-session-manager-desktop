@@ -6,6 +6,26 @@ Entries describe what changed for someone using the app. Internal refactoring,
 test and CI work is left out unless it changed behaviour. Dates are release
 dates; the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## 1.1.29 — 2026-11-30
+
+### Added
+
+- **The model in the status bar.** The status bar's right corner shows the model the
+  tab's agent answers with, read from its own conversation log: the last answer's
+  model, or one chosen with `/model` since — shown at once, with a dashed outline
+  until its first answer. It follows `/resume` to the conversation the agent is
+  really on, and leaves out spawned agents' answers, which can use another model.
+  Highlighted by default in the model family's colour (Opus amber, Fable violet,
+  Sonnet blue, Haiku green, GPT teal); plain or hidden in Settings → Agents → View
+  bar and status bar. Claude and Codex, on this computer.
+
+### Changed
+
+- **Settings are where you would look for them.** The usage rings moved to the
+  Agents tab, the view bar and status bar switches got sections of their own on the
+  Terminal and Agents tabs, and the external editor is no longer filed under
+  notifications.
+
 ## 1.1.28 — 2026-11-29
 
 ### Added
