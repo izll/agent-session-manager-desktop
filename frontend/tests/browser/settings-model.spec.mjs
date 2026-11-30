@@ -16,3 +16,15 @@ test('the model display is set on the Agents tab @webkit', async ({ page }) => {
   await page.locator('body > .select-dropdown').getByRole('button', { name: /^(Plain|Egyszerűen)$/ }).click();
   await expect.poll(() => page.evaluate(() => window.dialogChromeFixture.settingsSaves().at(-1)?.statusModelDisplay)).toBe('plain');
 });
+
+// What is about the agents is on the Agents tab; the editor is not a notification.
+test('the usage rings are on the Agents tab, the editor has a section of its own', async ({ page }) => {
+  await page.goto('/tests/browser/dialog-chrome-fixture.html?dialog=settings&agents');
+  await expect(page.locator('body')).toHaveAttribute('data-fixture-ready', 'true', { timeout: 30_000 });
+  await expect(page.locator('[data-section="usage-rings"]')).toHaveCount(0);
+  await expect(page.locator('[data-section="external-editor"] .setting-input')).toBeVisible();
+
+  await page.getByRole('button', { name: /^(Agents|Agentek)$/ }).first().click();
+  await expect(page.locator('[data-section="usage-rings"]')).toBeVisible();
+  await expect(page.locator('[data-section="usage-rings"] .setting-item')).toHaveCount(4);
+});

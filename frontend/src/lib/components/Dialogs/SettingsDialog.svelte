@@ -969,74 +969,6 @@
           <div class="settings-section">
             <h3>{$t('settings.windowSection')}</h3>
 
-            <div class="settings-section">
-              <h3>{$t('settings.usageSection')}</h3>
-
-              <label class="setting-item">
-                <span class="setting-info">
-                  <span class="setting-label">{$t('settings.claudeFiveHourRing')}</span>
-                  <span class="setting-desc">{$t('settings.claudeFiveHourRingDesc')}</span>
-                </span>
-                <button
-                  class="toggle-btn"
-                  class:active={$settings.showClaudeFiveHourRing}
-                  on:click={() => toggle('showClaudeFiveHourRing')}
-                >
-                  <span class="toggle-track">
-                    <span class="toggle-thumb"></span>
-                  </span>
-                </button>
-              </label>
-
-              <label class="setting-item">
-                <span class="setting-info">
-                  <span class="setting-label">{$t('settings.claudeSevenDayRing')}</span>
-                  <span class="setting-desc">{$t('settings.claudeSevenDayRingDesc')}</span>
-                </span>
-                <button
-                  class="toggle-btn"
-                  class:active={$settings.showClaudeSevenDayRing}
-                  on:click={() => toggle('showClaudeSevenDayRing')}
-                >
-                  <span class="toggle-track">
-                    <span class="toggle-thumb"></span>
-                  </span>
-                </button>
-              </label>
-
-              <label class="setting-item">
-                <span class="setting-info">
-                  <span class="setting-label">{$t('settings.codexUsageRing')}</span>
-                  <span class="setting-desc">{$t('settings.codexUsageRingDesc')}</span>
-                </span>
-                <button
-                  class="toggle-btn"
-                  class:active={$settings.showCodexUsageRing}
-                  on:click={() => toggle('showCodexUsageRing')}
-                >
-                  <span class="toggle-track">
-                    <span class="toggle-thumb"></span>
-                  </span>
-                </button>
-              </label>
-
-              <label class="setting-item">
-                <span class="setting-info">
-                  <span class="setting-label">{$t('settings.geminiUsageRing')}</span>
-                  <span class="setting-desc">{$t('settings.geminiUsageRingDesc')}</span>
-                </span>
-                <button
-                  class="toggle-btn"
-                  class:active={$settings.showGeminiUsageRing}
-                  on:click={() => toggle('showGeminiUsageRing')}
-                >
-                  <span class="toggle-track">
-                    <span class="toggle-thumb"></span>
-                  </span>
-                </button>
-              </label>
-            </div>
-
             <!-- Not input-item: that aligns to flex-start for tall fields,
                  which leaves a button hanging below its own label. -->
             <div class="setting-item">
@@ -1416,22 +1348,28 @@
                 </div>
               {/if}
             {/if}
+          </div>
 
-              <div class="setting-item input-item">
-                <span class="setting-info">
-                  <span class="setting-label">{$t('settings.externalEditor')}</span>
-                  <span class="setting-desc">{$t('settings.externalEditorDesc')}</span>
-                </span>
-                <!-- The placeholder shows what was detected, so an empty field
-                     is visibly a choice rather than a gap. -->
-                <input
-                  type="text"
-                  class="setting-input"
-                  placeholder={detectedEditor || 'code'}
-                  value={$settings.externalEditor}
-                  on:input={(e) => saveSettings({ externalEditor: e.currentTarget.value })}
-                />
-              </div>
+          <!-- Opens files and diffs in an editor of your own; it used to sit under the
+               notifications, which it has nothing to do with. -->
+          <div class="settings-section" data-section="external-editor">
+            <h3>{$t('settings.externalEditor')}</h3>
+
+            <div class="setting-item input-item">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.externalEditor')}</span>
+                <span class="setting-desc">{$t('settings.externalEditorDesc')}</span>
+              </span>
+              <!-- The placeholder shows what was detected, so an empty field
+                   is visibly a choice rather than a gap. -->
+              <input
+                type="text"
+                class="setting-input"
+                placeholder={detectedEditor || 'code'}
+                value={$settings.externalEditor}
+                on:input={(e) => saveSettings({ externalEditor: e.currentTarget.value })}
+              />
+            </div>
           </div>
 
           <div class="settings-section">
@@ -1687,6 +1625,76 @@
                 on:change={(e) => saveSettings({ statusModelDisplay: e.detail === 'highlight' ? '' : e.detail as 'plain' | 'off' })}
               />
             </div>
+          </div>
+
+          <!-- How much of each agent's allowance is spent, in the title bar: about
+               the agents, so with them. -->
+          <div class="settings-section" data-section="usage-rings">
+            <h3>{$t('settings.usageSection')}</h3>
+
+            <label class="setting-item">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.claudeFiveHourRing')}</span>
+                <span class="setting-desc">{$t('settings.claudeFiveHourRingDesc')}</span>
+              </span>
+              <button
+                class="toggle-btn"
+                class:active={$settings.showClaudeFiveHourRing}
+                on:click={() => toggle('showClaudeFiveHourRing')}
+              >
+                <span class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </span>
+              </button>
+            </label>
+
+            <label class="setting-item">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.claudeSevenDayRing')}</span>
+                <span class="setting-desc">{$t('settings.claudeSevenDayRingDesc')}</span>
+              </span>
+              <button
+                class="toggle-btn"
+                class:active={$settings.showClaudeSevenDayRing}
+                on:click={() => toggle('showClaudeSevenDayRing')}
+              >
+                <span class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </span>
+              </button>
+            </label>
+
+            <label class="setting-item">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.codexUsageRing')}</span>
+                <span class="setting-desc">{$t('settings.codexUsageRingDesc')}</span>
+              </span>
+              <button
+                class="toggle-btn"
+                class:active={$settings.showCodexUsageRing}
+                on:click={() => toggle('showCodexUsageRing')}
+              >
+                <span class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </span>
+              </button>
+            </label>
+
+            <label class="setting-item">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.geminiUsageRing')}</span>
+                <span class="setting-desc">{$t('settings.geminiUsageRingDesc')}</span>
+              </span>
+              <button
+                class="toggle-btn"
+                class:active={$settings.showGeminiUsageRing}
+                on:click={() => toggle('showGeminiUsageRing')}
+              >
+                <span class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </span>
+              </button>
+            </label>
           </div>
 
           <div class="settings-section">
