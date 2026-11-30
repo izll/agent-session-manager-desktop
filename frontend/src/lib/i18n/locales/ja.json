@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "アプリ終了時に、このコンピューターのセッションをどうするか。停止したセッションは、再起動後と同じく次回起動時に再提案されます。",
   "settings.quitAsk": "確認する",
   "settings.quitStop": "セッションを停止する",
-  "settings.quitKeep": "実行したままにする"
+  "settings.quitKeep": "実行したままにする",
+  "statusBar.modelAnswered": "モデル: {model} — 最後の回答のもの、{time}",
+  "statusBar.modelSwitched": "モデル: {model} — {time} に /model で選択、次の回答から使用",
+  "settings.statusModelDisplay": "ステータスバーのモデル",
+  "settings.statusModelDisplayDesc": "タブのエージェントが回答に使うモデルを、会話ログに基づいてステータスバーの右端に表示します（Claude と Codex）。",
+  "settings.statusModelHighlight": "強調表示",
+  "settings.statusModelPlain": "シンプル",
+  "settings.statusModelOff": "非表示",
+  "settings.barsSection": "ビューバーとステータスバー"
 }

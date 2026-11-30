@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Ce que deviennent les sessions de cet ordinateur quand l'app se ferme. Celles arrêtées sont reproposées au prochain lancement, comme après un redémarrage.",
   "settings.quitAsk": "Demander",
   "settings.quitStop": "Arrêter les sessions",
-  "settings.quitKeep": "Les laisser tourner"
+  "settings.quitKeep": "Les laisser tourner",
+  "statusBar.modelAnswered": "Modèle : {model} — celui de la dernière réponse, {time}",
+  "statusBar.modelSwitched": "Modèle : {model} — choisi avec /model à {time}, utilisé dès la prochaine réponse",
+  "settings.statusModelDisplay": "Modèle dans la barre d'état",
+  "settings.statusModelDisplayDesc": "Le modèle avec lequel répond l'agent de l'onglet, à droite de la barre d'état, d'après le journal de sa conversation (Claude et Codex).",
+  "settings.statusModelHighlight": "En évidence",
+  "settings.statusModelPlain": "Simple",
+  "settings.statusModelOff": "Masqué",
+  "settings.barsSection": "Barre des vues et barre d'état"
 }

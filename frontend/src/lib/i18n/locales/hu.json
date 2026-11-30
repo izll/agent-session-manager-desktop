@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Mi legyen a gépen futó munkamenetekkel, amikor kilépsz a programból. A leállítottakat a következő indításkor újra felajánlja, mint egy újraindítás után.",
   "settings.quitAsk": "Rákérdez",
   "settings.quitStop": "Leállítja a munkameneteket",
-  "settings.quitKeep": "Futni hagyja őket"
+  "settings.quitKeep": "Futni hagyja őket",
+  "statusBar.modelAnswered": "Modell: {model} — az utolsó válaszé, {time}",
+  "statusBar.modelSwitched": "Modell: {model} — /model-lel választva {time}-kor, a következő választól ezzel megy",
+  "settings.statusModelDisplay": "Modell az állapotsávban",
+  "settings.statusModelDisplayDesc": "Az agent modellje az állapotsáv jobb sarkában, ahogy a beszélgetés naplója mondja (Claude és Codex).",
+  "settings.statusModelHighlight": "Kiemelve",
+  "settings.statusModelPlain": "Egyszerűen",
+  "settings.statusModelOff": "Rejtve",
+  "settings.barsSection": "Nézetsáv és állapotsáv"
 }

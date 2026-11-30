@@ -498,6 +498,10 @@ export function GetTabLinkedFolders(arg1, arg2) {
   return window['go']['main']['App']['GetTabLinkedFolders'](arg1, arg2);
 }
 
+export function GetTabModel(arg1, arg2) {
+  return window['go']['main']['App']['GetTabModel'](arg1, arg2);
+}
+
 export function GetTabNotePages(arg1, arg2) {
   return window['go']['main']['App']['GetTabNotePages'](arg1, arg2);
 }

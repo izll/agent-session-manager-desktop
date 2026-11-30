@@ -38,6 +38,11 @@ const backend = new Proxy({
   SendPromptToWindow: async (...args: unknown[]) => { promptsSent.push(args); },
   GetVoiceLevel: async () => 0,
   GetTabWorkingDirectory: async () => '/fixture',
+  // ?model=…&switched: the model the tab's log names, for the status bar.
+  GetTabModel: async () => {
+    const q = new URLSearchParams(location.search);
+    return { model: q.get('model') ?? '', switched: q.has('switched'), at: '2026-11-30T09:25:32Z', conversation: 'c1' };
+  },
   GetDiffFolder: async () => ({ path: '/fixture', tabDir: '/fixture', custom: false, scope: 'session', serverId: '' }),
   // The diff controls ask about the TAB's directory, not the session's — a tab
   // can be opened in one of its own. Without this the proxy below answers
@@ -90,6 +95,8 @@ settings.set({
   ...get(settings),
   diffAboveHeight: 180,
   dictationBuffer: { x: 20, y: 30, w: 320, h: 180 },
+  // ?modelDisplay=plain|off: how the status bar shows the tab's model.
+  ...(fixtureParams.get('modelDisplay') ? { statusModelDisplay: fixtureParams.get('modelDisplay') } : {}),
 });
 sessions.set([fixtureSession as any]);
 selectedSessionId.set(fixtureSession.id);

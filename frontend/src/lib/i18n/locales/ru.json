@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Что происходит с сессиями этого компьютера при выходе из приложения. Остановленные снова предлагаются при следующем запуске, как после перезагрузки.",
   "settings.quitAsk": "Спрашивать",
   "settings.quitStop": "Останавливать сессии",
-  "settings.quitKeep": "Оставлять работать"
+  "settings.quitKeep": "Оставлять работать",
+  "statusBar.modelAnswered": "Модель: {model} — последнего ответа, {time}",
+  "statusBar.modelSwitched": "Модель: {model} — выбрана через /model в {time}, используется со следующего ответа",
+  "settings.statusModelDisplay": "Модель в строке состояния",
+  "settings.statusModelDisplayDesc": "Модель, которой отвечает агент вкладки, справа в строке состояния, по журналу разговора (Claude и Codex).",
+  "settings.statusModelHighlight": "Выделенно",
+  "settings.statusModelPlain": "Просто",
+  "settings.statusModelOff": "Скрыто",
+  "settings.barsSection": "Панель видов и строка состояния"
 }

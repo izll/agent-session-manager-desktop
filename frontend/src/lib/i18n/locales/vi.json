@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Điều gì xảy ra với các phiên trên máy này khi ứng dụng đóng. Các phiên đã dừng sẽ được đề nghị lại ở lần mở tiếp theo, như sau khi khởi động lại.",
   "settings.quitAsk": "Hỏi",
   "settings.quitStop": "Dừng các phiên",
-  "settings.quitKeep": "Để chúng chạy tiếp"
+  "settings.quitKeep": "Để chúng chạy tiếp",
+  "statusBar.modelAnswered": "Mô hình: {model} — của câu trả lời cuối, {time}",
+  "statusBar.modelSwitched": "Mô hình: {model} — chọn bằng /model lúc {time}, dùng từ câu trả lời tiếp theo",
+  "settings.statusModelDisplay": "Mô hình trên thanh trạng thái",
+  "settings.statusModelDisplayDesc": "Mô hình mà agent của tab dùng để trả lời, ở góc phải thanh trạng thái, theo nhật ký hội thoại (Claude và Codex).",
+  "settings.statusModelHighlight": "Nổi bật",
+  "settings.statusModelPlain": "Đơn giản",
+  "settings.statusModelOff": "Ẩn",
+  "settings.barsSection": "Thanh chế độ xem và thanh trạng thái"
 }

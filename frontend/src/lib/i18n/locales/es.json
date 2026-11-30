@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Qué pasa con las sesiones de este equipo al cerrar la app. Las detenidas se vuelven a ofrecer en el próximo inicio, como tras un reinicio.",
   "settings.quitAsk": "Preguntar",
   "settings.quitStop": "Detener las sesiones",
-  "settings.quitKeep": "Dejarlas en marcha"
+  "settings.quitKeep": "Dejarlas en marcha",
+  "statusBar.modelAnswered": "Modelo: {model} — el de la última respuesta, {time}",
+  "statusBar.modelSwitched": "Modelo: {model} — elegido con /model a las {time}, se usa desde la próxima respuesta",
+  "settings.statusModelDisplay": "Modelo en la barra de estado",
+  "settings.statusModelDisplayDesc": "El modelo con el que responde el agente de la pestaña, a la derecha de la barra de estado, según el registro de su conversación (Claude y Codex).",
+  "settings.statusModelHighlight": "Destacado",
+  "settings.statusModelPlain": "Sencillo",
+  "settings.statusModelOff": "Oculto",
+  "settings.barsSection": "Barra de vistas y barra de estado"
 }

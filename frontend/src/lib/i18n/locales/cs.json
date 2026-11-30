@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Co se stane s relacemi na tomto počítači, když se aplikace ukončí. Zastavené se při příštím spuštění znovu nabídnou, jako po restartu.",
   "settings.quitAsk": "Zeptat se",
   "settings.quitStop": "Zastavit relace",
-  "settings.quitKeep": "Nechat běžet"
+  "settings.quitKeep": "Nechat běžet",
+  "statusBar.modelAnswered": "Model: {model} — z poslední odpovědi, {time}",
+  "statusBar.modelSwitched": "Model: {model} — zvolen přes /model v {time}, použije se od další odpovědi",
+  "settings.statusModelDisplay": "Model ve stavovém řádku",
+  "settings.statusModelDisplayDesc": "Model, kterým odpovídá agent karty, vpravo ve stavovém řádku, podle záznamu konverzace (Claude a Codex).",
+  "settings.statusModelHighlight": "Zvýrazněný",
+  "settings.statusModelPlain": "Prostý",
+  "settings.statusModelOff": "Skrytý",
+  "settings.barsSection": "Lišta pohledů a stavový řádek"
 }

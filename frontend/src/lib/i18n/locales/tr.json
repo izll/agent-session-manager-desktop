@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Uygulama kapanırken bu bilgisayardaki oturumlara ne olacağı. Durdurulanlar, yeniden başlatma sonrasındaki gibi sonraki açılışta yeniden önerilir.",
   "settings.quitAsk": "Sor",
   "settings.quitStop": "Oturumları durdur",
-  "settings.quitKeep": "Çalışmaya devam etsinler"
+  "settings.quitKeep": "Çalışmaya devam etsinler",
+  "statusBar.modelAnswered": "Model: {model} — son yanıtınki, {time}",
+  "statusBar.modelSwitched": "Model: {model} — {time} saatinde /model ile seçildi, bir sonraki yanıttan itibaren kullanılır",
+  "settings.statusModelDisplay": "Durum çubuğunda model",
+  "settings.statusModelDisplayDesc": "Sekmedeki ajanın yanıt verdiği model, durum çubuğunun sağ köşesinde, konuşma kaydına göre (Claude ve Codex).",
+  "settings.statusModelHighlight": "Vurgulu",
+  "settings.statusModelPlain": "Sade",
+  "settings.statusModelOff": "Gizli",
+  "settings.barsSection": "Görünüm çubuğu ve durum çubuğu"
 }

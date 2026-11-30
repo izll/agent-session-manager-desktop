@@ -35,6 +35,7 @@
   import { resolveViewOrder, moveView, isDefaultViewOrder, type ViewId } from '../../utils/viewOrder';
   import { yoloButtonState } from '../../utils/yoloBadge';
   import * as App from '../../../../wailsjs/go/main/App';
+  import { modelFamily, normalModelDisplay } from '../../utils/modelDisplay';
   import { t } from '../../i18n';
   import Toast from '../common/Toast.svelte';
   import { afterUnsavedChanges } from '../../stores/unsavedChanges';
@@ -424,6 +425,54 @@
     clearInterval(pathPollTimer);
     pathPollTimer = null;
   }
+
+  // The tab's model, as its conversation log names it (GetTabModel): read on every
+  // change of tab, then every ten seconds while the window is shown, to catch a
+  // /model switch and the next answer's model.
+  type TabModelInfo = { model: string; switched: boolean; at: string };
+  let tabModel: TabModelInfo | null = null;
+  let tabModelGeneration = 0;
+  const MODEL_AGENTS = ['claude', 'codex'];
+
+  async function refreshTabModel() {
+    const sessionId = $selectedSessionId;
+    const windowIdx = $selectedWindowIdx ?? 0;
+    const generation = ++tabModelGeneration;
+    if (!sessionId || !MODEL_AGENTS.includes(currentTabAgent)) {
+      tabModel = null;
+      return;
+    }
+    try {
+      const found = await App.GetTabModel(sessionId, windowIdx);
+      if (generation === tabModelGeneration) tabModel = found?.model ? found : null;
+    } catch {
+      if (generation === tabModelGeneration) tabModel = null;
+    }
+  }
+
+  $: $selectedSessionId, $selectedWindowIdx, currentTabAgent, void refreshTabModel();
+
+  function modelTime(at: string): string {
+    const when = new Date(at);
+    if (Number.isNaN(when.getTime())) return '';
+    const time = when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return when.toDateString() === new Date().toDateString() ? time : `${when.toLocaleDateString()} ${time}`;
+  }
+
+  $: modelDisplay = normalModelDisplay($settings.statusModelDisplay);
+
+  $: tabModelTitle = !tabModel
+    ? ''
+    : tabModel.switched
+      ? $t('statusBar.modelSwitched', { model: tabModel.model, time: modelTime(tabModel.at) })
+      : $t('statusBar.modelAnswered', { model: tabModel.model, time: modelTime(tabModel.at) });
+
+  onMount(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) void refreshTabModel();
+    }, 10_000);
+    return () => clearInterval(timer);
+  });
 
   onMount(() => {
     window.addEventListener('focus', revalidateOnFocus);
@@ -1354,6 +1403,17 @@
       </div>
 
       <div class="status-right">
+        {#if tabModel && modelDisplay !== 'off'}
+          <!-- Highlighted by default: which model is answering matters. Dashed while
+               a /model choice waits for the next answer to use it. -->
+          <span
+            class="status-item status-model family-{modelFamily(tabModel.model)}"
+            class:highlight={modelDisplay === 'highlight'}
+            class:pending={tabModel.switched}
+            data-tab-model
+            title={tabModelTitle}
+          >{tabModel.model}</span>
+        {/if}
         <span class="agent-badge">{currentTabAgent}</span>
       </div>
     </div>
@@ -1695,6 +1755,31 @@
     align-items: center;
     gap: 12px;
   }
+
+  .status-model {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  /* A pill in the family's colour: opus amber, fable violet, sonnet blue, haiku
+     green, GPT teal, anything else the accent. */
+  .status-model.highlight {
+    --model-rgb: var(--accent-rgb);
+    padding: 1px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(var(--model-rgb), 0.55);
+    background: rgba(var(--model-rgb), 0.16);
+    color: rgb(var(--model-rgb));
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .status-model.highlight.family-opus { --model-rgb: 251, 191, 36; }
+  .status-model.highlight.family-fable { --model-rgb: 196, 181, 253; }
+  .status-model.highlight.family-sonnet { --model-rgb: 147, 197, 253; }
+  .status-model.highlight.family-haiku { --model-rgb: 134, 239, 172; }
+  .status-model.highlight.family-gpt { --model-rgb: 94, 234, 212; }
+  .status-model.pending { border-style: dashed; }
 
   .status-item {
     display: flex;

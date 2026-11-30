@@ -254,6 +254,8 @@ export function GetStatusLines():Promise<Record<string, string>>;
 
 export function GetTabLinkedFolders(arg1:string,arg2:number):Promise<Array<main.LinkedFolder>>;
 
+export function GetTabModel(arg1:string,arg2:number):Promise<main.TabModel>;
+
 export function GetTabNotePages(arg1:string,arg2:number):Promise<Array<session.NotePage>>;
 
 export function GetTabOrder(arg1:string):Promise<Array<number>>;

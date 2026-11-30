@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "O que acontece com as sessões deste computador quando o app fecha. As paradas são oferecidas de novo na próxima abertura, como após uma reinicialização.",
   "settings.quitAsk": "Perguntar",
   "settings.quitStop": "Parar as sessões",
-  "settings.quitKeep": "Deixar rodando"
+  "settings.quitKeep": "Deixar rodando",
+  "statusBar.modelAnswered": "Modelo: {model} — o da última resposta, {time}",
+  "statusBar.modelSwitched": "Modelo: {model} — escolhido com /model às {time}, usado a partir da próxima resposta",
+  "settings.statusModelDisplay": "Modelo na barra de status",
+  "settings.statusModelDisplayDesc": "O modelo com que o agente da aba responde, à direita da barra de status, segundo o registro da conversa (Claude e Codex).",
+  "settings.statusModelHighlight": "Destacado",
+  "settings.statusModelPlain": "Simples",
+  "settings.statusModelOff": "Oculto",
+  "settings.barsSection": "Barra de visualizações e barra de status"
 }

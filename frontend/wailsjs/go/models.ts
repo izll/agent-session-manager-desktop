@@ -2241,6 +2241,7 @@ export namespace main {
 	    terminalCopyKeepLayout: boolean;
 	    terminalCopyCleanAgents: string[];
 	    quitStopsSessions: string;
+	    statusModelDisplay: string;
 	    terminalFontFamily: string;
 	    terminalShell: string;
 	    shellChoices: session.ShellChoice[];
@@ -2319,6 +2320,7 @@ export namespace main {
 	        this.terminalCopyKeepLayout = source["terminalCopyKeepLayout"];
 	        this.terminalCopyCleanAgents = source["terminalCopyCleanAgents"];
 	        this.quitStopsSessions = source["quitStopsSessions"];
+	        this.statusModelDisplay = source["statusModelDisplay"];
 	        this.terminalFontFamily = source["terminalFontFamily"];
 	        this.terminalShell = source["terminalShell"];
 	        this.shellChoices = this.convertValues(source["shellChoices"], session.ShellChoice);
@@ -2456,6 +2458,24 @@ export namespace main {
 	        this.windowIdx = source["windowIdx"];
 	        this.unreachable = source["unreachable"];
 	        this.missing = source["missing"];
+	    }
+	}
+	export class TabModel {
+	    model: string;
+	    switched: boolean;
+	    at: string;
+	    conversation: string;
+
+	    static createFrom(source: any = {}) {
+	        return new TabModel(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.model = source["model"];
+	        this.switched = source["switched"];
+	        this.at = source["at"];
+	        this.conversation = source["conversation"];
 	    }
 	}
 	export class TabMoveResult {

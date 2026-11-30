@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Was beim Beenden der App mit den Sitzungen auf diesem Computer geschieht. Beendete werden beim nächsten Start wieder angeboten, wie nach einem Neustart.",
   "settings.quitAsk": "Fragen",
   "settings.quitStop": "Sitzungen beenden",
-  "settings.quitKeep": "Weiterlaufen lassen"
+  "settings.quitKeep": "Weiterlaufen lassen",
+  "statusBar.modelAnswered": "Modell: {model} — das der letzten Antwort, {time}",
+  "statusBar.modelSwitched": "Modell: {model} — um {time} mit /model gewählt, ab der nächsten Antwort",
+  "settings.statusModelDisplay": "Modell in der Statusleiste",
+  "settings.statusModelDisplayDesc": "Das Modell, mit dem der Agent des Tabs antwortet, rechts in der Statusleiste, laut seinem Gesprächsprotokoll (Claude und Codex).",
+  "settings.statusModelHighlight": "Hervorgehoben",
+  "settings.statusModelPlain": "Einfach",
+  "settings.statusModelOff": "Ausgeblendet",
+  "settings.barsSection": "Ansichtsleiste und Statusleiste"
 }

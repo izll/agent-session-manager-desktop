@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Co dzieje się z sesjami na tym komputerze, gdy aplikacja się zamyka. Zatrzymane są proponowane ponownie przy następnym starcie, jak po restarcie.",
   "settings.quitAsk": "Pytaj",
   "settings.quitStop": "Zatrzymaj sesje",
-  "settings.quitKeep": "Niech działają"
+  "settings.quitKeep": "Niech działają",
+  "statusBar.modelAnswered": "Model: {model} — z ostatniej odpowiedzi, {time}",
+  "statusBar.modelSwitched": "Model: {model} — wybrany przez /model o {time}, używany od następnej odpowiedzi",
+  "settings.statusModelDisplay": "Model na pasku stanu",
+  "settings.statusModelDisplayDesc": "Model, którym odpowiada agent karty, w prawym rogu paska stanu, według dziennika rozmowy (Claude i Codex).",
+  "settings.statusModelHighlight": "Wyróżniony",
+  "settings.statusModelPlain": "Zwykły",
+  "settings.statusModelOff": "Ukryty",
+  "settings.barsSection": "Pasek widoków i pasek stanu"
 }

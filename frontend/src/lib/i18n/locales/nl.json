@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Wat er met de sessies op deze computer gebeurt als de app sluit. Gestopte worden bij de volgende start weer aangeboden, zoals na een herstart.",
   "settings.quitAsk": "Vragen",
   "settings.quitStop": "Sessies stoppen",
-  "settings.quitKeep": "Laten draaien"
+  "settings.quitKeep": "Laten draaien",
+  "statusBar.modelAnswered": "Model: {model} — dat van het laatste antwoord, {time}",
+  "statusBar.modelSwitched": "Model: {model} — om {time} met /model gekozen, vanaf het volgende antwoord",
+  "settings.statusModelDisplay": "Model in de statusbalk",
+  "settings.statusModelDisplayDesc": "Het model waarmee de agent van het tabblad antwoordt, rechts in de statusbalk, volgens het gesprekslogboek (Claude en Codex).",
+  "settings.statusModelHighlight": "Uitgelicht",
+  "settings.statusModelPlain": "Eenvoudig",
+  "settings.statusModelOff": "Verborgen",
+  "settings.barsSection": "Weergavebalk en statusbalk"
 }

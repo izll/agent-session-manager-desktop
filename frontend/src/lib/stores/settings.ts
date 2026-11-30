@@ -86,6 +86,8 @@ export interface Settings {
   restartReopen: RestartReopen;
   /** On quitting, with sessions running here: '' asks, 'stop' or 'keep'. */
   quitStopsSessions: '' | 'stop' | 'keep';
+  /** How the status bar shows the tab's model: '' highlighted, 'plain' or 'off'. */
+  statusModelDisplay: '' | 'plain' | 'off';
   markedWindowIdx: number;
   language: string;
   /** Interface accent colour id (see uiThemes.ts). */
@@ -205,6 +207,7 @@ function defaultSettings(): Settings {
     restoreLastSession: false,
     restartReopen: 'ask',
     quitStopsSessions: '',
+    statusModelDisplay: '',
     markedWindowIdx: 0,
     language: 'en',
     uiTheme: 'violet',

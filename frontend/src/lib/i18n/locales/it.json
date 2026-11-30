@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Cosa succede alle sessioni di questo computer quando l'app si chiude. Quelle fermate vengono riproposte al prossimo avvio, come dopo un riavvio.",
   "settings.quitAsk": "Chiedi",
   "settings.quitStop": "Ferma le sessioni",
-  "settings.quitKeep": "Lasciale attive"
+  "settings.quitKeep": "Lasciale attive",
+  "statusBar.modelAnswered": "Modello: {model} — quello dell'ultima risposta, {time}",
+  "statusBar.modelSwitched": "Modello: {model} — scelto con /model alle {time}, in uso dalla prossima risposta",
+  "settings.statusModelDisplay": "Modello nella barra di stato",
+  "settings.statusModelDisplayDesc": "Il modello con cui risponde l'agente della scheda, a destra nella barra di stato, secondo il registro della conversazione (Claude e Codex).",
+  "settings.statusModelHighlight": "In evidenza",
+  "settings.statusModelPlain": "Semplice",
+  "settings.statusModelOff": "Nascosto",
+  "settings.barsSection": "Barra delle viste e barra di stato"
 }

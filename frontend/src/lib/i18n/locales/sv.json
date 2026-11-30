@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Vad som händer med sessionerna på den här datorn när appen avslutas. Stoppade erbjuds igen vid nästa start, som efter en omstart.",
   "settings.quitAsk": "Fråga",
   "settings.quitStop": "Stoppa sessionerna",
-  "settings.quitKeep": "Låt dem köra"
+  "settings.quitKeep": "Låt dem köra",
+  "statusBar.modelAnswered": "Modell: {model} — det senaste svarets, {time}",
+  "statusBar.modelSwitched": "Modell: {model} — vald med /model {time}, används från nästa svar",
+  "settings.statusModelDisplay": "Modell i statusfältet",
+  "settings.statusModelDisplayDesc": "Modellen som flikens agent svarar med, till höger i statusfältet, enligt samtalsloggen (Claude och Codex).",
+  "settings.statusModelHighlight": "Framhävd",
+  "settings.statusModelPlain": "Enkel",
+  "settings.statusModelOff": "Dold",
+  "settings.barsSection": "Vyfält och statusfält"
 }

@@ -187,6 +187,12 @@
     { value: 'tab', label: $t('tasks.tabFilterThisTab') },
   ];
 
+  $: modelDisplayOptions = [
+    { value: 'highlight', label: $t('settings.statusModelHighlight') },
+    { value: 'plain', label: $t('settings.statusModelPlain') },
+    { value: 'off', label: $t('settings.statusModelOff') },
+  ];
+
   $: quitOptions = [
     { value: 'ask', label: $t('settings.quitAsk') },
     { value: 'stop', label: $t('settings.quitStop') },
@@ -1545,6 +1551,12 @@
                 <span class="font-size-value">{currentFontSize}px</span>
               </div>
             </div>
+          </div>
+
+          <!-- The bars around the terminal, and what the status bar shows. Under the
+               font size they were not where anyone looked for them. -->
+          <div class="settings-section" data-section="bars">
+            <h3>{$t('settings.barsSection')}</h3>
 
             <label class="setting-item">
               <span class="setting-info">
@@ -1625,6 +1637,12 @@
                 <span class="font-size-value">{currentAgentFontSize}px</span>
               </div>
             </div>
+          </div>
+
+          <!-- As on the Terminal tab, for agent tabs; and the agent's model, which is
+               what an agent tab's status bar has that a shell's does not. -->
+          <div class="settings-section" data-section="agent-bars">
+            <h3>{$t('settings.barsSection')}</h3>
 
             <label class="setting-item">
               <span class="setting-info">
@@ -1657,6 +1675,18 @@
                 </span>
               </button>
             </label>
+
+            <div class="setting-item input-item" data-setting="status-model-display">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.statusModelDisplay')}</span>
+                <span class="setting-desc">{$t('settings.statusModelDisplayDesc')}</span>
+              </span>
+              <Select
+                value={$settings.statusModelDisplay || 'highlight'}
+                options={modelDisplayOptions}
+                on:change={(e) => saveSettings({ statusModelDisplay: e.detail === 'highlight' ? '' : e.detail as 'plain' | 'off' })}
+              />
+            </div>
           </div>
 
           <div class="settings-section">

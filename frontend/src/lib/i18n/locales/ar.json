@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "ما يحدث لجلسات هذا الحاسوب عند إغلاق التطبيق. تُعرض الجلسات الموقفة مجددًا في التشغيل التالي، كما بعد إعادة التشغيل.",
   "settings.quitAsk": "اسأل",
   "settings.quitStop": "إيقاف الجلسات",
-  "settings.quitKeep": "تركها تعمل"
+  "settings.quitKeep": "تركها تعمل",
+  "statusBar.modelAnswered": "النموذج: {model} — نموذج آخر إجابة، {time}",
+  "statusBar.modelSwitched": "النموذج: {model} — اختير بـ /model في {time}، ويُستخدم من الإجابة التالية",
+  "settings.statusModelDisplay": "النموذج في شريط الحالة",
+  "settings.statusModelDisplayDesc": "النموذج الذي يجيب به وكيل علامة التبويب، في الزاوية اليمنى من شريط الحالة، حسب سجل المحادثة (Claude وCodex).",
+  "settings.statusModelHighlight": "مميَّز",
+  "settings.statusModelPlain": "بسيط",
+  "settings.statusModelOff": "مخفي",
+  "settings.barsSection": "شريط العروض وشريط الحالة"
 }

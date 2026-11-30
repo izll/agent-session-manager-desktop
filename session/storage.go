@@ -206,6 +206,9 @@ type Settings struct {
 	// QuitStopsSessions is what quitting does with the sessions running on this
 	// computer: "" asks, "stop" stops them as a reboot would, "keep" leaves them.
 	QuitStopsSessions string `json:"quit_stops_sessions,omitempty"`
+	// StatusModelDisplay is how the status bar shows the tab's model: "" highlights
+	// it, "plain" shows it as text, "off" hides it.
+	StatusModelDisplay string `json:"status_model_display,omitempty"`
 	// TerminalCopyCleanAgents are the agents whose tabs that cleaning applies to:
 	// the ones that wrap their own output. Nil, never chosen, means the default;
 	// an empty list means none, which is why it is not omitempty.

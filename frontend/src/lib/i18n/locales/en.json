@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "What happens to the sessions running on this computer when the app quits. Stopped ones are offered back at the next launch, as after a restart.",
   "settings.quitAsk": "Ask",
   "settings.quitStop": "Stop the sessions",
-  "settings.quitKeep": "Leave them running"
+  "settings.quitKeep": "Leave them running",
+  "statusBar.modelAnswered": "Model: {model} — the last answer's, {time}",
+  "statusBar.modelSwitched": "Model: {model} — chosen with /model at {time}, used from the next answer",
+  "settings.statusModelDisplay": "Model in the status bar",
+  "settings.statusModelDisplayDesc": "The model the tab's agent answers with, in the status bar's right corner, as its conversation log names it (Claude and Codex).",
+  "settings.statusModelHighlight": "Highlighted",
+  "settings.statusModelPlain": "Plain",
+  "settings.statusModelOff": "Hidden",
+  "settings.barsSection": "View bar and status bar"
 }

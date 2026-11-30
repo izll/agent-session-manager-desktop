@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "应用退出时如何处理这台电脑上的会话。已停止的会话会像重启后一样，在下次启动时重新提议。",
   "settings.quitAsk": "询问",
   "settings.quitStop": "停止会话",
-  "settings.quitKeep": "让它们继续运行"
+  "settings.quitKeep": "让它们继续运行",
+  "statusBar.modelAnswered": "模型：{model} — 最后一次回答所用，{time}",
+  "statusBar.modelSwitched": "模型：{model} — {time} 用 /model 选择，从下一次回答开始使用",
+  "settings.statusModelDisplay": "状态栏中的模型",
+  "settings.statusModelDisplayDesc": "标签页代理回答所用的模型，按会话日志显示在状态栏右侧（Claude 和 Codex）。",
+  "settings.statusModelHighlight": "突出显示",
+  "settings.statusModelPlain": "简单",
+  "settings.statusModelOff": "隐藏",
+  "settings.barsSection": "视图栏和状态栏"
 }

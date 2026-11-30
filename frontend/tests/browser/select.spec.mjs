@@ -1147,3 +1147,49 @@ test('the buttons on the right of the view bar are icons with tooltips', async (
   // The linked folders come first.
   await expect(buttons.first()).toHaveAttribute('data-linked-folders-button', '');
 });
+
+// The tab's model, in the status bar's right corner, from the tab's log.
+test('the status bar names the tab\'s model', async ({ page }) => {
+  await gotoProjectLayoutFixture(page, '?model=claude-opus-4-8');
+  const model = page.locator('[data-tab-model]');
+  await expect(model).toHaveText('claude-opus-4-8');
+  await expect(model).toHaveAttribute('title', /claude-opus-4-8/);
+  // At the right, before the agent's name.
+  const box = await model.boundingBox();
+  const agent = await page.locator('.status-right .agent-badge').boundingBox();
+  expect(box.x).toBeLessThan(agent.x);
+});
+
+test('a model chosen with /model says so', async ({ page }) => {
+  await gotoProjectLayoutFixture(page, '?model=Opus%205.5&switched');
+  await expect(page.locator('[data-tab-model]')).toHaveAttribute('title', /\/model/);
+});
+
+test('no model named, nothing shown', async ({ page }) => {
+  await gotoProjectLayoutFixture(page);
+  await expect(page.locator('.status-right .agent-badge')).toBeVisible();
+  await expect(page.locator('[data-tab-model]')).toHaveCount(0);
+});
+
+// Highlighted by default, coloured by family, marked when chosen but not yet used.
+test('the model is highlighted, in its family\'s colour', async ({ page }) => {
+  await gotoProjectLayoutFixture(page, '?model=claude-opus-4-8');
+  const model = page.locator('[data-tab-model]');
+  await expect(model).toHaveClass(/highlight/);
+  await expect(model).toHaveClass(/family-opus/);
+  await expect(model).not.toHaveClass(/pending/);
+});
+
+test('a model chosen with /model and not yet used is marked as pending', async ({ page }) => {
+  await gotoProjectLayoutFixture(page, '?model=Opus%205.5&switched');
+  await expect(page.locator('[data-tab-model]')).toHaveClass(/pending/);
+});
+
+test('the model can be shown plainly, or not at all', async ({ page }) => {
+  await gotoProjectLayoutFixture(page, '?model=claude-opus-4-8&modelDisplay=plain');
+  await expect(page.locator('[data-tab-model]')).toHaveText('claude-opus-4-8');
+  await expect(page.locator('[data-tab-model]')).not.toHaveClass(/highlight/);
+  await gotoProjectLayoutFixture(page, '?model=claude-opus-4-8&modelDisplay=off');
+  await expect(page.locator('.status-right .agent-badge')).toBeVisible();
+  await expect(page.locator('[data-tab-model]')).toHaveCount(0);
+});

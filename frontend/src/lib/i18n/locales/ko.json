@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "앱을 종료할 때 이 컴퓨터의 세션을 어떻게 할지. 중지된 세션은 재시작 후처럼 다음 실행 때 다시 제안됩니다.",
   "settings.quitAsk": "묻기",
   "settings.quitStop": "세션 중지",
-  "settings.quitKeep": "계속 실행"
+  "settings.quitKeep": "계속 실행",
+  "statusBar.modelAnswered": "모델: {model} — 마지막 답변의 모델, {time}",
+  "statusBar.modelSwitched": "모델: {model} — {time}에 /model로 선택, 다음 답변부터 사용",
+  "settings.statusModelDisplay": "상태 표시줄의 모델",
+  "settings.statusModelDisplayDesc": "탭의 에이전트가 답변에 쓰는 모델을 대화 기록에 따라 상태 표시줄 오른쪽에 표시합니다(Claude 및 Codex).",
+  "settings.statusModelHighlight": "강조",
+  "settings.statusModelPlain": "단순",
+  "settings.statusModelOff": "숨김",
+  "settings.barsSection": "보기 막대와 상태 표시줄"
 }

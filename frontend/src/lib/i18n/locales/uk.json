@@ -1925,5 +1925,13 @@
   "settings.quitStopsSessionsDesc": "Що стається із сесіями цього комп'ютера, коли застосунок закривається. Зупинені знову пропонуються під час наступного запуску, як після перезавантаження.",
   "settings.quitAsk": "Питати",
   "settings.quitStop": "Зупиняти сесії",
-  "settings.quitKeep": "Хай працюють"
+  "settings.quitKeep": "Хай працюють",
+  "statusBar.modelAnswered": "Модель: {model} — останньої відповіді, {time}",
+  "statusBar.modelSwitched": "Модель: {model} — вибрана через /model о {time}, використовується з наступної відповіді",
+  "settings.statusModelDisplay": "Модель у рядку стану",
+  "settings.statusModelDisplayDesc": "Модель, якою відповідає агент вкладки, праворуч у рядку стану, за журналом розмови (Claude і Codex).",
+  "settings.statusModelHighlight": "Виділено",
+  "settings.statusModelPlain": "Просто",
+  "settings.statusModelOff": "Приховано",
+  "settings.barsSection": "Панель видів і рядок стану"
 }
