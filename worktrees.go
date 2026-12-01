@@ -2,6 +2,7 @@ package main
 
 import (
 	"path"
+	"path/filepath"
 	"strings"
 )
 
@@ -70,8 +71,14 @@ func (a *App) GetDiffWorktrees(sessionID string, windowIdx int) ([]Worktree, err
 	}
 	current := cleanGitPath(string(top))
 	list := parseWorktreeList(string(out))
+	local := inst.ServerForWindow(windowIdx) == ""
 	for i := range list {
 		list[i].Current = cleanGitPath(list[i].Path) == current
+		// Git prints forward slashes on Windows too; a folder on this computer is
+		// handed back in its own form. A server's paths are left as the server has them.
+		if local {
+			list[i].Path = filepath.FromSlash(list[i].Path)
+		}
 	}
 	if list == nil {
 		list = []Worktree{}
