@@ -6,6 +6,19 @@ Entries describe what changed for someone using the app. Internal refactoring,
 test and CI work is left out unless it changed behaviour. Dates are release
 dates; the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## 1.1.31 — 2026-12-01
+
+### Added
+
+- **Your own, and the reviews asked of you.** The open counts can count only your
+  own: issues assigned to you, pull requests you opened (Settings → General → Git).
+  Beside the pull requests, a blue mark says how many are waiting for your review —
+  in the view bar, on the buttons and in the session list. All read in one asking
+  per repository, so switching what is counted is instant.
+- **A list that agrees with its count.** The pull request and issue lists open on
+  what the count beside them counts, and can be turned to all, your own, or those
+  waiting for your review, together with a search of your own.
+
 ## 1.1.30 — 2026-12-01
 
 ### Added
