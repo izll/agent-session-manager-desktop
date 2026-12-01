@@ -221,6 +221,12 @@ type Settings struct {
 	// GitHubPlainIssues leaves a count of open issues uncoloured; by default one
 	// above zero is highlighted.
 	GitHubPlainIssues bool `json:"github_plain_issues,omitempty"`
+	// GitHubIssueCount and GitHubPrCount choose what the counts count: "" every open
+	// one, "mine" the issues assigned to the user and the pull requests they opened.
+	GitHubIssueCount string `json:"github_issue_count,omitempty"`
+	GitHubPrCount    string `json:"github_pr_count,omitempty"`
+	// GitHubHideReviews hides the count of pull requests waiting for the user's review.
+	GitHubHideReviews bool `json:"github_hide_reviews,omitempty"`
 	// TerminalCopyCleanAgents are the agents whose tabs that cleaning applies to:
 	// the ones that wrap their own output. Nil, never chosen, means the default;
 	// an empty list means none, which is why it is not omitempty.

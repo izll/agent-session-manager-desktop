@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(frikopplad)",
   "settings.githubHighlightIssues": "Markera öppna issues",
   "settings.githubHighlightIssuesDesc": "Färga antalet öppna issues när det finns några, bredvid vyerna och knapparna och i sessionslistan.",
-  "diffFolder.worktreeCount": "Det här repot har {count} worktrees; växla mellan dem i den här menyn"
+  "diffFolder.worktreeCount": "Det här repot har {count} worktrees; växla mellan dem i den här menyn",
+  "settings.githubIssueCount": "Räknade issues",
+  "settings.githubPrCount": "Räknade pull requests",
+  "settings.githubCountAll": "Alla öppna",
+  "settings.githubIssueCountMine": "Tilldelade mig",
+  "settings.githubPrCountMine": "Öppnade av mig",
+  "settings.githubReviews": "Granskningsförfrågningar",
+  "settings.githubReviewsDesc": "Bredvid pull requests: hur många som väntar på din granskning.",
+  "github.reviewRequestsTitle": "{count} väntar på din granskning",
+  "github.scope": "Vilka",
+  "github.scopeAll": "Alla",
+  "github.scopeReviews": "Väntar på min granskning"
 }

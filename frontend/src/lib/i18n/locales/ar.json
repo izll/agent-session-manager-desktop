@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(منفصل)",
   "settings.githubHighlightIssues": "إبراز المشكلات المفتوحة",
   "settings.githubHighlightIssuesDesc": "تلوين عدد المشكلات المفتوحة عند وجودها، بجانب العروض والأزرار وفي قائمة الجلسات.",
-  "diffFolder.worktreeCount": "لهذا المستودع {count} من أشجار العمل؛ بدّل بينها من هذه القائمة"
+  "diffFolder.worktreeCount": "لهذا المستودع {count} من أشجار العمل؛ بدّل بينها من هذه القائمة",
+  "settings.githubIssueCount": "المشكلات المحسوبة",
+  "settings.githubPrCount": "طلبات السحب المحسوبة",
+  "settings.githubCountAll": "كل المفتوحة",
+  "settings.githubIssueCountMine": "المسندة إليّ",
+  "settings.githubPrCountMine": "التي فتحتها",
+  "settings.githubReviews": "طلبات المراجعة",
+  "settings.githubReviewsDesc": "بجانب طلبات السحب، كم منها ينتظر مراجعتك.",
+  "github.reviewRequestsTitle": "{count} بانتظار مراجعتك",
+  "github.scope": "أيّها",
+  "github.scopeAll": "الكل",
+  "github.scopeReviews": "بانتظار مراجعتي"
 }

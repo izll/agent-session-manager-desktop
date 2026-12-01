@@ -187,6 +187,14 @@
     { value: 'tab', label: $t('tasks.tabFilterThisTab') },
   ];
 
+  $: githubIssueCountOptions = [
+    { value: 'all', label: $t('settings.githubCountAll') },
+    { value: 'mine', label: $t('settings.githubIssueCountMine') },
+  ];
+  $: githubPrCountOptions = [
+    { value: 'all', label: $t('settings.githubCountAll') },
+    { value: 'mine', label: $t('settings.githubPrCountMine') },
+  ];
   $: githubSessionCountOptions = [
     { value: 'off', label: $t('sessionMenu.githubCountsOff') },
     { value: 'tabs', label: $t('sessionMenu.githubCountsTabs') },
@@ -1147,6 +1155,46 @@
                 class:active={!$settings.githubPlainIssues}
                 aria-label={$t('settings.githubHighlightIssues')}
                 on:click={() => saveSettings({ githubPlainIssues: !$settings.githubPlainIssues })}
+              >
+                <span class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </span>
+              </button>
+            </label>
+
+            <!-- What the counts count: every open one, or your own. -->
+            <div class="setting-item input-item" data-setting="github-issue-count">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.githubIssueCount')}</span>
+              </span>
+              <Select
+                value={$settings.githubIssueCount === 'mine' ? 'mine' : 'all'}
+                options={githubIssueCountOptions}
+                on:change={(e) => saveSettings({ githubIssueCount: e.detail === 'mine' ? 'mine' : '' })}
+              />
+            </div>
+
+            <div class="setting-item input-item" data-setting="github-pr-count">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.githubPrCount')}</span>
+              </span>
+              <Select
+                value={$settings.githubPrCount === 'mine' ? 'mine' : 'all'}
+                options={githubPrCountOptions}
+                on:change={(e) => saveSettings({ githubPrCount: e.detail === 'mine' ? 'mine' : '' })}
+              />
+            </div>
+
+            <label class="setting-item" data-setting="github-reviews">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.githubReviews')}</span>
+                <span class="setting-desc">{$t('settings.githubReviewsDesc')}</span>
+              </span>
+              <button
+                class="toggle-btn"
+                class:active={!$settings.githubHideReviews}
+                aria-label={$t('settings.githubReviews')}
+                on:click={() => saveSettings({ githubHideReviews: !$settings.githubHideReviews })}
               >
                 <span class="toggle-track">
                   <span class="toggle-thumb"></span>

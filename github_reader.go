@@ -472,11 +472,26 @@ func (a *App) GetPullRequestFiles(repo string, number int) ([]GitHubFile, error)
 	return files, nil
 }
 
-// GitHubCounts are a repository's open pull requests and issues.
+// GitHubCounts are a repository's open pull requests and issues: all of them, the
+// ones that are the viewer's — pull requests they opened, issues assigned to them —
+// and the pull requests waiting for their review. Settings choose which are shown.
 type GitHubCounts struct {
-	PullRequests int `json:"pullRequests"`
-	Issues       int `json:"issues"`
+	PullRequests     int `json:"pullRequests"`
+	PullRequestsMine int `json:"pullRequestsMine"`
+	Issues           int `json:"issues"`
+	IssuesMine       int `json:"issuesMine"`
+	ReviewRequests   int `json:"reviewRequests"`
 }
+
+// githubCountsQuery asks GitHub's search for the five counts at once. The repository
+// goes in through the variables, never into the query's text; @me is the viewer.
+const githubCountsQuery = `query($all: String!, $prsMine: String!, $iss: String!, $issMine: String!, $rev: String!) {
+  prs: search(query: $all, type: ISSUE) { issueCount }
+  prsMine: search(query: $prsMine, type: ISSUE) { issueCount }
+  issues: search(query: $iss, type: ISSUE) { issueCount }
+  issuesMine: search(query: $issMine, type: ISSUE) { issueCount }
+  reviews: search(query: $rev, type: ISSUE) { issueCount }
+}`
 
 type keptCounts struct {
 	counts GitHubCounts
@@ -508,19 +523,32 @@ func (a *App) GitHubOpenCounts(repo string, fresh bool) (GitHubCounts, error) {
 			return entry.counts, nil
 		}
 	}
-	var found struct {
-		PullRequests struct {
-			TotalCount int `json:"totalCount"`
-		} `json:"pullRequests"`
-		Issues struct {
-			TotalCount int `json:"totalCount"`
-		} `json:"issues"`
+	type count struct {
+		IssueCount int `json:"issueCount"`
 	}
-	// Open ones only: that is what gh repo view counts.
-	if err := ghJSON(&found, "repo", "view", repo, "--json", "pullRequests,issues"); err != nil {
+	var found struct {
+		Data struct {
+			Prs        count `json:"prs"`
+			PrsMine    count `json:"prsMine"`
+			Issues     count `json:"issues"`
+			IssuesMine count `json:"issuesMine"`
+			Reviews    count `json:"reviews"`
+		} `json:"data"`
+	}
+	scope := "repo:" + repo
+	if err := ghJSON(&found, "api", "graphql", "-f", "query="+githubCountsQuery,
+		"-F", "all="+scope+" is:pr is:open",
+		"-F", "prsMine="+scope+" is:pr is:open author:@me",
+		"-F", "iss="+scope+" is:issue is:open",
+		"-F", "issMine="+scope+" is:issue is:open assignee:@me",
+		"-F", "rev="+scope+" is:pr is:open review-requested:@me"); err != nil {
 		return GitHubCounts{}, err
 	}
-	counts := GitHubCounts{PullRequests: found.PullRequests.TotalCount, Issues: found.Issues.TotalCount}
+	d := found.Data
+	counts := GitHubCounts{
+		PullRequests: d.Prs.IssueCount, PullRequestsMine: d.PrsMine.IssueCount,
+		Issues: d.Issues.IssueCount, IssuesMine: d.IssuesMine.IssueCount, ReviewRequests: d.Reviews.IssueCount,
+	}
 	// An asking that started before the kept one is older news, however late it ends.
 	githubCountsMu.Lock()
 	if kept, ok := githubCounts.Load(repo); !ok || !kept.(keptCounts).at.After(asked) {
@@ -528,6 +556,15 @@ func (a *App) GitHubOpenCounts(repo string, fresh bool) (GitHubCounts, error) {
 	}
 	githubCountsMu.Unlock()
 	return counts, nil
+}
+
+// normalGitHubMine keeps a count setting to what there is: "" all open, "mine" the
+// viewer's own.
+func normalGitHubMine(value string) string {
+	if value == "mine" {
+		return value
+	}
+	return ""
 }
 
 // normalGitHubPlacement keeps the setting to the two places there are: "" the view

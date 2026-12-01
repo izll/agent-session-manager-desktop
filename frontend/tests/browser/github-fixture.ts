@@ -2,6 +2,8 @@ import { mount, tick } from 'svelte';
 import GitHubFixtureHost from './GitHubFixtureHost.svelte';
 import { selectedSessionId, selectedWindowIdx } from '../../src/lib/stores/sessions';
 import { activeProjectId } from '../../src/lib/stores/projects';
+import { settings } from '../../src/lib/stores/settings';
+import { get } from 'svelte/store';
 
 // The pull request and issue reader over a stand-in gh. ?norepo: the tab has no
 // GitHub repository; ?ghmissing: gh is not installed; ?slowrepo: tab 0's repository
@@ -88,6 +90,12 @@ const backend = new Proxy({
 } as Record<string, unknown>, { get: (target, key) => (key in target ? target[key as string] : () => () => {}) });
 (window as any).githubFixture = { calls: () => structuredClone(calls), opened: () => [...opened] };
 activeProjectId.set('p1');
+// ?prMine, ?issueMine: Settings count your own pull requests, the issues assigned to you.
+settings.set({
+  ...get(settings),
+  ...(params.has('prMine') ? { githubPrCount: 'mine' as const } : {}),
+  ...(params.has('issueMine') ? { githubIssueCount: 'mine' as const } : {}),
+});
 selectedSessionId.set('s1');
 selectedWindowIdx.set(0);
 

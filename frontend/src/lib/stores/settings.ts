@@ -96,6 +96,11 @@ export interface Settings {
   githubSessionCounts: '' | 'tabs' | 'session';
   /** Leaves a count of open issues uncoloured; by default one above zero stands out. */
   githubPlainIssues: boolean;
+  /** What the counts count: '' every open one, 'mine' issues assigned to you, pull requests you opened. */
+  githubIssueCount: '' | 'mine';
+  githubPrCount: '' | 'mine';
+  /** Hides the count of pull requests waiting for your review. */
+  githubHideReviews: boolean;
   markedWindowIdx: number;
   language: string;
   /** Interface accent colour id (see uiThemes.ts). */
@@ -220,6 +225,9 @@ function defaultSettings(): Settings {
     githubHideCounts: false,
     githubSessionCounts: '',
     githubPlainIssues: false,
+    githubIssueCount: '',
+    githubPrCount: '',
+    githubHideReviews: false,
     markedWindowIdx: 0,
     language: 'en',
     uiTheme: 'violet',

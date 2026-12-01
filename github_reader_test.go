@@ -258,17 +258,31 @@ func TestOpenCountsAreKeptAWhile(t *testing.T) {
 	old := runGh
 	runGh = func(ctx context.Context, args ...string) ([]byte, []byte, error) {
 		asked = append(asked, args)
-		return []byte(`{"issues":{"totalCount":6},"pullRequests":{"totalCount":0}}`), nil, nil
+		return []byte(`{"data":{"prs":{"issueCount":0},"prsMine":{"issueCount":0},"issues":{"issueCount":6},"issuesMine":{"issueCount":2},"reviews":{"issueCount":1}}}`), nil, nil
 	}
 	t.Cleanup(func() { runGh = old })
 
 	app := &App{}
 	counts, err := app.GitHubOpenCounts("izll/asmgr", false)
-	if err != nil || counts.PullRequests != 0 || counts.Issues != 6 {
+	if err != nil || counts.PullRequests != 0 || counts.Issues != 6 || counts.IssuesMine != 2 || counts.ReviewRequests != 1 {
 		t.Fatalf("counts = %+v, %v", counts, err)
 	}
-	if !slices.Equal(asked[0], []string{"repo", "view", "izll/asmgr", "--json", "pullRequests,issues"}) {
-		t.Fatalf("args = %v", asked[0])
+	// One GraphQL asking for all five: the settings choose which show, without asking
+	// again. The repository goes in as a variable, never into the query's text.
+	args := asked[0]
+	if !slices.Equal(args[:2], []string{"api", "graphql"}) || strings.Contains(strings.Join(args[:4], " "), "izll/asmgr") {
+		t.Fatalf("args = %v", args)
+	}
+	for _, want := range []string{
+		"all=repo:izll/asmgr is:pr is:open",
+		"prsMine=repo:izll/asmgr is:pr is:open author:@me",
+		"iss=repo:izll/asmgr is:issue is:open",
+		"issMine=repo:izll/asmgr is:issue is:open assignee:@me",
+		"rev=repo:izll/asmgr is:pr is:open review-requested:@me",
+	} {
+		if !slices.Contains(args, want) {
+			t.Errorf("not asked: %q in %v", want, args)
+		}
 	}
 	app.GitHubOpenCounts("izll/asmgr", false)
 	if len(asked) != 1 {
@@ -321,6 +335,17 @@ func TestGitHubSettingsRoundTrip(t *testing.T) {
 		}
 	}
 
+	// Which open issues and pull requests are counted, and whether review requests are.
+	for in, want := range map[string]string{"mine": "mine", "": "", "x": ""} {
+		if err := app.SaveSettings(SettingsInfo{GitHubIssueCount: in, GitHubPrCount: in, GitHubHideReviews: true}, ""); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := app.GetSettings()
+		if got.GitHubIssueCount != want || got.GitHubPrCount != want || !got.GitHubHideReviews {
+			t.Errorf("saved %q, read back %q / %q, hide reviews %v", in, got.GitHubIssueCount, got.GitHubPrCount, got.GitHubHideReviews)
+		}
+	}
+
 	// Open issues are highlighted unless asked not to.
 	for _, plain := range []bool{true, false} {
 		if err := app.SaveSettings(SettingsInfo{GitHubPlainIssues: plain}, ""); err != nil {
@@ -349,7 +374,7 @@ func TestOpenCountsFreshSkipsTheKeptOnes(t *testing.T) {
 	open := 3
 	old := runGh
 	runGh = func(ctx context.Context, args ...string) ([]byte, []byte, error) {
-		return []byte(fmt.Sprintf(`{"issues":{"totalCount":0},"pullRequests":{"totalCount":%d}}`, open)), nil, nil
+		return []byte(fmt.Sprintf(`{"data":{"prs":{"issueCount":%d},"prsMine":{"issueCount":0},"issues":{"issueCount":0},"issuesMine":{"issueCount":0},"reviews":{"issueCount":0}}}`, open)), nil, nil
 	}
 	t.Cleanup(func() { runGh = old })
 	app := &App{}
@@ -449,9 +474,9 @@ func TestAnOlderCountDoesNotOverwriteAFreshOne(t *testing.T) {
 		started <- struct{}{}
 		if first {
 			<-release // the older, slower one
-			return []byte(`{"issues":{"totalCount":1},"pullRequests":{"totalCount":1}}`), nil, nil
+			return []byte(`{"data":{"prs":{"issueCount":1},"prsMine":{"issueCount":0},"issues":{"issueCount":1},"issuesMine":{"issueCount":0},"reviews":{"issueCount":0}}}`), nil, nil
 		}
-		return []byte(`{"issues":{"totalCount":9},"pullRequests":{"totalCount":9}}`), nil, nil
+		return []byte(`{"data":{"prs":{"issueCount":9},"prsMine":{"issueCount":0},"issues":{"issueCount":9},"issuesMine":{"issueCount":0},"reviews":{"issueCount":0}}}`), nil, nil
 	}
 	t.Cleanup(func() { runGh = old })
 	app := &App{}

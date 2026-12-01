@@ -5124,6 +5124,9 @@ type SettingsInfo struct {
 	GitHubHideCounts          bool     `json:"githubHideCounts"`
 	GitHubSessionCounts       string   `json:"githubSessionCounts"`
 	GitHubPlainIssues         bool     `json:"githubPlainIssues"`
+	GitHubIssueCount          string   `json:"githubIssueCount"`
+	GitHubPrCount             string   `json:"githubPrCount"`
+	GitHubHideReviews         bool     `json:"githubHideReviews"`
 	TerminalFontFamily        string   `json:"terminalFontFamily"`
 	TerminalShell             string   `json:"terminalShell"`
 	// ShellChoices is what this platform offers for TerminalShell. Supplied by
@@ -5277,6 +5280,9 @@ func (a *App) GetSettings() (*SettingsInfo, error) {
 		GitHubHideCounts:          settings.GitHubHideCounts,
 		GitHubSessionCounts:       normalGitHubSessionCounts(settings.GitHubSessionCounts),
 		GitHubPlainIssues:         settings.GitHubPlainIssues,
+		GitHubIssueCount:          normalGitHubMine(settings.GitHubIssueCount),
+		GitHubPrCount:             normalGitHubMine(settings.GitHubPrCount),
+		GitHubHideReviews:         settings.GitHubHideReviews,
 		TerminalFontFamily:        settings.TerminalFontFamily,
 		GitBranchDisplay:          branchDisplay,
 		NotesDefaultScope:         lastUsedIfUnset(settings.NotesDefaultScope),
@@ -5385,6 +5391,9 @@ func (a *App) SaveSettings(settings SettingsInfo, expectedProjectID string) erro
 		current.GitHubHideCounts = settings.GitHubHideCounts
 		current.GitHubSessionCounts = normalGitHubSessionCounts(settings.GitHubSessionCounts)
 		current.GitHubPlainIssues = settings.GitHubPlainIssues
+		current.GitHubIssueCount = normalGitHubMine(settings.GitHubIssueCount)
+		current.GitHubPrCount = normalGitHubMine(settings.GitHubPrCount)
+		current.GitHubHideReviews = settings.GitHubHideReviews
 		// Nil is a save that did not mention it, not a choice of none.
 		if settings.TerminalCopyCleanAgents != nil {
 			current.TerminalCopyCleanAgents = settings.TerminalCopyCleanAgents

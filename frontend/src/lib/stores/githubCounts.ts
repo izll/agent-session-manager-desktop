@@ -7,7 +7,9 @@ import { settings } from './settings';
  * beside their views or buttons. Shared, so the reader can bring them up to date
  * when it loads a list and the numbers beside it then agree with what it shows.
  */
-export type OpenCounts = { pullRequests: number; issues: number };
+import type { OpenCountsOf } from '../utils/githubView';
+
+export type OpenCounts = OpenCountsOf;
 
 export const githubOpenCounts = writable<Record<string, OpenCounts>>({});
 

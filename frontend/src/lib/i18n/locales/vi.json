@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(tách rời)",
   "settings.githubHighlightIssues": "Làm nổi bật issue đang mở",
   "settings.githubHighlightIssuesDesc": "Tô màu số issue đang mở khi có, cạnh chế độ xem, nút và trong danh sách phiên.",
-  "diffFolder.worktreeCount": "Kho này có {count} worktree; chuyển giữa chúng trong menu này"
+  "diffFolder.worktreeCount": "Kho này có {count} worktree; chuyển giữa chúng trong menu này",
+  "settings.githubIssueCount": "Issue được đếm",
+  "settings.githubPrCount": "Pull request được đếm",
+  "settings.githubCountAll": "Tất cả đang mở",
+  "settings.githubIssueCountMine": "Được giao cho tôi",
+  "settings.githubPrCountMine": "Do tôi mở",
+  "settings.githubReviews": "Yêu cầu review",
+  "settings.githubReviewsDesc": "Cạnh pull request: bao nhiêu cái đang chờ bạn review.",
+  "github.reviewRequestsTitle": "{count} đang chờ bạn review",
+  "github.scope": "Của ai",
+  "github.scopeAll": "Tất cả",
+  "github.scopeReviews": "Chờ tôi review"
 }

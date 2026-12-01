@@ -5,6 +5,7 @@
   // this computer (github_reader.go). Shown as a view of the view bar, or inside
   // GitHubDialog.
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
+  import { get } from 'svelte/store';
   import * as App from '../../../../wailsjs/go/main/App';
   import { BrowserOpenURL } from '../../../../wailsjs/runtime/runtime';
   import type { main } from '../../../../wailsjs/go/models';
@@ -13,6 +14,7 @@
   import { renderMarkdown } from '../../utils/markdownRender';
   import { capLines, parsePatch, relativeTime, safeLink } from '../../utils/githubView';
   import { refreshGitHubOpenCounts } from '../../stores/githubCounts';
+  import { settings } from '../../stores/settings';
   import Select from '../common/Select.svelte';
 
   export let kind: 'prs' | 'issues' = 'prs';
@@ -25,6 +27,14 @@
 
   let state = 'open';
   let search = '';
+  // Whose: every one, your own (pull requests you opened, issues assigned to you), or
+  // the pull requests waiting for your review. Opens on what the count beside the
+  // button counts, so the two agree.
+  type Scope = 'all' | 'mine' | 'reviews';
+  let scope: Scope = 'all';
+  const scopeQualifier = (which: Scope, of: 'prs' | 'issues') =>
+    which === 'mine' ? (of === 'prs' ? 'author:@me' : 'assignee:@me')
+      : which === 'reviews' && of === 'prs' ? 'review-requested:@me' : '';
   let repo = '';
   let error = '';
   let loading = false;
@@ -63,6 +73,7 @@
     loadedFor = `${sessionId}:${windowIdx}:${kind}`;
     // A pull request's states are not all an issue's.
     if (kind === 'issues' && state === 'merged') state = 'open';
+    scope = (kind === 'prs' ? get(settings).githubPrCount : get(settings).githubIssueCount) === 'mine' ? 'mine' : 'all';
     // Whatever an earlier opening still waits for is no longer wanted.
     const generation = ++repoGeneration;
     listGeneration++;
@@ -96,9 +107,10 @@
     loading = true;
     error = '';
     try {
+      const query = [search.trim(), scopeQualifier(scope, kind)].filter(Boolean).join(' ');
       const found = kind === 'prs'
-        ? await App.ListPullRequests(repo, state, search.trim())
-        : await App.ListIssues(repo, state, search.trim());
+        ? await App.ListPullRequests(repo, state, query)
+        : await App.ListIssues(repo, state, query);
       if (generation !== listGeneration) return;
       items = found || [];
       // The number beside the view or button is to agree with the list just shown.
@@ -123,6 +135,13 @@
     diffError = '';
     openFile = '';
     view = 'discussion';
+  }
+
+  function chooseScope(next: Scope) {
+    if (next === scope) return;
+    scope = next;
+    clearDetail();
+    void loadList();
   }
 
   function chooseState(next: string) {
@@ -205,7 +224,17 @@
 
 <div class="github-body" data-github-reader={kind}>
   <aside class="github-list">
-    <div class="list-tools">
+    <div class="scope-switch" role="group" aria-label={$t('github.scope')}>
+    <button data-github-scope="all" aria-pressed={scope === 'all'} class:active={scope === 'all'}
+      on:click={() => chooseScope('all')}>{$t('github.scopeAll')}</button>
+    <button data-github-scope="mine" aria-pressed={scope === 'mine'} class:active={scope === 'mine'}
+      on:click={() => chooseScope('mine')}>{kind === 'prs' ? $t('settings.githubPrCountMine') : $t('settings.githubIssueCountMine')}</button>
+    {#if kind === 'prs'}
+      <button data-github-scope="reviews" aria-pressed={scope === 'reviews'} class:active={scope === 'reviews'}
+        on:click={() => chooseScope('reviews')}>{$t('github.scopeReviews')}</button>
+    {/if}
+  </div>
+  <div class="list-tools">
       <div class="state-select" data-github-state>
         <Select value={state} options={stateOptions} on:change={(e) => chooseState(e.detail)} />
       </div>
@@ -327,6 +356,12 @@
   .github-body { flex: 1; height: 100%; min-height: 0; display: flex; gap: 12px; padding: 12px 16px 16px; box-sizing: border-box; }
   .github-list { width: 380px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   .view-switch { display: flex; gap: 2px; }
+  .scope-switch { display: flex; gap: 2px; flex-wrap: wrap; }
+  .scope-switch button {
+    padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.1); background: transparent;
+    color: #a1a1aa; cursor: pointer; font-size: 12px;
+  }
+  .scope-switch button.active { background: rgba(var(--accent-rgb), 0.18); border-color: rgba(var(--accent-rgb), 0.45); color: #e4e4e7; }
   .view-switch button {
     flex: 0 0 auto; padding: 5px 10px; border-radius: 6px; border: 0; background: transparent; color: #a1a1aa; cursor: pointer; font-size: 12.5px;
   }

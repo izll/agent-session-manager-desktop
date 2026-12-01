@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "（分离）",
   "settings.githubHighlightIssues": "突出显示打开的议题",
   "settings.githubHighlightIssuesDesc": "有打开的议题时，在视图和按钮旁以及会话列表中为其数量着色。",
-  "diffFolder.worktreeCount": "此仓库有 {count} 个工作树；可在此菜单中切换"
+  "diffFolder.worktreeCount": "此仓库有 {count} 个工作树；可在此菜单中切换",
+  "settings.githubIssueCount": "统计的议题",
+  "settings.githubPrCount": "统计的拉取请求",
+  "settings.githubCountAll": "所有打开的",
+  "settings.githubIssueCountMine": "分配给我的",
+  "settings.githubPrCountMine": "我打开的",
+  "settings.githubReviews": "评审请求",
+  "settings.githubReviewsDesc": "在拉取请求旁显示等待你评审的数量。",
+  "github.reviewRequestsTitle": "{count} 个等待你评审",
+  "github.scope": "范围",
+  "github.scopeAll": "全部",
+  "github.scopeReviews": "等待我评审"
 }

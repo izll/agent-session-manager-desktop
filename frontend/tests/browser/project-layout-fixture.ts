@@ -63,7 +63,11 @@ const backend = new Proxy({
   GitHubOpenCounts: async (repo: string, fresh: boolean) => {
     githubCalls.push(['GitHubOpenCounts', repo, fresh]);
     if (fixtureParams.has('githubCountsFail')) throw 'error.ghNotLoggedIn';
-    return { pullRequests: openPullRequests, issues: Number(fixtureParams.get('githubIssues') ?? 0) };
+    return {
+      pullRequests: openPullRequests, pullRequestsMine: 1,
+      issues: Number(fixtureParams.get('githubIssues') ?? 0), issuesMine: 0,
+      reviewRequests: Number(fixtureParams.get('githubReviews') ?? 0),
+    };
   },
   ListPullRequests: async (...args: unknown[]) => {
     githubCalls.push(['ListPullRequests', ...args]);
@@ -117,6 +121,10 @@ settings.set({
   // ?githubPlacement=icons, ?githubHideCounts: where the pull requests and issues are.
   ...(fixtureParams.get('githubPlacement') ? { githubPlacement: fixtureParams.get('githubPlacement') } : {}),
   ...(fixtureParams.has('githubHideCounts') ? { githubHideCounts: true } : {}),
+  // ?githubPrCount=mine, ?githubIssueCount=mine, ?githubHideReviews: what is counted.
+  ...(fixtureParams.get('githubPrCount') ? { githubPrCount: fixtureParams.get('githubPrCount') } : {}),
+  ...(fixtureParams.get('githubIssueCount') ? { githubIssueCount: fixtureParams.get('githubIssueCount') } : {}),
+  ...(fixtureParams.has('githubHideReviews') ? { githubHideReviews: true } : {}),
 });
 sessions.set([fixtureSession as any]);
 selectedSessionId.set(fixtureSession.id);

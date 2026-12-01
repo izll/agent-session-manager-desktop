@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(odpojený)",
   "settings.githubHighlightIssues": "Zvýraznit otevřené issues",
   "settings.githubHighlightIssuesDesc": "Obarvit počet otevřených issues, pokud nějaké jsou – u pohledů a tlačítek i v seznamu relací.",
-  "diffFolder.worktreeCount": "Tento repozitář má {count} worktree; přepínejte mezi nimi v této nabídce"
+  "diffFolder.worktreeCount": "Tento repozitář má {count} worktree; přepínejte mezi nimi v této nabídce",
+  "settings.githubIssueCount": "Počítané issues",
+  "settings.githubPrCount": "Počítané pull requesty",
+  "settings.githubCountAll": "Všechny otevřené",
+  "settings.githubIssueCountMine": "Přiřazené mně",
+  "settings.githubPrCountMine": "Otevřené mnou",
+  "settings.githubReviews": "Žádosti o review",
+  "settings.githubReviewsDesc": "U pull requestů: kolik jich čeká na vaše review.",
+  "github.reviewRequestsTitle": "{count} čeká na vaše review",
+  "github.scope": "Čí",
+  "github.scopeAll": "Vše",
+  "github.scopeReviews": "Čeká na mé review"
 }

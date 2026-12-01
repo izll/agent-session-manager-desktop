@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(від'єднаний)",
   "settings.githubHighlightIssues": "Виділяти відкриті issues",
   "settings.githubHighlightIssuesDesc": "Фарбувати кількість відкритих issues, якщо вони є, — біля видів і кнопок та у списку сеансів.",
-  "diffFolder.worktreeCount": "У цього репозиторію {count} worktree; перемикайтеся між ними в цьому меню"
+  "diffFolder.worktreeCount": "У цього репозиторію {count} worktree; перемикайтеся між ними в цьому меню",
+  "settings.githubIssueCount": "Враховані issues",
+  "settings.githubPrCount": "Враховані pull request'и",
+  "settings.githubCountAll": "Усі відкриті",
+  "settings.githubIssueCountMine": "Призначені мені",
+  "settings.githubPrCountMine": "Відкриті мною",
+  "settings.githubReviews": "Запити на рев'ю",
+  "settings.githubReviewsDesc": "Поруч із pull request'ами — скільки чекають вашого рев'ю.",
+  "github.reviewRequestsTitle": "{count} чекають вашого рев'ю",
+  "github.scope": "Чиї",
+  "github.scopeAll": "Усі",
+  "github.scopeReviews": "Чекають мого рев'ю"
 }

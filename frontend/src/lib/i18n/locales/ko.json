@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(분리됨)",
   "settings.githubHighlightIssues": "열린 이슈 강조",
   "settings.githubHighlightIssuesDesc": "열린 이슈가 있으면 뷰와 버튼 옆, 세션 목록에서 그 수에 색을 입힙니다.",
-  "diffFolder.worktreeCount": "이 저장소에는 워크트리가 {count}개 있습니다. 이 메뉴에서 전환하세요"
+  "diffFolder.worktreeCount": "이 저장소에는 워크트리가 {count}개 있습니다. 이 메뉴에서 전환하세요",
+  "settings.githubIssueCount": "셀 이슈",
+  "settings.githubPrCount": "셀 풀 리퀘스트",
+  "settings.githubCountAll": "열린 것 전체",
+  "settings.githubIssueCountMine": "나에게 할당됨",
+  "settings.githubPrCountMine": "내가 연 것",
+  "settings.githubReviews": "리뷰 요청",
+  "settings.githubReviewsDesc": "풀 리퀘스트 옆에 내 리뷰를 기다리는 수를 표시합니다.",
+  "github.reviewRequestsTitle": "{count}개가 내 리뷰를 기다림",
+  "github.scope": "대상",
+  "github.scopeAll": "전체",
+  "github.scopeReviews": "내 리뷰 대기"
 }

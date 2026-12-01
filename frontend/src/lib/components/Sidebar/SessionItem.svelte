@@ -17,7 +17,7 @@
   import { selectedSessionId, renameSession, deleteSession, toggleFavorite, setSessionGitHubCounts } from '../../stores/sessions';
   import { sessionGitHubRepos } from '../../stores/sessionGitHub';
   import { githubOpenCounts } from '../../stores/githubCounts';
-  import { sessionTotals, tabCounts, effectiveGitHubCounts, reposOfTabs } from '../../utils/githubView';
+  import { sessionTotals, tabCounts, effectiveGitHubCounts, reposOfTabs, shownCounts, type OpenCountsOf, type ShownCounts } from '../../utils/githubView';
   import GitHubCountBadges from './GitHubCountBadges.svelte';
   import { activeSidebarEntry, selectSidebarEntry, revealTicket, claimReveal, type SidebarSection } from '../../stores/sidebarOrder';
   import { settings } from '../../stores/settings';
@@ -134,6 +134,9 @@
       : ghHiddenRows.length ? sessionTotals(reposOfTabs(ghRepos, ghHiddenRows), $githubOpenCounts) : null;
   $: ghTabCounts = (windowIdx: number) => (ghInTabs ? tabCounts(ghRepos, $githubOpenCounts, windowIdx) : null);
   $: ghMainCounts = ghTabCounts(session.mainWindowIndex ?? 0);
+  // The numbers shown, as Settings count them.
+  $: ghShow = (counts: OpenCountsOf) =>
+    shownCounts(counts, $settings?.githubIssueCount, $settings?.githubPrCount, !$settings?.githubHideReviews) as ShownCounts;
 
   // An agent's own "newer version" notice, per tab: next to the name for a
   // single tab, at the end of the tab's row otherwise — where YOLO goes.
@@ -544,7 +547,7 @@
         <span class="badge resume" title={$t('sessionItem.resumed')}>&#8635;</span>
       {/if}
       <!-- The open pull requests and issues before the star, as asked. -->
-      {#if ghSessionCounts}<GitHubCountBadges counts={ghSessionCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
+      {#if ghSessionCounts}<GitHubCountBadges counts={ghShow(ghSessionCounts)} highlightIssues={!$settings?.githubPlainIssues} />{/if}
       {#if session.favorite}
         <span class="badge favorite">&#9733;</span>
       {/if}
@@ -574,7 +577,7 @@
             {#if $settings?.showAgentIcons}<AgentIcon agent={tab.agent} size="xs" />{/if}
             {#if yoloBadge(tab) && showYolo}<span class="badge yolo" class:not-in-effect={yoloBadge(tab) === 'notInEffect'} title={$t(yoloBadge(tab) === 'on' ? 'sessionItem.yoloTooltip' : 'sessionItem.yoloNotInEffect')}>Y</span>{/if}
             {#if updateBadge(tab) && showUpdate}<span class="badge update {updateBadge(tab)}" title={updateTitle(tab)}>&#8593;</span>{/if}
-            {#if ghCounts}<GitHubCountBadges counts={ghCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
+            {#if ghCounts}<GitHubCountBadges counts={ghShow(ghCounts)} highlightIssues={!$settings?.githubPlainIssues} />{/if}
           </div>
         {:else if tab.activity === 'waiting'}
           <div class="status-text waiting tab-status" data-tab-row={tab.windowIdx}>
@@ -582,7 +585,7 @@
             {#if $settings?.showAgentIcons}<AgentIcon agent={tab.agent} size="xs" />{/if}
             {#if yoloBadge(tab) && showYolo}<span class="badge yolo" class:not-in-effect={yoloBadge(tab) === 'notInEffect'} title={$t(yoloBadge(tab) === 'on' ? 'sessionItem.yoloTooltip' : 'sessionItem.yoloNotInEffect')}>Y</span>{/if}
             {#if updateBadge(tab) && showUpdate}<span class="badge update {updateBadge(tab)}" title={updateTitle(tab)}>&#8593;</span>{/if}
-            {#if ghCounts}<GitHubCountBadges counts={ghCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
+            {#if ghCounts}<GitHubCountBadges counts={ghShow(ghCounts)} highlightIssues={!$settings?.githubPlainIssues} />{/if}
           </div>
         {:else if tabRowVisible(tab)}
           <div class="status-text tab-status" data-tab-row={tab.windowIdx}>
@@ -590,7 +593,7 @@
             {#if $settings?.showAgentIcons}<AgentIcon agent={tab.agent} size="xs" />{/if}
             {#if yoloBadge(tab) && showYolo}<span class="badge yolo" class:not-in-effect={yoloBadge(tab) === 'notInEffect'} title={$t(yoloBadge(tab) === 'on' ? 'sessionItem.yoloTooltip' : 'sessionItem.yoloNotInEffect')}>Y</span>{/if}
             {#if updateBadge(tab) && showUpdate}<span class="badge update {updateBadge(tab)}" title={updateTitle(tab)}>&#8593;</span>{/if}
-            {#if ghCounts}<GitHubCountBadges counts={ghCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
+            {#if ghCounts}<GitHubCountBadges counts={ghShow(ghCounts)} highlightIssues={!$settings?.githubPlainIssues} />{/if}
           </div>
         {/if}
       {/each}
@@ -603,19 +606,19 @@
         <div class="status-text busy tab-status" data-tab-row={session.mainWindowIndex ?? 0}>
           <span>{spinnerText || statusLine || ''}</span>
           {#if $settings?.showAgentIcons}<AgentIcon agent={session.agent} size="xs" />{/if}
-          {#if ghMainCounts}<GitHubCountBadges counts={ghMainCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
+          {#if ghMainCounts}<GitHubCountBadges counts={ghShow(ghMainCounts)} highlightIssues={!$settings?.githubPlainIssues} />{/if}
         </div>
       {:else if activity === 'waiting'}
         <div class="status-text waiting tab-status" data-tab-row={session.mainWindowIndex ?? 0}>
           <span>{$t('sessionItem.waitingInput')}</span>
           {#if $settings?.showAgentIcons}<AgentIcon agent={session.agent} size="xs" />{/if}
-          {#if ghMainCounts}<GitHubCountBadges counts={ghMainCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
+          {#if ghMainCounts}<GitHubCountBadges counts={ghShow(ghMainCounts)} highlightIssues={!$settings?.githubPlainIssues} />{/if}
         </div>
       {:else if statusLine || ghMainCounts}
         <div class="status-text tab-status" data-tab-row={session.mainWindowIndex ?? 0}>
           <span>{statusLine}</span>
           {#if $settings?.showAgentIcons}<AgentIcon agent={session.agent} size="xs" />{/if}
-          {#if ghMainCounts}<GitHubCountBadges counts={ghMainCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
+          {#if ghMainCounts}<GitHubCountBadges counts={ghShow(ghMainCounts)} highlightIssues={!$settings?.githubPlainIssues} />{/if}
         </div>
       {/if}
     {/if}

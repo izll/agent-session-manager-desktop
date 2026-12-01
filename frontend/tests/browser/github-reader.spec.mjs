@@ -139,3 +139,31 @@ test('Escape closes it, right away', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-github-dialog]')).toHaveCount(0);
 });
+
+// The list shows what the count beside its button counts: your own, if Settings say
+// so; and can be turned to all, your own, or the reviews asked of you.
+test('the list opens on what is counted, and can be narrowed', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('[data-github-scope="all"]')).toHaveAttribute('aria-pressed', 'true');
+  expect((await calls(page, 'ListPullRequests')).at(-1)).toEqual(['izll/demo', 'open', '']);
+
+  await open(page, '?prMine');
+  await expect(page.locator('[data-github-scope="mine"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await calls(page, 'ListPullRequests')).at(-1)).toEqual(['izll/demo', 'open', 'author:@me']);
+  await page.locator('[data-github-scope="reviews"]').click();
+  await expect.poll(async () => (await calls(page, 'ListPullRequests')).at(-1)).toEqual(['izll/demo', 'open', 'review-requested:@me']);
+  // A search of one's own goes with it.
+  const search = page.locator('[data-github-search]');
+  await search.fill('fix');
+  await search.press('Enter');
+  await expect.poll(async () => (await calls(page, 'ListPullRequests')).at(-1)).toEqual(['izll/demo', 'open', 'fix review-requested:@me']);
+  await page.locator('[data-github-scope="all"]').click();
+  await expect.poll(async () => (await calls(page, 'ListPullRequests')).at(-1)).toEqual(['izll/demo', 'open', 'fix']);
+});
+
+test('issues: all, or assigned to you', async ({ page }) => {
+  await open(page, '?issues&issueMine');
+  await expect(page.locator('[data-github-scope="mine"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-github-scope="reviews"]')).toHaveCount(0);
+  await expect.poll(async () => (await calls(page, 'ListIssues')).at(-1)).toEqual(['izll/demo', 'open', 'assignee:@me']);
+});

@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(отсоединён)",
   "settings.githubHighlightIssues": "Выделять открытые issues",
   "settings.githubHighlightIssuesDesc": "Окрашивать число открытых issues, если они есть, — рядом с видами и кнопками и в списке сеансов.",
-  "diffFolder.worktreeCount": "У этого репозитория {count} worktree; переключайтесь между ними в этом меню"
+  "diffFolder.worktreeCount": "У этого репозитория {count} worktree; переключайтесь между ними в этом меню",
+  "settings.githubIssueCount": "Учитываемые issues",
+  "settings.githubPrCount": "Учитываемые pull request'ы",
+  "settings.githubCountAll": "Все открытые",
+  "settings.githubIssueCountMine": "Назначенные мне",
+  "settings.githubPrCountMine": "Открытые мной",
+  "settings.githubReviews": "Запросы на ревью",
+  "settings.githubReviewsDesc": "Рядом с pull request'ами — сколько ждут вашего ревью.",
+  "github.reviewRequestsTitle": "{count} ждут вашего ревью",
+  "github.scope": "Чьи",
+  "github.scopeAll": "Все",
+  "github.scopeReviews": "Ждут моего ревью"
 }

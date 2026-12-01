@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(leválasztott)",
   "settings.githubHighlightIssues": "Nyitott issue-k kiemelése",
   "settings.githubHighlightIssuesDesc": "Színezze az issue-k számát, ha van nyitott, a nézetek és gombok mellett és a munkamenet-listában.",
-  "diffFolder.worktreeCount": "A repónak {count} worktree-je van; ebben a menüben válthatsz köztük"
+  "diffFolder.worktreeCount": "A repónak {count} worktree-je van; ebben a menüben válthatsz köztük",
+  "settings.githubIssueCount": "Számolt issue-k",
+  "settings.githubPrCount": "Számolt pull requestek",
+  "settings.githubCountAll": "Összes nyitott",
+  "settings.githubIssueCountMine": "Hozzám rendelt",
+  "settings.githubPrCountMine": "Általam nyitott",
+  "settings.githubReviews": "Review-kérések",
+  "settings.githubReviewsDesc": "A pull requestek mellett, hány vár a te review-dra.",
+  "github.reviewRequestsTitle": "{count} vár a review-dra",
+  "github.scope": "Kiéi",
+  "github.scopeAll": "Mind",
+  "github.scopeReviews": "Review-mra vár"
 }

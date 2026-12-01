@@ -16,6 +16,7 @@
   import GitHubDialog from '../Dialogs/GitHubDialog.svelte';
   import GitHubReader from './GitHubReader.svelte';
   import { githubOpenCounts, refreshGitHubOpenCounts } from '../../stores/githubCounts';
+  import { shownCounts } from '../../utils/githubView';
   import ViewOrderDropDialog from '../Dialogs/ViewOrderDropDialog.svelte';
   import { activities } from '../../stores/activities';
   import { checkpointsUnavailable, sessionAgentBusy } from '../../utils/checkpoints';
@@ -652,7 +653,10 @@
   $: githubButtonsShown = !!githubRepo && $settings.githubPlacement === 'icons';
   $: githubCountsShown = !!githubRepo && !$settings.githubHideCounts;
   // Open issues stand out, unless Settings say not to.
-  $: githubIssuesHot = !$settings.githubPlainIssues && (githubCounts?.issues ?? 0) > 0;
+  // What is counted — every open one or your own, and the reviews asked of you — as
+  // Settings choose.
+  $: githubShown = shownCounts(githubCounts, $settings.githubIssueCount, $settings.githubPrCount, !$settings.githubHideReviews);
+  $: githubIssuesHot = !$settings.githubPlainIssues && (githubShown?.issues ?? 0) > 0;
   // A view no longer in the bar is not left on screen as an empty panel.
   $: if (!githubViewsShown && (activeView === 'prs' || activeView === 'issues')) activeView = 'terminal';
   // Kept per repository and brought up to date by the reader too, when it loads a list.
@@ -1190,7 +1194,7 @@
               <path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/>
             </svg>
             {$t('github.pullRequests')}
-            {#if githubCountsShown && githubCounts}<span class="github-count" data-github-count>{githubCounts.pullRequests}</span>{/if}
+            {#if githubCountsShown && githubShown}<span class="github-count" data-github-count>{githubShown.pullRequests}</span>{#if githubShown.reviewRequests > 0}<span class="github-count reviews" data-github-reviews title={$t('github.reviewRequestsTitle', { count: githubShown.reviewRequests })}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>{githubShown.reviewRequests}</span>{/if}{/if}
           </button>
           {:else if view === 'issues'}
           <button
@@ -1210,7 +1214,7 @@
               <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
             </svg>
             {$t('github.issues')}
-            {#if githubCountsShown && githubCounts}<span class="github-count" class:hot={githubIssuesHot} data-highlight={githubIssuesHot} data-github-count>{githubCounts.issues}</span>{/if}
+            {#if githubCountsShown && githubShown}<span class="github-count" class:hot={githubIssuesHot} data-highlight={githubIssuesHot} data-github-count>{githubShown.issues}</span>{/if}
           </button>
           {/if}
           {/each}
@@ -1245,7 +1249,7 @@
               <circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/>
               <path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/>
             </svg>
-            {#if githubCountsShown && githubCounts}<span class="github-count" data-github-count>{githubCounts.pullRequests}</span>{/if}
+            {#if githubCountsShown && githubShown}<span class="github-count" data-github-count>{githubShown.pullRequests}</span>{#if githubShown.reviewRequests > 0}<span class="github-count reviews" data-github-reviews title={$t('github.reviewRequestsTitle', { count: githubShown.reviewRequests })}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>{githubShown.reviewRequests}</span>{/if}{/if}
           </button>
           <button
             class="split-btn icon-only github-btn"
@@ -1257,7 +1261,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
             </svg>
-            {#if githubCountsShown && githubCounts}<span class="github-count" class:hot={githubIssuesHot} data-highlight={githubIssuesHot} data-github-count>{githubCounts.issues}</span>{/if}
+            {#if githubCountsShown && githubShown}<span class="github-count" class:hot={githubIssuesHot} data-highlight={githubIssuesHot} data-github-count>{githubShown.issues}</span>{/if}
           </button>
           {/if}
           <!-- Here rather than in the history or the branch badge: a
@@ -2005,6 +2009,8 @@
     flex-shrink: 0;
   }
   .github-count.hot { color: #fde68a; background: rgba(245, 158, 11, 0.3); }
+  /* Waiting for your review: something to do. */
+  .github-count.reviews { display: inline-flex; align-items: center; gap: 2px; color: #bfdbfe; background: rgba(59, 130, 246, 0.32); }
   .github-btn { gap: 4px; width: auto; padding-left: 6px; padding-right: 6px; }
   .tab-dot {
     width: 5px;

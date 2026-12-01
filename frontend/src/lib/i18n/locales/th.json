@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(แยกออก)",
   "settings.githubHighlightIssues": "เน้น issue ที่เปิดอยู่",
   "settings.githubHighlightIssuesDesc": "ระบายสีจำนวน issue ที่เปิดอยู่เมื่อมี ข้างมุมมองและปุ่ม และในรายการเซสชัน",
-  "diffFolder.worktreeCount": "repo นี้มี {count} worktree สลับระหว่างกันได้ในเมนูนี้"
+  "diffFolder.worktreeCount": "repo นี้มี {count} worktree สลับระหว่างกันได้ในเมนูนี้",
+  "settings.githubIssueCount": "issue ที่นับ",
+  "settings.githubPrCount": "pull request ที่นับ",
+  "settings.githubCountAll": "ที่เปิดอยู่ทั้งหมด",
+  "settings.githubIssueCountMine": "ที่มอบหมายให้ฉัน",
+  "settings.githubPrCountMine": "ที่ฉันเปิด",
+  "settings.githubReviews": "คำขอรีวิว",
+  "settings.githubReviewsDesc": "ข้าง pull request แสดงจำนวนที่รอให้คุณรีวิว",
+  "github.reviewRequestsTitle": "{count} รายการรอให้คุณรีวิว",
+  "github.scope": "ของใคร",
+  "github.scopeAll": "ทั้งหมด",
+  "github.scopeReviews": "รอฉันรีวิว"
 }

@@ -119,3 +119,22 @@ test('beside the views and buttons, open issues stand out too', async ({ page })
   await open(page, '&github');
   await expect(page.locator('[data-view="issues"] [data-github-count]')).not.toHaveAttribute('data-highlight', 'true');
 });
+
+// Your own pull requests and issues, if that is what Settings count; and the pull
+// requests waiting for your review, beside the pull requests, when there are any.
+test('your own, and the reviews asked of you', async ({ page }) => {
+  await open(page, '&github&githubPrCount=mine&githubIssueCount=mine&githubIssues=4&githubReviews=2');
+  await expect(page.locator('[data-view="prs"] [data-github-count]')).toHaveText('1');
+  await expect(page.locator('[data-view="issues"] [data-github-count]')).toHaveText('0');
+  await expect(page.locator('[data-view="prs"] [data-github-reviews]')).toHaveText(/2/);
+  await open(page, '&github&githubReviews=2&githubPlacement=icons');
+  await expect(page.locator('[data-github-button="prs"] [data-github-count]')).toHaveText('3');
+  await expect(page.locator('[data-github-button="prs"] [data-github-reviews]')).toHaveText(/2/);
+  // None asked, or hidden: no mark.
+  await open(page, '&github');
+  await expect(page.locator('[data-view="prs"] [data-github-count]')).toHaveText('3');
+  await expect(page.locator('[data-github-reviews]')).toHaveCount(0);
+  await open(page, '&github&githubReviews=2&githubHideReviews');
+  await expect(page.locator('[data-view="prs"] [data-github-count]')).toHaveText('3');
+  await expect(page.locator('[data-github-reviews]')).toHaveCount(0);
+});

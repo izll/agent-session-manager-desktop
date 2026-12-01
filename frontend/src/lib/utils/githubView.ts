@@ -42,7 +42,36 @@ export function safeLink(href: string): string | null {
   }
 }
 
-export type OpenCountsOf = { pullRequests: number; issues: number };
+/**
+ * A repository's open counts as the backend gives them: every open pull request and
+ * issue, the user's own (opened by them, assigned to them), and the pull requests
+ * waiting for their review. The last three are optional: older answers lack them.
+ */
+export type OpenCountsOf = {
+  pullRequests: number;
+  issues: number;
+  pullRequestsMine?: number;
+  issuesMine?: number;
+  reviewRequests?: number;
+};
+
+/** The numbers shown: as Settings choose. */
+export type ShownCounts = { pullRequests: number; issues: number; reviewRequests: number };
+
+/** Which counts show: every open one or the user's own, and the review requests unless hidden. */
+export function shownCounts(
+  counts: OpenCountsOf | null | undefined,
+  issueCount: string | undefined,
+  prCount: string | undefined,
+  reviews: boolean,
+): ShownCounts | null {
+  if (!counts) return null;
+  return {
+    pullRequests: prCount === 'mine' ? counts.pullRequestsMine ?? 0 : counts.pullRequests,
+    issues: issueCount === 'mine' ? counts.issuesMine ?? 0 : counts.issues,
+    reviewRequests: reviews ? counts.reviewRequests ?? 0 : 0,
+  };
+}
 
 /**
  * A session's open pull requests and issues, summed over its tabs' repositories —
@@ -53,13 +82,16 @@ export function sessionTotals(
   counts: Record<string, OpenCountsOf>,
 ): OpenCountsOf | null {
   let any = false;
-  const total: OpenCountsOf = { pullRequests: 0, issues: 0 };
+  const total = { pullRequests: 0, pullRequestsMine: 0, issues: 0, issuesMine: 0, reviewRequests: 0 };
   for (const repo of new Set(Object.values(repos ?? {}))) {
     const found = counts[repo];
     if (!found) continue;
     any = true;
     total.pullRequests += found.pullRequests;
+    total.pullRequestsMine += found.pullRequestsMine ?? 0;
     total.issues += found.issues;
+    total.issuesMine += found.issuesMine ?? 0;
+    total.reviewRequests += found.reviewRequests ?? 0;
   }
   return any ? total : null;
 }

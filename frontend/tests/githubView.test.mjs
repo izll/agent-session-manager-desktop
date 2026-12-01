@@ -31,9 +31,10 @@ test('only web links are opened', () => {
 test('a session sums its repositories once each', async () => {
   const { sessionTotals, tabCounts } = await import('../src/lib/utils/githubView.ts');
   const counts = { 'a/x': { pullRequests: 2, issues: 5 }, 'a/y': { pullRequests: 1, issues: 0 } };
-  assert.deepEqual(sessionTotals({ 0: 'a/x', 1: 'a/x', 2: 'a/y' }, counts), { pullRequests: 3, issues: 5 });
+  const none = { pullRequestsMine: 0, issuesMine: 0, reviewRequests: 0 };
+  assert.deepEqual(sessionTotals({ 0: 'a/x', 1: 'a/x', 2: 'a/y' }, counts), { pullRequests: 3, issues: 5, ...none });
   // A repository not counted (yet, or gh failed) adds nothing; none counted is no number.
-  assert.deepEqual(sessionTotals({ 0: 'a/x', 1: 'a/z' }, counts), { pullRequests: 2, issues: 5 });
+  assert.deepEqual(sessionTotals({ 0: 'a/x', 1: 'a/z' }, counts), { pullRequests: 2, issues: 5, ...none });
   assert.equal(sessionTotals({ 0: 'a/z' }, counts), null);
   assert.equal(sessionTotals(undefined, counts), null);
   assert.deepEqual(tabCounts({ 0: 'a/x', 2: 'a/y' }, counts, 2), { pullRequests: 1, issues: 0 });
@@ -57,4 +58,20 @@ test('a patch line is classified by its first character', async () => {
   const lines = parsePatch(['@@ -1,3 +1,3 @@', '-- a removed SQL comment', '--- a removed rule', '+++i', ' kept', '\\ No newline at end of file'].join('\n'));
   assert.deepEqual(lines.map((l) => l.type), ['header', 'remove', 'remove', 'add', 'context', 'meta']);
   assert.equal(lines[1].text, '-- a removed SQL comment');
+});
+
+// Which numbers show: every open one or the user's own, and the review requests.
+test('the counts shown follow the settings', async () => {
+  const { shownCounts, sessionTotals } = await import('../src/lib/utils/githubView.ts');
+  const raw = { pullRequests: 7, pullRequestsMine: 2, issues: 9, issuesMine: 3, reviewRequests: 1 };
+  assert.deepEqual(shownCounts(raw, '', '', true), { pullRequests: 7, issues: 9, reviewRequests: 1 });
+  assert.deepEqual(shownCounts(raw, 'mine', 'mine', true), { pullRequests: 2, issues: 3, reviewRequests: 1 });
+  assert.deepEqual(shownCounts(raw, 'mine', '', false), { pullRequests: 7, issues: 3, reviewRequests: 0 });
+  assert.equal(shownCounts(null, '', '', true), null);
+  // An answer from before these existed counts its own as none.
+  assert.deepEqual(shownCounts({ pullRequests: 1, issues: 2 }, 'mine', 'mine', true), { pullRequests: 0, issues: 0, reviewRequests: 0 });
+  // A session's sum keeps every kind, each repository once.
+  const other = { pullRequests: 1, pullRequestsMine: 1, issues: 0, issuesMine: 0, reviewRequests: 2 };
+  assert.deepEqual(sessionTotals({ 0: 'a/x', 1: 'a/x', 2: 'a/y' }, { 'a/x': raw, 'a/y': other }),
+    { pullRequests: 8, pullRequestsMine: 3, issues: 9, issuesMine: 3, reviewRequests: 3 });
 });

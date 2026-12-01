@@ -1065,7 +1065,10 @@ export namespace main {
 	}
 	export class GitHubCounts {
 	    pullRequests: number;
+	    pullRequestsMine: number;
 	    issues: number;
+	    issuesMine: number;
+	    reviewRequests: number;
 
 	    static createFrom(source: any = {}) {
 	        return new GitHubCounts(source);
@@ -1074,7 +1077,10 @@ export namespace main {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.pullRequests = source["pullRequests"];
+	        this.pullRequestsMine = source["pullRequestsMine"];
 	        this.issues = source["issues"];
+	        this.issuesMine = source["issuesMine"];
+	        this.reviewRequests = source["reviewRequests"];
 	    }
 	}
 	export class GitHubLabel {
@@ -2455,6 +2461,9 @@ export namespace main {
 	    githubHideCounts: boolean;
 	    githubSessionCounts: string;
 	    githubPlainIssues: boolean;
+	    githubIssueCount: string;
+	    githubPrCount: string;
+	    githubHideReviews: boolean;
 	    terminalFontFamily: string;
 	    terminalShell: string;
 	    shellChoices: session.ShellChoice[];
@@ -2538,6 +2547,9 @@ export namespace main {
 	        this.githubHideCounts = source["githubHideCounts"];
 	        this.githubSessionCounts = source["githubSessionCounts"];
 	        this.githubPlainIssues = source["githubPlainIssues"];
+	        this.githubIssueCount = source["githubIssueCount"];
+	        this.githubPrCount = source["githubPrCount"];
+	        this.githubHideReviews = source["githubHideReviews"];
 	        this.terminalFontFamily = source["terminalFontFamily"];
 	        this.terminalShell = source["terminalShell"];
 	        this.shellChoices = this.convertValues(source["shellChoices"], session.ShellChoice);

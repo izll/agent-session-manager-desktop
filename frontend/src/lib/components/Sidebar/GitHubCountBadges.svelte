@@ -1,9 +1,9 @@
 <script lang="ts">
   // A session's or a tab's open pull requests and issues, in the session list.
   import { t } from '../../i18n';
-  import type { OpenCountsOf } from '../../utils/githubView';
+  import type { ShownCounts } from '../../utils/githubView';
 
-  export let counts: OpenCountsOf;
+  export let counts: ShownCounts;
   /** Open issues stand out when there are any, unless Settings say not to. */
   export let highlightIssues = true;
 </script>
@@ -20,6 +20,12 @@
       <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
     </svg><span class="n">{counts.issues}</span>
   </span>
+  {#if counts.reviewRequests > 0}
+    <!-- Pull requests waiting for your review: something to do. -->
+    <span class="github-badge reviews" data-github-badge="reviews" title={$t('github.reviewRequestsTitle', { count: counts.reviewRequests })}>
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span class="n">{counts.reviewRequests}</span>
+    </span>
+  {/if}
 </span>
 
 <style>
@@ -29,4 +35,5 @@
     font-size: 10px; line-height: 14px; color: #d4d4d8; background: rgba(var(--accent-rgb), 0.18);
   }
   .github-badge.hot { color: #fde68a; background: rgba(245, 158, 11, 0.28); }
+  .github-badge.reviews { color: #bfdbfe; background: rgba(59, 130, 246, 0.3); }
 </style>

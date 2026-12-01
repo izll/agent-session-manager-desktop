@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(losgekoppeld)",
   "settings.githubHighlightIssues": "Open issues markeren",
   "settings.githubHighlightIssuesDesc": "Het aantal open issues kleuren als die er zijn, naast de weergaven en knoppen en in de sessielijst.",
-  "diffFolder.worktreeCount": "Deze repository heeft {count} worktrees; wissel ertussen in dit menu"
+  "diffFolder.worktreeCount": "Deze repository heeft {count} worktrees; wissel ertussen in dit menu",
+  "settings.githubIssueCount": "Getelde issues",
+  "settings.githubPrCount": "Getelde pull requests",
+  "settings.githubCountAll": "Alle open",
+  "settings.githubIssueCountMine": "Aan mij toegewezen",
+  "settings.githubPrCountMine": "Door mij geopend",
+  "settings.githubReviews": "Reviewverzoeken",
+  "settings.githubReviewsDesc": "Naast de pull requests, hoeveel er op jouw review wachten.",
+  "github.reviewRequestsTitle": "{count} wachten op jouw review",
+  "github.scope": "Welke",
+  "github.scopeAll": "Alle",
+  "github.scopeReviews": "Wacht op mijn review"
 }

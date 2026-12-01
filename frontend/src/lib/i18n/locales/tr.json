@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "(ayrık)",
   "settings.githubHighlightIssues": "Açık issue'ları vurgula",
   "settings.githubHighlightIssuesDesc": "Açık issue varsa sayısını renklendir; görünümlerin ve düğmelerin yanında ve oturum listesinde.",
-  "diffFolder.worktreeCount": "Bu deponun {count} worktree'si var; aralarında bu menüden geçiş yapın"
+  "diffFolder.worktreeCount": "Bu deponun {count} worktree'si var; aralarında bu menüden geçiş yapın",
+  "settings.githubIssueCount": "Sayılan issue'lar",
+  "settings.githubPrCount": "Sayılan pull request'ler",
+  "settings.githubCountAll": "Tüm açık olanlar",
+  "settings.githubIssueCountMine": "Bana atanan",
+  "settings.githubPrCountMine": "Benim açtığım",
+  "settings.githubReviews": "İnceleme istekleri",
+  "settings.githubReviewsDesc": "Pull request'lerin yanında, kaç tanesinin incelemeni beklediği.",
+  "github.reviewRequestsTitle": "{count} incelemeni bekliyor",
+  "github.scope": "Hangileri",
+  "github.scopeAll": "Tümü",
+  "github.scopeReviews": "İncelememi bekleyen"
 }

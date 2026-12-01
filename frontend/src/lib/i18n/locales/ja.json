@@ -1989,5 +1989,16 @@
   "diffFolder.detached": "（デタッチ）",
   "settings.githubHighlightIssues": "オープンな issue を強調",
   "settings.githubHighlightIssuesDesc": "オープンな issue があるとき、その数をビューやボタンの横とセッション一覧で色付けします。",
-  "diffFolder.worktreeCount": "このリポジトリには {count} 個のワークツリーがあります。このメニューで切り替えられます"
+  "diffFolder.worktreeCount": "このリポジトリには {count} 個のワークツリーがあります。このメニューで切り替えられます",
+  "settings.githubIssueCount": "数える issue",
+  "settings.githubPrCount": "数えるプルリクエスト",
+  "settings.githubCountAll": "オープンなものすべて",
+  "settings.githubIssueCountMine": "自分にアサイン",
+  "settings.githubPrCountMine": "自分が作成",
+  "settings.githubReviews": "レビュー依頼",
+  "settings.githubReviewsDesc": "プルリクエストの横に、あなたのレビュー待ちの数を表示します。",
+  "github.reviewRequestsTitle": "{count} 件があなたのレビュー待ち",
+  "github.scope": "対象",
+  "github.scopeAll": "すべて",
+  "github.scopeReviews": "自分のレビュー待ち"
 }

@@ -62,6 +62,21 @@ test('the GitHub settings are with Git on the General tab', async ({ page }) => 
   await highlight.click();
   await expect.poll(async () => (await saves()).at(-1)?.githubPlainIssues).toBe(true);
 
+  // What is counted: your own, and the reviews asked of you.
+  for (const [setting, key, name] of [
+    ['github-issue-count', 'githubIssueCount', /assigned to me|hozzám rendelt/i],
+    ['github-pr-count', 'githubPrCount', /opened by me|általam nyitott/i],
+  ]) {
+    const select = page.locator(`[data-section="git"] [data-setting="${setting}"]`);
+    await select.locator('.select-trigger').click();
+    await page.locator('body > .select-dropdown').getByRole('button', { name }).click();
+    await expect.poll(async () => (await saves()).at(-1)?.[key]).toBe('mine');
+  }
+  const reviews = page.locator('[data-section="git"] [data-setting="github-reviews"] .toggle-btn');
+  await expect(reviews).toHaveClass(/active/);
+  await reviews.click();
+  await expect.poll(async () => (await saves()).at(-1)?.githubHideReviews).toBe(true);
+
   // On the right, they are no views to order.
   await expect(page.locator('[data-setting="view-order"] [data-view="terminal"]')).toHaveCount(1);
   await expect(page.locator('[data-setting="view-order"] [data-view="prs"]')).toHaveCount(0);

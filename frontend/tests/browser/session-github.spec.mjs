@@ -141,3 +141,16 @@ test('a repository not found yet is looked for again soon', async ({ page }) => 
   await page.evaluate(() => window.sessionGitHubFixture.touch());
   await expect(item(page, 'tabs').locator('[data-tab-row="0"] [data-github-badge="prs"]')).toHaveText('2');
 });
+
+// What Settings count shows here too; the reviews asked of you stand beside them.
+test('your own counts and the reviews asked of you, in the session list', async ({ page }) => {
+  await open(page, '?mine');
+  const row = item(page, 'tabs').locator('[data-tab-row="0"]');
+  await expect(row.locator('[data-github-badge="prs"]')).toHaveText('1');
+  await expect(row.locator('[data-github-badge="issues"]')).toHaveText('4');
+  await expect(row.locator('[data-github-badge="reviews"]')).toHaveText('1');
+  // None asked in that repository: no review mark.
+  await expect(item(page, 'tabs').locator('[data-tab-row="1"] [data-github-badge="reviews"]')).toHaveCount(0);
+  // Summed up in the session's own row.
+  await expect(item(page, 'sum').locator('.session-main [data-github-badge="reviews"]')).toHaveText('1');
+});

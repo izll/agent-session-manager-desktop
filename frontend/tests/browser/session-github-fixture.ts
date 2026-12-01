@@ -24,9 +24,9 @@ const repos: Record<string, Record<number, string>> = {
 };
 // ?late: the first asking for "tabs" finds nothing (its server not answering yet).
 let lateAsked = 0;
-const counts: Record<string, { pullRequests: number; issues: number }> = {
-  'a/x': { pullRequests: 2, issues: 5 },
-  'a/y': { pullRequests: 1, issues: 0 },
+const counts: Record<string, Record<string, number>> = {
+  'a/x': { pullRequests: 2, pullRequestsMine: 1, issues: 5, issuesMine: 4, reviewRequests: 1 },
+  'a/y': { pullRequests: 1, pullRequestsMine: 0, issues: 0, issuesMine: 0, reviewRequests: 0 },
 };
 
 const backend = new Proxy({
@@ -66,6 +66,7 @@ activeProjectId.set('project-a');
 groups.set([]);
 if (params.has('hidden')) settings.set({ ...get(settings), githubHideCounts: true });
 if (params.has('plain')) settings.set({ ...get(settings), githubPlainIssues: true });
+if (params.has('mine')) settings.set({ ...get(settings), githubPrCount: 'mine', githubIssueCount: 'mine' });
 if (params.get('global')) settings.set({ ...get(settings), githubSessionCounts: params.get('global') as 'tabs' | 'session' });
 sessions.set([
   makeSession('tabs', { githubCounts: 'tabs', followedWindows: [{ index: 1 }] }),
