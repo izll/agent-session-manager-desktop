@@ -6,6 +6,33 @@ Entries describe what changed for someone using the app. Internal refactoring,
 test and CI work is left out unless it changed behaviour. Dates are release
 dates; the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## 1.1.30 — 2026-12-01
+
+### Added
+
+- **Pull requests and issues, read in the app.** A tab whose repository is on GitHub
+  gets two more views in the view bar, Pull requests and Issues: a list with a state
+  filter and GitHub search, and beside it the description, the comments and reviews
+  in time order, a pull request's branch, review verdict and checks, and its files,
+  each with its own diff. Links open in your browser. Read only, through your own
+  `gh` login; a missing or logged-out `gh` is said plainly. In Settings → General →
+  Git they can be two buttons on the right of the view bar instead, opening a window.
+- **Open counts.** Beside the two views or buttons, how many pull requests and issues
+  are open; brought up to date whenever a list is loaded. Open issues are
+  highlighted (can be turned off), and the counts can be hidden altogether.
+- **Counts in the session list.** From a session's menu, its open pull requests and
+  issues can show in each tab's row, or summed up in the session's own row — each
+  repository once, for a session working in several. Settings → General → Git sets
+  this for every session that does not choose for itself.
+- **Worktrees in the diff.** The diff's folder menu lists the repository's other
+  worktrees, each with its branch: one click shows that worktree's changes. The
+  folder chip says when there is more than one.
+
+### Fixed
+
+- **The diff's folder menu showed nowhere.** It opened below the page, out of sight,
+  so choosing another folder for the diff did nothing visible.
+
 ## 1.1.29 — 2026-11-30
 
 ### Added
