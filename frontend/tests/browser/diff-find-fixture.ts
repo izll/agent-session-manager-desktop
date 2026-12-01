@@ -110,11 +110,17 @@ const backend = new Proxy({
   GetSettings: async () => ({ ...stored }),
   SaveSettings: async (next: Record<string, unknown>) => { stored = { ...next }; },
   GetTabWorkingDirectory: async () => '/repo',
-  GetDiffFolder: async () => ({ path: diffDir || '/repo', tabDir: '/repo', custom: !!diffDir, scope: folderScope, serverId: '' }),
+  GetDiffFolder: async () => ({ path: diffDir || '/repo', tabDir: '/repo', custom: !!diffDir, scope: folderScope, serverId: params.get('server') ?? '' }),
   SetDiffDir: async (_s: string, _w: number, dir: string) => { diffDirCalls.push(dir); diffDir = dir; },
   SetSessionDiffDir: async (_s: string, dir: string) => { diffDirCalls.push(dir); diffDir = dir; },
   GetTabLinkedFolders: async () => linkedFolders.map((path) => ({ path, isGitRepo: true, missing: false })),
   BrowseDirectory: async () => '/repo/picked',
+  // ?worktrees: the repository has two more checkouts, one detached.
+  GetDiffWorktrees: async () => (params.has('worktrees') ? [
+    { path: diffDir || '/repo', branch: 'main', detached: false, current: true },
+    { path: '/repo-worktrees/feat', branch: 'feature/x', detached: false, current: false },
+    { path: '/repo-worktrees/probe', branch: '', detached: true, current: false },
+  ] : []),
   GetSessions: async () => [],
   GetGroups: async () => [],
   GetSessionDiffFileList: async () => summaries(),

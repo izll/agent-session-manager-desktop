@@ -151,6 +151,26 @@
   let folderMenu: { x: number; y: number } | null = null;
   /** The tab's linked folders, offered in the menu as ready choices. */
   let menuLinkedFolders: main.LinkedFolder[] = [];
+  /** The repository's checkouts, when it has more than one: another's diff a click away. */
+  let menuWorktrees: main.Worktree[] = [];
+  /**
+   * How many checkouts the shown repository has, for the mark on the chip. Asked
+   * when the folder changes, the menu opens or the diff is reloaded by hand — not on
+   * every refresh of the diff.
+   */
+  let worktreeCount = 0;
+  let worktreesFor = '';
+
+  async function refreshWorktreeCount(sessionId: string, windowIdx: number, root: string) {
+    const asked = `${sessionId}:${windowIdx}:${root}`;
+    worktreesFor = asked;
+    try {
+      const trees = (await App.GetDiffWorktrees(sessionId, windowIdx)) || [];
+      if (worktreesFor === asked) worktreeCount = trees.length;
+    } catch {
+      if (worktreesFor === asked) worktreeCount = 0;
+    }
+  }
 
   async function toggleFolderMenu(e: MouseEvent) {
     if (folderMenu) {
@@ -160,16 +180,22 @@
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
     // Open at once; the linked folders join it when they are read.
     menuLinkedFolders = [];
+    menuWorktrees = [];
     folderMenu = { x: box.left, y: box.bottom + 4 };
     claimMenu(closeFolderMenu);
     const sessionId = get(selectedSessionId);
     const asked = folderMenu;
-    try {
-      const linked = sessionId ? (await App.GetTabLinkedFolders(sessionId, tabIdx())) || [] : [];
-      if (folderMenu === asked) menuLinkedFolders = linked;
-    } catch {
-      // The menu still offers the rest.
-    }
+    if (!sessionId) return;
+    await Promise.all([
+      App.GetTabLinkedFolders(sessionId, tabIdx()).then((linked) => {
+        if (folderMenu === asked) menuLinkedFolders = linked || [];
+      }).catch(() => { /* The menu still offers the rest. */ }),
+      App.GetDiffWorktrees(sessionId, tabIdx()).then((trees) => {
+        if (folderMenu !== asked) return;
+        menuWorktrees = (trees || []).length > 1 ? trees : [];
+        worktreeCount = (trees || []).length;
+      }).catch(() => { /* No worktrees to offer. */ }),
+    ]);
   }
 
   async function useFolder(dir: string) {
@@ -664,6 +690,9 @@
           windowIdx !== tabIdx() || mode !== diffMode || !active) return;
       diffFolder = folder;
       if (!root) throw new Error('diff target has no working directory');
+      if (!fixedRoot && `${sessionId}:${windowIdx}:${root}` !== worktreesFor) {
+        void refreshWorktreeCount(sessionId, windowIdx, root);
+      }
       const rootCacheKey = `${requestedKey}\x1f${root}`;
       if (loadedDiffKey !== requestedKey || loadedRoot !== root) {
         const cached = cachedDiff(rootCacheKey) as { diff: DiffData | null; files: session.DiffFileSummary[] } | null;
@@ -2210,6 +2239,15 @@
             <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
           </svg>
           <span class="folder-name">{folderName(diffFolder.path)}</span>
+          {#if worktreeCount > 1 && !diffFolder.serverId}
+            <!-- More checkouts than this one: they are in the menu (which a server's
+                 folder does not open yet). -->
+            <span class="worktree-count" data-worktree-count title={$t('diffFolder.worktreeCount', { count: worktreeCount })}>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>
+              </svg>{worktreeCount}
+            </span>
+          {/if}
           {#if !diffFolder.serverId}
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
           {/if}
@@ -2254,7 +2292,7 @@
       <!-- reload-btn as well as refresh-btn: the folder button beside it carries
            the same styling class, so a selector on refresh-btn alone matches
            both and cannot name this one. -->
-      <button class="refresh-btn reload-btn" on:click={() => loadDiff()} disabled={loading}>
+      <button class="refresh-btn reload-btn" on:click={() => { worktreesFor = ''; loadDiff(); }} disabled={loading}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class:spinning={loading}>
           <path d="M23 4v6h-6M1 20v-6h6"/>
           <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
@@ -2983,6 +3021,20 @@
         <span class="check"></span><span class="menu-path">{linked.path}</span>
       </button>
     {/each}
+    {#if menuWorktrees.length}
+      <!-- The repository's checkouts: another agent's branch, its diff a click away. -->
+      <div class="menu-divider"></div>
+      <div class="menu-caption">{$t('diffFolder.worktrees')}</div>
+      {#each menuWorktrees as tree (tree.path)}
+        <button class="context-menu-item worktree-item" role="menuitemradio" aria-checked={tree.current}
+          data-action="worktree" title={tree.path}
+          on:click={() => (tree.current ? closeFolderMenu() : useFolder(tree.path))}>
+          <span class="check">{tree.current ? '✓' : ''}</span>
+          <span class="worktree-branch">{tree.detached ? $t('diffFolder.detached') : tree.branch}</span>
+          <span class="menu-path">{tree.path}</span>
+        </button>
+      {/each}
+    {/if}
     <div class="menu-divider"></div>
     <button class="context-menu-item" data-action="other-folder" on:click={chooseOtherFolder}>
       <span class="check"></span>{$t('diffFolder.other')}
@@ -3092,8 +3144,21 @@
     background: rgba(var(--accent-rgb), 0.08);
   }
   .folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .worktree-count {
+    display: inline-flex; align-items: center; gap: 2px; padding: 0 5px; border-radius: 999px;
+    font-size: 10.5px; line-height: 15px; color: #e4e4e7; background: rgba(var(--accent-rgb), 0.25);
+  }
 
   :global(.diff-folder-menu .check) { display: inline-block; width: 16px; }
+  :global(.diff-folder-menu .menu-caption) {
+    padding: 4px 12px 2px; font-size: 11px; color: #a1a1aa;
+  }
+  :global(.diff-folder-menu .worktree-branch) {
+    font-weight: 600; margin-right: 8px; white-space: nowrap;
+  }
+  :global(.diff-folder-menu .worktree-item .menu-path) {
+    color: #a1a1aa; font-size: 11.5px; min-width: 0;
+  }
   :global(.diff-folder-menu .menu-path) {
     max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     direction: rtl; text-align: left;
@@ -3916,7 +3981,10 @@
     color: var(--text-muted, #9ca3af);
   }
 
-  .diff-file-menu {
+  /* The folder menu shares the file menu's look: without it, it had no position
+     of its own and opened below the page, out of sight. */
+  .diff-file-menu,
+  .diff-folder-menu {
     position: fixed;
     z-index: 1000;
     min-width: 200px;
@@ -3927,7 +3995,8 @@
     padding: 4px;
   }
 
-  .diff-file-menu .context-menu-item {
+  .diff-file-menu .context-menu-item,
+  .diff-folder-menu .context-menu-item {
     display: block;
     width: 100%;
     padding: 7px 12px;
@@ -3944,16 +4013,25 @@
     max-width: 420px;
   }
 
-  .diff-file-menu .context-menu-item:hover:not(:disabled) {
+  /* Branch, then its path, on one line: the item's block display would not let them. */
+  .diff-folder-menu .context-menu-item.worktree-item {
+    display: flex;
+    align-items: baseline;
+  }
+
+  .diff-file-menu .context-menu-item:hover:not(:disabled),
+  .diff-folder-menu .context-menu-item:hover:not(:disabled) {
     background: rgba(var(--accent-rgb), 0.15);
   }
 
-  .diff-file-menu .context-menu-item:disabled {
+  .diff-file-menu .context-menu-item:disabled,
+  .diff-folder-menu .context-menu-item:disabled {
     opacity: 0.45;
     cursor: default;
   }
 
-  .diff-file-menu .menu-divider {
+  .diff-file-menu .menu-divider,
+  .diff-folder-menu .menu-divider {
     height: 1px;
     margin: 4px 0;
     background: rgba(255, 255, 255, 0.1);
