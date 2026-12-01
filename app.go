@@ -1299,6 +1299,7 @@ type SessionInfo struct {
 	GroupID         string `json:"groupId"`
 	AutoYes         bool   `json:"autoYes"`
 	HideStatusLine  bool   `json:"hideStatusLine"`
+	GitHubCounts    string `json:"githubCounts"`
 	Notes           string `json:"notes"`
 	MainTabNotes    string `json:"mainTabNotes"`
 	Favorite        bool   `json:"favorite"`
@@ -1417,6 +1418,7 @@ func (a *App) instanceToSessionInfo(inst *session.Instance) SessionInfo {
 		GroupID:            inst.GroupID,
 		AutoYes:            inst.AutoYes,
 		HideStatusLine:     inst.HideStatusLine,
+		GitHubCounts:       inst.GitHubCounts,
 		Notes:              inst.Notes,
 		MainTabNotes:       inst.MainTabNotes,
 		Favorite:           inst.Favorite,
@@ -5118,6 +5120,10 @@ type SettingsInfo struct {
 	TerminalCopyCleanAgents   []string `json:"terminalCopyCleanAgents"`
 	QuitStopsSessions         string   `json:"quitStopsSessions"`
 	StatusModelDisplay        string   `json:"statusModelDisplay"`
+	GitHubPlacement           string   `json:"githubPlacement"`
+	GitHubHideCounts          bool     `json:"githubHideCounts"`
+	GitHubSessionCounts       string   `json:"githubSessionCounts"`
+	GitHubPlainIssues         bool     `json:"githubPlainIssues"`
 	TerminalFontFamily        string   `json:"terminalFontFamily"`
 	TerminalShell             string   `json:"terminalShell"`
 	// ShellChoices is what this platform offers for TerminalShell. Supplied by
@@ -5267,6 +5273,10 @@ func (a *App) GetSettings() (*SettingsInfo, error) {
 		TerminalCopyCleanAgents:   copyCleanAgentsOrDefault(settings.TerminalCopyCleanAgents),
 		QuitStopsSessions:         normalQuitMode(settings.QuitStopsSessions),
 		StatusModelDisplay:        normalStatusModelDisplay(settings.StatusModelDisplay),
+		GitHubPlacement:           normalGitHubPlacement(settings.GitHubPlacement),
+		GitHubHideCounts:          settings.GitHubHideCounts,
+		GitHubSessionCounts:       normalGitHubSessionCounts(settings.GitHubSessionCounts),
+		GitHubPlainIssues:         settings.GitHubPlainIssues,
 		TerminalFontFamily:        settings.TerminalFontFamily,
 		GitBranchDisplay:          branchDisplay,
 		NotesDefaultScope:         lastUsedIfUnset(settings.NotesDefaultScope),
@@ -5371,6 +5381,10 @@ func (a *App) SaveSettings(settings SettingsInfo, expectedProjectID string) erro
 		current.TerminalCopyKeepLayout = settings.TerminalCopyKeepLayout
 		current.QuitStopsSessions = normalQuitMode(settings.QuitStopsSessions)
 		current.StatusModelDisplay = normalStatusModelDisplay(settings.StatusModelDisplay)
+		current.GitHubPlacement = normalGitHubPlacement(settings.GitHubPlacement)
+		current.GitHubHideCounts = settings.GitHubHideCounts
+		current.GitHubSessionCounts = normalGitHubSessionCounts(settings.GitHubSessionCounts)
+		current.GitHubPlainIssues = settings.GitHubPlainIssues
 		// Nil is a save that did not mention it, not a choice of none.
 		if settings.TerminalCopyCleanAgents != nil {
 			current.TerminalCopyCleanAgents = settings.TerminalCopyCleanAgents

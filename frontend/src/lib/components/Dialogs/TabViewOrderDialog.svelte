@@ -15,7 +15,7 @@
   import { sessions, loadSessions } from '../../stores/sessions';
   import { settings } from '../../stores/settings';
   import { activeProjectId } from '../../stores/projects';
-  import { normalizeViewOrder, resolveViewOrder, type ViewId } from '../../utils/viewOrder';
+  import { resolveViewOrder, visibleViews, mergeVisibleOrder, type ViewId } from '../../utils/viewOrder';
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
   import ViewOrderEditor from '../common/ViewOrderEditor.svelte';
 
@@ -36,7 +36,9 @@
     return (fw?.view_order as string[] | undefined) ?? null;
   })();
   $: hasOwn = !!ownOrder?.length;
-  $: shown = resolveViewOrder(ownOrder, $settings.viewOrder);
+  // The pull requests and issues are views only when they are put in the view bar.
+  $: fullOrder = resolveViewOrder(ownOrder, $settings.viewOrder);
+  $: shown = visibleViews(fullOrder, $settings.githubPlacement !== 'icons');
 
   async function store(order: ViewId[] | null) {
     if (saving) return;
@@ -86,7 +88,7 @@
         <p class="source" data-source={hasOwn ? 'tab' : 'global'}>
           {hasOwn ? $t('viewOrder.usesOwn') : $t('viewOrder.usesGlobal')}
         </p>
-        <ViewOrderEditor order={shown} on:change={(e) => store(normalizeViewOrder(e.detail))} />
+        <ViewOrderEditor order={shown} on:change={(e) => store(mergeVisibleOrder(fullOrder, e.detail))} />
         {#if error}<div class="error-line">{error}</div>{/if}
       </div>
       <div class="dialog-footer">

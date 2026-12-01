@@ -974,11 +974,12 @@ test('Settings sets the global view order on its General tab', async ({ page }) 
   await up.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await up.click();
   await expect.poll(() => page.evaluate(() => window.dialogRacesFixture.settingsSaves().at(-1)?.viewOrder))
-    .toEqual(['terminal', 'notes', 'tasks', 'diff', 'browser']);
+    .toEqual(['terminal', 'notes', 'tasks', 'diff', 'browser', 'prs', 'issues']);
 });
 
 test('Settings sets what a drag in the view bar changes', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 1600 });
+  // Tall enough for the whole order list, pull requests and issues included.
+  await page.setViewportSize({ width: 1280, height: 1900 });
   await gotoDialogRacesFixture(page, 'settings');
   const setting = page.locator('[data-setting="view-order-drag"]');
   await setting.evaluate((el) => el.scrollIntoView({ block: 'center' }));

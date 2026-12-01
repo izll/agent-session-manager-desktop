@@ -106,3 +106,10 @@ func TestWhatADragChangesIsSaved(t *testing.T) {
 		t.Errorf("an unknown target was kept: %q", got.ViewOrderDrag)
 	}
 }
+
+// The pull requests and issues are views too, when they sit in the view bar.
+func TestViewOrderKnowsTheGitHubViews(t *testing.T) {
+	if err := checkViewOrder([]string{"prs", "terminal", "issues"}); err != nil {
+		t.Fatal(err)
+	}
+}

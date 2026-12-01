@@ -14,7 +14,11 @@
   import { tabDrag, endTabDrag, requestTabMove } from '../../utils/tabMove';
   import { describeBackendError } from '../../utils/backendError';
   import type { Session } from '../../stores/sessions';
-  import { selectedSessionId, renameSession, deleteSession, toggleFavorite } from '../../stores/sessions';
+  import { selectedSessionId, renameSession, deleteSession, toggleFavorite, setSessionGitHubCounts } from '../../stores/sessions';
+  import { sessionGitHubRepos } from '../../stores/sessionGitHub';
+  import { githubOpenCounts } from '../../stores/githubCounts';
+  import { sessionTotals, tabCounts, effectiveGitHubCounts, reposOfTabs } from '../../utils/githubView';
+  import GitHubCountBadges from './GitHubCountBadges.svelte';
   import { activeSidebarEntry, selectSidebarEntry, revealTicket, claimReveal, type SidebarSection } from '../../stores/sidebarOrder';
   import { settings } from '../../stores/settings';
   import { t } from '../../i18n';
@@ -111,7 +115,25 @@
   // them in the order the user dragged them into.
   $: orderedTabStatuses = sortByTabOrder(tabStatuses, session.tabOrder, (tab) => tab.windowIdx);
   $: tabRowVisible = (tab: TabStatusInfo) =>
-    !!tab.statusLine || (!!yoloBadge(tab) && showYolo) || (!!updateBadge(tab) && showUpdate);
+    !!tab.statusLine || (!!yoloBadge(tab) && showYolo) || (!!updateBadge(tab) && showUpdate) || !!ghTabCounts(tab.windowIdx);
+
+  // The open pull requests and issues, when asked for this session: in each tab's
+  // row, or summed up in the session's own — where they also go when there are no
+  // tab rows to put them in (stopped, or the rows hidden). Settings can hide them all.
+  $: githubMode = $settings?.githubHideCounts ? '' : effectiveGitHubCounts(session.githubCounts, $settings?.githubSessionCounts);
+  $: ghRepos = githubMode ? $sessionGitHubRepos[session.id] : undefined;
+  $: statusRowsShown = !$settings?.hideStatusLines && sessionStatus === 'running';
+  $: ghInTabs = githubMode === 'tabs' && statusRowsShown;
+  // Tab rows hidden by their own switch have no place for counts; theirs stand in
+  // the session's row instead.
+  $: ghHiddenRows = !ghInTabs ? [] : tabStatuses.length > 1
+    ? tabStatuses.filter((tab) => tab.hideStatusLine).map((tab) => tab.windowIdx)
+    : session.hideStatusLine ? [session.mainWindowIndex ?? 0] : [];
+  $: ghSessionCounts = !githubMode ? null
+    : !ghInTabs ? sessionTotals(ghRepos, $githubOpenCounts)
+      : ghHiddenRows.length ? sessionTotals(reposOfTabs(ghRepos, ghHiddenRows), $githubOpenCounts) : null;
+  $: ghTabCounts = (windowIdx: number) => (ghInTabs ? tabCounts(ghRepos, $githubOpenCounts, windowIdx) : null);
+  $: ghMainCounts = ghTabCounts(session.mainWindowIndex ?? 0);
 
   // An agent's own "newer version" notice, per tab: next to the name for a
   // single tab, at the end of the tab's row otherwise — where YOLO goes.
@@ -253,6 +275,22 @@
     deleteGeneration++;
     deleteTarget = null;
     pendingTasks = [];
+  }
+
+  const githubCountModes: { key: string; mode: '' | 'off' | 'tabs' | 'session'; label: string }[] = [
+    { key: 'default', mode: '', label: 'sessionMenu.githubCountsDefault' },
+    { key: 'off', mode: 'off', label: 'sessionMenu.githubCountsOff' },
+    { key: 'tabs', mode: 'tabs', label: 'sessionMenu.githubCountsTabs' },
+    { key: 'session', mode: 'session', label: 'sessionMenu.githubCountsSession' },
+  ];
+  // What following Settings means now, in the menu's own words.
+  const globalCountLabels: Record<string, string> = {
+    '': 'sessionMenu.githubCountsOff', tabs: 'sessionMenu.githubCountsTabs', session: 'sessionMenu.githubCountsSession',
+  };
+
+  async function handleGitHubCounts(mode: '' | 'off' | 'tabs' | 'session') {
+    closeContextMenu();
+    await setSessionGitHubCounts(session.id, mode);
   }
 
   async function handleToggleFavorite() {
@@ -426,6 +464,7 @@
 <div
   bind:this={rowEl}
   class="session-item"
+  data-session-id={session.id}
   class:selected={isSelected}
   class:echo={isSelected && !isCursor}
   class:running={sessionStatus === 'running'}
@@ -504,6 +543,8 @@
       {#if session.resumeSessionId && showResume}
         <span class="badge resume" title={$t('sessionItem.resumed')}>&#8635;</span>
       {/if}
+      <!-- The open pull requests and issues before the star, as asked. -->
+      {#if ghSessionCounts}<GitHubCountBadges counts={ghSessionCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
       {#if session.favorite}
         <span class="badge favorite">&#9733;</span>
       {/if}
@@ -524,28 +565,32 @@
     {#if tabStatuses.length > 1}
       <!-- Multi-tab: show per-tab status lines, in the tab bar's order -->
       {#each orderedTabStatuses as tab}
+        {@const ghCounts = ghTabCounts(tab.windowIdx)}
         {#if tab.hideStatusLine}
           <!-- per-tab opt-out: user hid this tab's status line -->
         {:else if tab.activity === 'busy'}
-          <div class="status-text busy tab-status">
+          <div class="status-text busy tab-status" data-tab-row={tab.windowIdx}>
             <span>{tab.spinnerText || tab.statusLine || ''}</span>
             {#if $settings?.showAgentIcons}<AgentIcon agent={tab.agent} size="xs" />{/if}
             {#if yoloBadge(tab) && showYolo}<span class="badge yolo" class:not-in-effect={yoloBadge(tab) === 'notInEffect'} title={$t(yoloBadge(tab) === 'on' ? 'sessionItem.yoloTooltip' : 'sessionItem.yoloNotInEffect')}>Y</span>{/if}
             {#if updateBadge(tab) && showUpdate}<span class="badge update {updateBadge(tab)}" title={updateTitle(tab)}>&#8593;</span>{/if}
+            {#if ghCounts}<GitHubCountBadges counts={ghCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
           </div>
         {:else if tab.activity === 'waiting'}
-          <div class="status-text waiting tab-status">
+          <div class="status-text waiting tab-status" data-tab-row={tab.windowIdx}>
             <span>{$t('sessionItem.waitingInput')}</span>
             {#if $settings?.showAgentIcons}<AgentIcon agent={tab.agent} size="xs" />{/if}
             {#if yoloBadge(tab) && showYolo}<span class="badge yolo" class:not-in-effect={yoloBadge(tab) === 'notInEffect'} title={$t(yoloBadge(tab) === 'on' ? 'sessionItem.yoloTooltip' : 'sessionItem.yoloNotInEffect')}>Y</span>{/if}
             {#if updateBadge(tab) && showUpdate}<span class="badge update {updateBadge(tab)}" title={updateTitle(tab)}>&#8593;</span>{/if}
+            {#if ghCounts}<GitHubCountBadges counts={ghCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
           </div>
         {:else if tabRowVisible(tab)}
-          <div class="status-text tab-status">
+          <div class="status-text tab-status" data-tab-row={tab.windowIdx}>
             <span>{tab.statusLine}</span>
             {#if $settings?.showAgentIcons}<AgentIcon agent={tab.agent} size="xs" />{/if}
             {#if yoloBadge(tab) && showYolo}<span class="badge yolo" class:not-in-effect={yoloBadge(tab) === 'notInEffect'} title={$t(yoloBadge(tab) === 'on' ? 'sessionItem.yoloTooltip' : 'sessionItem.yoloNotInEffect')}>Y</span>{/if}
             {#if updateBadge(tab) && showUpdate}<span class="badge update {updateBadge(tab)}" title={updateTitle(tab)}>&#8593;</span>{/if}
+            {#if ghCounts}<GitHubCountBadges counts={ghCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
           </div>
         {/if}
       {/each}
@@ -555,19 +600,22 @@
       {#if session.hideStatusLine}
         <!-- user hid this session's status line -->
       {:else if activity === 'busy'}
-        <div class="status-text busy tab-status">
+        <div class="status-text busy tab-status" data-tab-row={session.mainWindowIndex ?? 0}>
           <span>{spinnerText || statusLine || ''}</span>
           {#if $settings?.showAgentIcons}<AgentIcon agent={session.agent} size="xs" />{/if}
+          {#if ghMainCounts}<GitHubCountBadges counts={ghMainCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
         </div>
       {:else if activity === 'waiting'}
-        <div class="status-text waiting tab-status">
+        <div class="status-text waiting tab-status" data-tab-row={session.mainWindowIndex ?? 0}>
           <span>{$t('sessionItem.waitingInput')}</span>
           {#if $settings?.showAgentIcons}<AgentIcon agent={session.agent} size="xs" />{/if}
+          {#if ghMainCounts}<GitHubCountBadges counts={ghMainCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
         </div>
-      {:else if statusLine}
-        <div class="status-text tab-status">
+      {:else if statusLine || ghMainCounts}
+        <div class="status-text tab-status" data-tab-row={session.mainWindowIndex ?? 0}>
           <span>{statusLine}</span>
           {#if $settings?.showAgentIcons}<AgentIcon agent={session.agent} size="xs" />{/if}
+          {#if ghMainCounts}<GitHubCountBadges counts={ghMainCounts} highlightIssues={!$settings?.githubPlainIssues} />{/if}
         </div>
       {/if}
     {/if}
@@ -630,6 +678,18 @@
         </button>
       {/if}
     {/if}
+    <!-- Where the session list shows this session's open pull requests and issues. -->
+    <div class="context-menu-caption">{$t('sessionMenu.githubCounts')}</div>
+    {#each githubCountModes as choice (choice.key)}
+      <button class="context-menu-item" role="menuitemradio" data-github-counts={choice.key}
+        aria-checked={(session.githubCounts || '') === choice.mode}
+        on:click={() => handleGitHubCounts(choice.mode)}>
+        <span class="radio-mark" aria-hidden="true">{(session.githubCounts || '') === choice.mode ? '●' : '○'}</span>
+        {choice.key === 'default'
+          ? $t(choice.label, { current: $t(globalCountLabels[$settings?.githubSessionCounts || '']) })
+          : $t(choice.label)}
+      </button>
+    {/each}
     <button class="context-menu-item" on:click={handleSaveAsTemplate}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
@@ -676,6 +736,14 @@
 />
 
 <style>
+  .context-menu-caption {
+    padding: 6px 12px 2px;
+    font-size: 11px;
+    color: #a1a1aa;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    margin-top: 4px;
+  }
+  .radio-mark { width: 14px; text-align: center; font-size: 10px; }
   /* ORIGINAL SESSION ITEM STYLES (for restoring later):
   .session-item {
     background: rgba(255, 255, 255, 0.02);

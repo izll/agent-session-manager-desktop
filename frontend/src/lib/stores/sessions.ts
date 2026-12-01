@@ -30,6 +30,11 @@ export interface Session {
   groupId: string;
   autoYes: boolean;
   hideStatusLine: boolean;
+  /**
+   * Open pull requests and issues in the session list: '' as Settings say, 'off' not,
+   * 'tabs' per tab, 'session' summed up.
+   */
+  githubCounts?: '' | 'off' | 'tabs' | 'session';
   notes: string;
   /** The main tab's own note; notes is the session's. */
   mainTabNotes?: string;
@@ -600,6 +605,22 @@ export async function deleteSession(id: string) {
     if (!projectTargetIsCurrent(target)) return;
     error.set(String(e));
     throw e;
+  }
+}
+
+/**
+ * Where the session list shows a session's open pull requests and issues: '' as
+ * Settings say, 'off' not, 'tabs' in each tab's row, 'session' summed up in its own.
+ */
+export async function setSessionGitHubCounts(id: string, mode: '' | 'off' | 'tabs' | 'session') {
+  const target = projectTarget();
+  try {
+    await App.SetSessionGitHubCounts(id, mode, target.projectId);
+    if (!projectTargetIsCurrent(target)) return;
+    await loadSessions();
+  } catch (e) {
+    if (!projectTargetIsCurrent(target)) return;
+    error.set(String(e));
   }
 }
 

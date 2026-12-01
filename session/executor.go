@@ -494,3 +494,18 @@ func (i *Instance) listDirectoryWhereSessionLives(path string) ([]RemoteDirEntry
 func shellQuoteForRemote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
+
+// GitRemoteURL reads a remote's URL for the repository at dir, on the machine the
+// tab works on.
+func (i *Instance) GitRemoteURL(windowIdx int, dir, remote string) (string, error) {
+	out, err := i.gitOutputOn(i.serverForWindow(windowIdx), []string{"-C", dir, "remote", "get-url", remote})
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// GitOnWindow runs a git command on the machine a tab works on.
+func (i *Instance) GitOnWindow(windowIdx int, args ...string) ([]byte, error) {
+	return i.gitOutputOn(i.serverForWindow(windowIdx), args)
+}

@@ -35,7 +35,7 @@
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
   import MobileAccessSection from './MobileAccessSection.svelte';
   import ViewOrderEditor from '../common/ViewOrderEditor.svelte';
-  import { normalizeViewOrder, isDefaultViewOrder } from '../../utils/viewOrder';
+  import { normalizeViewOrder, isDefaultViewOrder, visibleViews, mergeVisibleOrder } from '../../utils/viewOrder';
 
   export let show = false;
 
@@ -187,6 +187,15 @@
     { value: 'tab', label: $t('tasks.tabFilterThisTab') },
   ];
 
+  $: githubSessionCountOptions = [
+    { value: 'off', label: $t('sessionMenu.githubCountsOff') },
+    { value: 'tabs', label: $t('sessionMenu.githubCountsTabs') },
+    { value: 'session', label: $t('sessionMenu.githubCountsSession') },
+  ];
+  $: githubPlacementOptions = [
+    { value: 'tabs', label: $t('settings.githubPlacementTabs') },
+    { value: 'icons', label: $t('settings.githubPlacementIcons') },
+  ];
   $: modelDisplayOptions = [
     { value: 'highlight', label: $t('settings.statusModelHighlight') },
     { value: 'plain', label: $t('settings.statusModelPlain') },
@@ -935,9 +944,14 @@
                 <span class="setting-desc">{$t('settings.viewOrderDesc')}</span>
               </span>
               <div class="view-order-setting">
+                <!-- The pull requests and issues are views only when they are put in the
+                     view bar; on the right they have no place in its order. -->
                 <ViewOrderEditor
-                  order={normalizeViewOrder($settings.viewOrder)}
-                  on:change={(e) => saveSettings({ viewOrder: isDefaultViewOrder(e.detail) ? null : e.detail })}
+                  order={visibleViews(normalizeViewOrder($settings.viewOrder), $settings.githubPlacement !== 'icons')}
+                  on:change={(e) => {
+                    const order = mergeVisibleOrder(normalizeViewOrder($settings.viewOrder), e.detail);
+                    saveSettings({ viewOrder: isDefaultViewOrder(order) ? null : order });
+                  }}
                 />
                 <button
                   type="button"
@@ -1078,7 +1092,9 @@
             </div>
           </div>
 
-          <div class="settings-section">
+          <!-- With Git: the pull requests and issues of a repository on GitHub — where
+               they open from (the view bar's order is on this tab too), and their counts. -->
+          <div class="settings-section" data-section="git">
             <h3>{$t('settings.gitSection')}</h3>
 
             <div class="setting-item input-item">
@@ -1092,6 +1108,68 @@
                 on:change={(e) => changeGitBranchDisplay(e.detail)}
               />
             </div>
+
+            <!-- The pull requests and issues of a tab whose repository is on GitHub:
+                 two views of the view bar, or two buttons on its right. -->
+            <div class="setting-item input-item" data-setting="github-placement">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.githubPlacement')}</span>
+                <span class="setting-desc">{$t('settings.githubPlacementDesc')}</span>
+              </span>
+              <Select
+                value={$settings.githubPlacement === 'icons' ? 'icons' : 'tabs'}
+                options={githubPlacementOptions}
+                on:change={(e) => saveSettings({ githubPlacement: e.detail === 'icons' ? 'icons' : '' })}
+              />
+            </div>
+
+            <!-- Where the session list shows them, for every session whose menu
+                 leaves it to this; a session can choose for itself. -->
+            <div class="setting-item input-item" data-setting="github-session-counts">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.githubSessionCounts')}</span>
+                <span class="setting-desc">{$t('settings.githubSessionCountsDesc')}</span>
+              </span>
+              <Select
+                value={$settings.githubSessionCounts || 'off'}
+                options={githubSessionCountOptions}
+                on:change={(e) => saveSettings({ githubSessionCounts: e.detail === 'off' ? '' : e.detail as 'tabs' | 'session' })}
+              />
+            </div>
+
+            <label class="setting-item" data-setting="github-highlight-issues">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.githubHighlightIssues')}</span>
+                <span class="setting-desc">{$t('settings.githubHighlightIssuesDesc')}</span>
+              </span>
+              <button
+                class="toggle-btn"
+                class:active={!$settings.githubPlainIssues}
+                aria-label={$t('settings.githubHighlightIssues')}
+                on:click={() => saveSettings({ githubPlainIssues: !$settings.githubPlainIssues })}
+              >
+                <span class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </span>
+              </button>
+            </label>
+
+            <label class="setting-item" data-setting="github-counts">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.githubCounts')}</span>
+                <span class="setting-desc">{$t('settings.githubCountsDesc')}</span>
+              </span>
+              <button
+                class="toggle-btn"
+                class:active={!$settings.githubHideCounts}
+                aria-label={$t('settings.githubCounts')}
+                on:click={() => saveSettings({ githubHideCounts: !$settings.githubHideCounts })}
+              >
+                <span class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </span>
+              </button>
+            </label>
           </div>
 
           <div class="settings-section">

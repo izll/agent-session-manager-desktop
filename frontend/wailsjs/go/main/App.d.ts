@@ -164,6 +164,8 @@ export function GetDiffFolder(arg1:string,arg2:number):Promise<main.DiffFolder>;
 
 export function GetDiffHiddenRules(arg1:string,arg2:number,arg3:string):Promise<main.DiffHiddenRules>;
 
+export function GetDiffWorktrees(arg1:string,arg2:number):Promise<Array<main.Worktree>>;
+
 export function GetDuplicateConversations():Promise<Array<main.DuplicateConversation>>;
 
 export function GetExtraArgs(arg1:string,arg2:number):Promise<string>;
@@ -194,6 +196,8 @@ export function GetHistoryPreview(arg1:string):Promise<string>;
 
 export function GetInterruptedWork():Promise<main.InterruptedWork>;
 
+export function GetIssue(arg1:string,arg2:number):Promise<main.GitHubDetail>;
+
 export function GetLastLine(arg1:string):Promise<string>;
 
 export function GetLockStatus():Promise<main.LockStatusInfo>;
@@ -221,6 +225,10 @@ export function GetProjectNotePages():Promise<Array<session.NotePage>>;
 export function GetProjectSessions(arg1:string):Promise<Array<main.SessionInfo>>;
 
 export function GetProjects():Promise<Array<main.ProjectInfo>>;
+
+export function GetPullRequest(arg1:string,arg2:number):Promise<main.GitHubDetail>;
+
+export function GetPullRequestFiles(arg1:string,arg2:number):Promise<Array<main.GitHubFile>>;
 
 export function GetQuickJump():Promise<Array<session.QuickJumpEntry>>;
 
@@ -286,6 +294,12 @@ export function GetWindowAutoYes(arg1:string,arg2:number):Promise<boolean>;
 
 export function GetWindowList(arg1:string):Promise<Array<session.WindowInfo>>;
 
+export function GitHubOpenCounts(arg1:string,arg2:boolean):Promise<main.GitHubCounts>;
+
+export function GitHubRepoOfTab(arg1:string,arg2:number):Promise<main.GitHubRepoInfo>;
+
+export function GitHubReposOfSession(arg1:string):Promise<Record<number, string>>;
+
 export function GitPull(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<main.GitSyncResult>;
 
 export function GitPush(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string,arg7:string):Promise<main.GitSyncResult>;
@@ -322,9 +336,13 @@ export function ListCheckpoints(arg1:string,arg2:number,arg3:string):Promise<mai
 
 export function ListGitBranches(arg1:string,arg2:number,arg3:string):Promise<main.GitBranchList>;
 
+export function ListIssues(arg1:string,arg2:string,arg3:string):Promise<Array<main.GitHubItem>>;
+
 export function ListMobileDevices():Promise<Array<mobile.Device>>;
 
 export function ListOnlineSchemes():Promise<Array<main.OnlineSchemeInfo>>;
+
+export function ListPullRequests(arg1:string,arg2:string,arg3:string):Promise<Array<main.GitHubItem>>;
 
 export function ListServerDirectory(arg1:string,arg2:string):Promise<main.RemoteDirListing>;
 
@@ -523,6 +541,8 @@ export function SetQuickJumpLabel(arg1:string,arg2:number,arg3:string,arg4:strin
 export function SetSessionColor(arg1:string,arg2:string,arg3:string,arg4:boolean,arg5:string):Promise<void>;
 
 export function SetSessionDiffDir(arg1:string,arg2:string,arg3:string):Promise<void>;
+
+export function SetSessionGitHubCounts(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function SetTabColor(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<void>;
 

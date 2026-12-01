@@ -318,6 +318,10 @@ export function GetDiffHiddenRules(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetDiffHiddenRules'](arg1, arg2, arg3);
 }
 
+export function GetDiffWorktrees(arg1, arg2) {
+  return window['go']['main']['App']['GetDiffWorktrees'](arg1, arg2);
+}
+
 export function GetDuplicateConversations() {
   return window['go']['main']['App']['GetDuplicateConversations']();
 }
@@ -378,6 +382,10 @@ export function GetInterruptedWork() {
   return window['go']['main']['App']['GetInterruptedWork']();
 }
 
+export function GetIssue(arg1, arg2) {
+  return window['go']['main']['App']['GetIssue'](arg1, arg2);
+}
+
 export function GetLastLine(arg1) {
   return window['go']['main']['App']['GetLastLine'](arg1);
 }
@@ -432,6 +440,14 @@ export function GetProjectSessions(arg1) {
 
 export function GetProjects() {
   return window['go']['main']['App']['GetProjects']();
+}
+
+export function GetPullRequest(arg1, arg2) {
+  return window['go']['main']['App']['GetPullRequest'](arg1, arg2);
+}
+
+export function GetPullRequestFiles(arg1, arg2) {
+  return window['go']['main']['App']['GetPullRequestFiles'](arg1, arg2);
 }
 
 export function GetQuickJump() {
@@ -562,6 +578,18 @@ export function GetWindowList(arg1) {
   return window['go']['main']['App']['GetWindowList'](arg1);
 }
 
+export function GitHubOpenCounts(arg1, arg2) {
+  return window['go']['main']['App']['GitHubOpenCounts'](arg1, arg2);
+}
+
+export function GitHubRepoOfTab(arg1, arg2) {
+  return window['go']['main']['App']['GitHubRepoOfTab'](arg1, arg2);
+}
+
+export function GitHubReposOfSession(arg1) {
+  return window['go']['main']['App']['GitHubReposOfSession'](arg1);
+}
+
 export function GitPull(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['GitPull'](arg1, arg2, arg3, arg4, arg5);
 }
@@ -634,12 +662,20 @@ export function ListGitBranches(arg1, arg2, arg3) {
   return window['go']['main']['App']['ListGitBranches'](arg1, arg2, arg3);
 }
 
+export function ListIssues(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ListIssues'](arg1, arg2, arg3);
+}
+
 export function ListMobileDevices() {
   return window['go']['main']['App']['ListMobileDevices']();
 }
 
 export function ListOnlineSchemes() {
   return window['go']['main']['App']['ListOnlineSchemes']();
+}
+
+export function ListPullRequests(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ListPullRequests'](arg1, arg2, arg3);
 }
 
 export function ListServerDirectory(arg1, arg2) {
@@ -1036,6 +1072,10 @@ export function SetSessionColor(arg1, arg2, arg3, arg4, arg5) {
 
 export function SetSessionDiffDir(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetSessionDiffDir'](arg1, arg2, arg3);
+}
+
+export function SetSessionGitHubCounts(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetSessionGitHubCounts'](arg1, arg2, arg3);
 }
 
 export function SetTabColor(arg1, arg2, arg3, arg4, arg5) {

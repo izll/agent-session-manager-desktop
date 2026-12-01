@@ -66,6 +66,7 @@ type PortableSession struct {
 	FullRowColor       bool          `json:"full_row_color,omitempty"`
 	Favorite           bool          `json:"favorite,omitempty"`
 	HideStatusLine     bool          `json:"hide_status_line,omitempty"`
+	GitHubCounts       string        `json:"github_counts,omitempty"`
 	TerminalTheme      string        `json:"terminal_theme,omitempty"`
 	TabTextColor       string        `json:"tab_text_color,omitempty"`
 	TabBackgroundColor string        `json:"tab_background_color,omitempty"`
@@ -124,6 +125,7 @@ func ToPortable(instances []*Instance, groups []*Group, appVersion string) *Port
 			FullRowColor:       inst.FullRowColor,
 			Favorite:           inst.Favorite,
 			HideStatusLine:     inst.HideStatusLine,
+			GitHubCounts:       inst.GitHubCounts,
 			TerminalTheme:      inst.TerminalTheme,
 			TabTextColor:       inst.TabTextColor,
 			TabBackgroundColor: inst.TabBackgroundColor,
@@ -301,6 +303,7 @@ func (p PortableSession) FromPortable(groupID string) *Instance {
 		FullRowColor:       p.FullRowColor,
 		Favorite:           p.Favorite,
 		HideStatusLine:     p.HideStatusLine,
+		GitHubCounts:       p.GitHubCounts,
 		TerminalTheme:      p.TerminalTheme,
 		TabTextColor:       p.TabTextColor,
 		TabBackgroundColor: p.TabBackgroundColor,

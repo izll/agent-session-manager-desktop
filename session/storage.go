@@ -209,6 +209,18 @@ type Settings struct {
 	// StatusModelDisplay is how the status bar shows the tab's model: "" highlights
 	// it, "plain" shows it as text, "off" hides it.
 	StatusModelDisplay string `json:"status_model_display,omitempty"`
+	// GitHubPlacement is where the pull requests and issues are opened from: "" the
+	// view bar, as two views; "icons" two buttons on its right, opening a window.
+	GitHubPlacement string `json:"github_placement,omitempty"`
+	// GitHubHideCounts hides the open counts beside them.
+	GitHubHideCounts bool `json:"github_hide_counts,omitempty"`
+	// GitHubSessionCounts is where the session list shows the open pull requests and
+	// issues of a session that does not choose for itself: "" not, "tabs" in each
+	// tab's row, "session" summed up in the session's own.
+	GitHubSessionCounts string `json:"github_session_counts,omitempty"`
+	// GitHubPlainIssues leaves a count of open issues uncoloured; by default one
+	// above zero is highlighted.
+	GitHubPlainIssues bool `json:"github_plain_issues,omitempty"`
 	// TerminalCopyCleanAgents are the agents whose tabs that cleaning applies to:
 	// the ones that wrap their own output. Nil, never chosen, means the default;
 	// an empty list means none, which is why it is not omitempty.

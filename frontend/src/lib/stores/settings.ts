@@ -88,6 +88,14 @@ export interface Settings {
   quitStopsSessions: '' | 'stop' | 'keep';
   /** How the status bar shows the tab's model: '' highlighted, 'plain' or 'off'. */
   statusModelDisplay: '' | 'plain' | 'off';
+  /** Where the pull requests and issues open from: '' the view bar, 'icons' two buttons on its right. */
+  githubPlacement: '' | 'icons';
+  /** Hides the open counts beside them. */
+  githubHideCounts: boolean;
+  /** Where the session list shows them for a session that does not choose: '' not, 'tabs', 'session'. */
+  githubSessionCounts: '' | 'tabs' | 'session';
+  /** Leaves a count of open issues uncoloured; by default one above zero stands out. */
+  githubPlainIssues: boolean;
   markedWindowIdx: number;
   language: string;
   /** Interface accent colour id (see uiThemes.ts). */
@@ -208,6 +216,10 @@ function defaultSettings(): Settings {
     restartReopen: 'ask',
     quitStopsSessions: '',
     statusModelDisplay: '',
+    githubPlacement: '',
+    githubHideCounts: false,
+    githubSessionCounts: '',
+    githubPlainIssues: false,
     markedWindowIdx: 0,
     language: 'en',
     uiTheme: 'violet',

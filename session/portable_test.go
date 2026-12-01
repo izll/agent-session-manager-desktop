@@ -23,6 +23,8 @@ func sampleInstances() ([]*Instance, []*Group) {
 			GroupID: "grp_1",
 			Notes:   "keep me",
 			Color:   "#abcdef",
+			// Where the session list shows its pull requests and issues.
+			GitHubCounts: "session",
 			FollowedWindows: []FollowedWindow{
 				{Index: 7, Name: "tests", Agent: AgentTerminal, Notes: "tab note"},
 			},
@@ -58,6 +60,9 @@ func TestPortableRoundTripKeepsConfiguration(t *testing.T) {
 	alpha := bundle.Sessions[0]
 	if alpha.Name != "alpha" || alpha.Notes != "keep me" || alpha.Color != "#abcdef" {
 		t.Errorf("configuration lost: %+v", alpha)
+	}
+	if alpha.GitHubCounts != "session" || alpha.FromPortable("").GitHubCounts != "session" {
+		t.Errorf("the session list's GitHub counts were lost: %q", alpha.GitHubCounts)
 	}
 	if alpha.GroupName != "Work" {
 		t.Errorf("group name = %q, want Work (IDs must not travel)", alpha.GroupName)

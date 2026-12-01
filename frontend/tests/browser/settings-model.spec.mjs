@@ -28,3 +28,41 @@ test('the usage rings are on the Agents tab, the editor has a section of its own
   await expect(page.locator('[data-section="usage-rings"]')).toBeVisible();
   await expect(page.locator('[data-section="usage-rings"] .setting-item')).toHaveCount(4);
 });
+
+// Where the pull requests and issues are, and whether they count: with Git, on the
+// General tab, where the view bar's order is too.
+test('the GitHub settings are with Git on the General tab', async ({ page }) => {
+  await page.goto('/tests/browser/dialog-chrome-fixture.html?dialog=settings');
+  await expect(page.locator('body')).toHaveAttribute('data-fixture-ready', 'true', { timeout: 30_000 });
+  // In the view bar by default, so the order lists them.
+  await expect(page.locator('[data-setting="view-order"] [data-view="prs"]')).toHaveCount(1);
+  await expect(page.locator('[data-section="bars"] [data-setting^="github-"]')).toHaveCount(0);
+  const saves = () => page.evaluate(() => window.dialogChromeFixture.settingsSaves());
+
+  const placement = page.locator('[data-section="git"] [data-setting="github-placement"]');
+  await expect(placement.locator('.select-value')).toHaveText(/view bar|nézetsáv/i);
+  await placement.locator('.select-trigger').click();
+  await page.locator('body > .select-dropdown').getByRole('button', { name: /right|jobb/i }).click();
+  await expect.poll(async () => (await saves()).at(-1)?.githubPlacement).toBe('icons');
+
+  // Where the session list shows them, for every session that does not choose.
+  const sessionCounts = page.locator('[data-section="git"] [data-setting="github-session-counts"]');
+  await expect(sessionCounts.locator('.select-value')).toHaveText(/Not shown|Nem látszik/);
+  await sessionCounts.locator('.select-trigger').click();
+  await page.locator('body > .select-dropdown').getByRole('button', { name: /each tab's row|fül sorában/i }).click();
+  await expect.poll(async () => (await saves()).at(-1)?.githubSessionCounts).toBe('tabs');
+
+  const counts = page.locator('[data-section="git"] [data-setting="github-counts"] .toggle-btn');
+  await expect(counts).toHaveClass(/active/);
+  await counts.click();
+  await expect.poll(async () => (await saves()).at(-1)?.githubHideCounts).toBe(true);
+
+  const highlight = page.locator('[data-section="git"] [data-setting="github-highlight-issues"] .toggle-btn');
+  await expect(highlight).toHaveClass(/active/);
+  await highlight.click();
+  await expect.poll(async () => (await saves()).at(-1)?.githubPlainIssues).toBe(true);
+
+  // On the right, they are no views to order.
+  await expect(page.locator('[data-setting="view-order"] [data-view="terminal"]')).toHaveCount(1);
+  await expect(page.locator('[data-setting="view-order"] [data-view="prs"]')).toHaveCount(0);
+});

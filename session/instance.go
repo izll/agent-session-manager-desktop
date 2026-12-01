@@ -229,10 +229,14 @@ type Instance struct {
 	// zero value is written out as year 1 and read back as a real timestamp.
 	// Harmless here only because every comparison goes through
 	// lastActivityTime, which treats it as "nothing observed".
-	LastActiveAt    time.Time `json:"last_active_at,omitempty"`
-	AutoYes         bool      `json:"auto_yes"`
-	HideStatusLine  bool      `json:"hide_status_line,omitempty"`  // Don't show the main window's status line in the session list
-	ResumeSessionID string    `json:"resume_session_id,omitempty"` // Claude session ID to resume
+	LastActiveAt   time.Time `json:"last_active_at,omitempty"`
+	AutoYes        bool      `json:"auto_yes"`
+	HideStatusLine bool      `json:"hide_status_line,omitempty"` // Don't show the main window's status line in the session list
+	// GitHubCounts shows the open pull requests and issues in the session list: "" as
+	// Settings say for every session, "off" not, "tabs" in each tab's status row,
+	// "session" summed up in the session's own row.
+	GitHubCounts    string `json:"github_counts,omitempty"`
+	ResumeSessionID string `json:"resume_session_id,omitempty"` // Claude session ID to resume
 	// ServerID names the remote machine this session runs on; empty is this
 	// computer. Per session rather than per project on purpose: the same
 	// project is often worked on locally and on a server, and a sessions file

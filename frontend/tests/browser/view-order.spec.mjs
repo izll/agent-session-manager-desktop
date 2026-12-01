@@ -55,7 +55,7 @@ test('a tab gets an order of its own from its menu, and gives it back @webkit', 
   await expect.poll(() => shownOrder(page)).toEqual(['diff', 'terminal', 'notes', 'tasks', 'browser']);
   await expect(dialog.locator('.source')).toHaveAttribute('data-source', 'tab');
   expect((await fixture(page, 'viewOrderCalls')).at(-1)).toEqual(
-    ['same-session', 0, ['diff', 'terminal', 'notes', 'tasks', 'browser']]);
+    ['same-session', 0, ['diff', 'terminal', 'notes', 'tasks', 'browser', 'prs', 'issues']]);
 
   await dialog.locator('[data-action="use-global"]').click();
   await expect.poll(() => shownOrder(page)).toEqual(['terminal', 'notes', 'tasks', 'browser', 'diff']);
@@ -84,7 +84,7 @@ test('a drop asks what it changes, and "every tab" sets the global order @webkit
   await expect(dropDialog(page)).toHaveCount(0);
   await expect.poll(() => shownOrder(page)).toEqual(['browser', 'terminal', 'notes', 'tasks', 'diff']);
   expect((await fixture(page, 'settingsSaves')).at(-1)[0].viewOrder)
-    .toEqual(['browser', 'terminal', 'notes', 'tasks', 'diff']);
+    .toEqual(['browser', 'terminal', 'notes', 'tasks', 'diff', 'prs', 'issues']);
   expect(await fixture(page, 'viewOrderCalls')).toEqual([]);
 
   // Past the last one's middle is after it.
@@ -99,7 +99,7 @@ test('"this tab only" gives the tab an order of its own', async ({ page }) => {
   await dropDialog(page).locator('[data-target="tab"]').click();
   await expect.poll(() => shownOrder(page)).toEqual(['diff', 'terminal', 'notes', 'tasks', 'browser']);
   expect((await fixture(page, 'viewOrderCalls')).at(-1)).toEqual(
-    ['same-session', 0, ['diff', 'terminal', 'notes', 'tasks', 'browser']]);
+    ['same-session', 0, ['diff', 'terminal', 'notes', 'tasks', 'browser', 'prs', 'issues']]);
   expect(await fixture(page, 'settingsSaves')).toEqual([]);
 });
 
@@ -112,7 +112,7 @@ test('"every tab" in a tab with its own order also hands it back to the global o
   await dropDialog(page).locator('[data-target="global"]').click();
   await expect.poll(() => shownOrder(page)).toEqual(['diff', 'notes', 'terminal', 'tasks', 'browser']);
   expect((await fixture(page, 'settingsSaves')).at(-1)[0].viewOrder)
-    .toEqual(['diff', 'notes', 'terminal', 'tasks', 'browser']);
+    .toEqual(['diff', 'notes', 'terminal', 'tasks', 'browser', 'prs', 'issues']);
   expect((await fixture(page, 'viewOrderCalls')).at(-1)).toEqual(['same-session', 0, []]);
 });
 
@@ -129,7 +129,7 @@ test('a remembered answer is saved and the next drop does not ask', async ({ pag
   await expect.poll(() => shownOrder(page)).toEqual(['diff', 'browser', 'terminal', 'notes', 'tasks']);
   await expect(dropDialog(page)).toHaveCount(0);
   expect((await fixture(page, 'viewOrderCalls')).at(-1)).toEqual(
-    ['same-session', 0, ['diff', 'browser', 'terminal', 'notes', 'tasks']]);
+    ['same-session', 0, ['diff', 'browser', 'terminal', 'notes', 'tasks', 'prs', 'issues']]);
 });
 
 test('cancelling the question changes nothing', async ({ page }) => {
@@ -150,4 +150,16 @@ test('dropping a view where it already is asks nothing and changes nothing', asy
   expect(await shownOrder(page)).toEqual(DEFAULT);
   expect(await fixture(page, 'settingsSaves')).toEqual([]);
   expect(await fixture(page, 'viewOrderCalls')).toEqual([]);
+});
+
+// On a tab not on GitHub the pull request and issue views are not shown; dragging
+// the others leaves them where they were in the order every tab keeps.
+test('a drag where the GitHub views are hidden keeps their place', async ({ page }) => {
+  await open(page);
+  await fixture(page, 'setGlobalViewOrder', ['prs', 'issues', 'terminal', 'notes', 'tasks', 'browser', 'diff']);
+  await expect.poll(() => shownOrder(page)).toEqual(DEFAULT);
+  await dragView(page, 'notes', 'terminal', 'before');
+  await dropDialog(page).locator('[data-target="global"]').click();
+  await expect.poll(async () => (await fixture(page, 'settingsSaves')).at(-1)?.[0].viewOrder)
+    .toEqual(['prs', 'issues', 'notes', 'terminal', 'tasks', 'browser', 'diff']);
 });

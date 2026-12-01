@@ -39,7 +39,9 @@ function getPurifier(): Purifier {
 export function renderMarkdown(source: string): string {
   const html = marked.parse(source) as string;
   return getPurifier().sanitize(html, {
-    FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'],
-    FORBID_ATTR: ['style'],
+    // An image map's <area> is a link a click handler looking for <a> never sees:
+    // clicking it would take the whole window to wherever it points.
+    FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select', 'map', 'area'],
+    FORBID_ATTR: ['style', 'usemap'],
   });
 }

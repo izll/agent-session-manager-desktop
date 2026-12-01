@@ -13,6 +13,9 @@
   import ForkDialog from '../Dialogs/ForkDialog.svelte';
   import CheckpointsDialog from '../Dialogs/CheckpointsDialog.svelte';
   import LinkedFoldersDialog from '../Dialogs/LinkedFoldersDialog.svelte';
+  import GitHubDialog from '../Dialogs/GitHubDialog.svelte';
+  import GitHubReader from './GitHubReader.svelte';
+  import { githubOpenCounts, refreshGitHubOpenCounts } from '../../stores/githubCounts';
   import ViewOrderDropDialog from '../Dialogs/ViewOrderDropDialog.svelte';
   import { activities } from '../../stores/activities';
   import { checkpointsUnavailable, sessionAgentBusy } from '../../utils/checkpoints';
@@ -32,7 +35,7 @@
   import { get } from 'svelte/store';
   import { diffFolderVersion } from '../../stores/diffFolder';
   import { resolveViewBarHidden } from '../../utils/terminalThemes';
-  import { resolveViewOrder, moveView, isDefaultViewOrder, type ViewId } from '../../utils/viewOrder';
+  import { resolveViewOrder, moveView, isDefaultViewOrder, mergeVisibleOrder, visibleViews, type ViewId } from '../../utils/viewOrder';
   import { yoloButtonState } from '../../utils/yoloBadge';
   import * as App from '../../../../wailsjs/go/main/App';
   import { modelFamily, normalModelDisplay } from '../../utils/modelDisplay';
@@ -47,7 +50,7 @@
 
   // Diff is not one of these: it lives in the tab bar (fullDiffActive), so the
   // view bar never selects it.
-  type ViewName = 'terminal' | 'notes' | 'tasks' | 'browser';
+  type ViewName = 'terminal' | 'notes' | 'tasks' | 'browser' | 'prs' | 'issues';
   let activeView: ViewName = 'terminal';
   let terminalAttached = false;
   let showForkDialog = false;
@@ -362,7 +365,7 @@
     e.preventDefault();
     e.stopPropagation();
     // The order the view bar shows them in.
-    const order = viewOrder.filter((view) => view !== 'diff' || tabIsGitRepo);
+    const order = barViews.filter((view) => view !== 'diff' || tabIsGitRepo);
     const at = order.indexOf(fullDiffActive ? 'diff' : activeView);
     const target = order[(at + (next ? 1 : -1) + order.length) % order.length];
     if (target === 'diff') fullDiffActive = true;
@@ -561,6 +564,7 @@
       liveTabPath = '';
       void refreshLiveTabPath();
       void refreshTabIsGitRepo();
+      void refreshGitHubRepo();
     }
   }
 
@@ -584,6 +588,7 @@
   $: if ($diffFolderVersion !== seenDiffFolderVersion) {
     seenDiffFolderVersion = $diffFolderVersion;
     void refreshTabIsGitRepo();
+    void refreshGitHubRepo();
   }
 
   async function refreshTabIsGitRepo() {
@@ -634,6 +639,54 @@
       startPath: currentTabPath || '',
     };
     showLinkedFolders = true;
+  }
+
+  // The pull requests and issues of the tab's repository on GitHub, read only: two
+  // views of the view bar, or two buttons on its right opening a window (Settings).
+  // Only for a tab whose repository is on GitHub; each with its open count.
+  let githubRepo = '';
+  let showGitHub = false;
+  let gitHubTarget: { sessionId: string; windowIdx: number; kind: 'prs' | 'issues' } = { sessionId: '', windowIdx: 0, kind: 'prs' };
+
+  $: githubViewsShown = !!githubRepo && $settings.githubPlacement !== 'icons';
+  $: githubButtonsShown = !!githubRepo && $settings.githubPlacement === 'icons';
+  $: githubCountsShown = !!githubRepo && !$settings.githubHideCounts;
+  // Open issues stand out, unless Settings say not to.
+  $: githubIssuesHot = !$settings.githubPlainIssues && (githubCounts?.issues ?? 0) > 0;
+  // A view no longer in the bar is not left on screen as an empty panel.
+  $: if (!githubViewsShown && (activeView === 'prs' || activeView === 'issues')) activeView = 'terminal';
+  // Kept per repository and brought up to date by the reader too, when it loads a list.
+  $: githubCounts = githubCountsShown ? $githubOpenCounts[githubRepo] ?? null : null;
+  $: if (githubCountsShown) void refreshGitHubOpenCounts(githubRepo);
+
+  async function refreshGitHubRepo() {
+    const sessionId = $selectedSessionId;
+    const windowIdx = $selectedWindowIdx ?? 0;
+    const generation = liveTabPathGeneration;
+    let repo = '';
+    if (sessionId) {
+      try {
+        repo = (await App.GitHubRepoOfTab(sessionId, windowIdx))?.repo || '';
+      } catch {
+        repo = '';
+      }
+    }
+    // A slow reply for a tab already left is not this tab's.
+    if (generation !== liveTabPathGeneration) return;
+    githubRepo = repo;
+    // No gh, or not logged in: the views stay, without a number.
+    void refreshGitHubOpenCounts(repo);
+  }
+
+  // The counts move while the app is open; the backend keeps them two minutes.
+  const githubCountsTimer = setInterval(() => { if (visible) void refreshGitHubOpenCounts(githubRepo); }, 5 * 60 * 1000);
+  onDestroy(() => clearInterval(githubCountsTimer));
+
+  function openGitHub(kind: 'prs' | 'issues') {
+    const sessionId = $selectedSessionId;
+    if (!sessionId) return;
+    gitHubTarget = { sessionId, windowIdx: $selectedWindowIdx ?? 0, kind };
+    showGitHub = true;
   }
 
   async function openCheckpoints() {
@@ -706,6 +759,8 @@
     return (!s ? null : idx === (s.mainWindowIndex ?? 0) ? s.viewOrder : fw?.view_order) as string[] | null | undefined;
   })();
   $: viewOrder = resolveViewOrder(ownViewOrder, $settings.viewOrder);
+  // What the bar shows of it: the GitHub views only when they are put there.
+  $: barViews = visibleViews(viewOrder, githubViewsShown);
 
   // --- Reordering the view bar by dragging ----------------------------------
 
@@ -755,12 +810,13 @@
     const gap = dropGap;
     onViewDragEnd();
     if (!view || gap === null) return;
-    const from = viewOrder.indexOf(view);
+    // The gap is among the buttons shown; a view not shown keeps its place.
+    const from = barViews.indexOf(view);
     // Taking the view out first moves every later gap one to the left.
     const to = from < gap ? gap - 1 : gap;
     if (from < 0 || from === to) return;
     const drop: ViewOrderDrop = {
-      order: moveView(viewOrder, from, to),
+      order: mergeVisibleOrder(viewOrder, moveView(barViews, from, to)),
       sessionId: $selectedSessionId,
       windowIdx: $selectedWindowIdx ?? 0,
       hasOwn: !!ownViewOrder?.length,
@@ -984,15 +1040,15 @@
           on:drop={onViewDrop}
         >
           <!-- In the order set for this tab, or in Settings for every tab. -->
-          {#each viewOrder as view (view)}
+          {#each barViews as view (view)}
           {#if view === 'terminal'}
           <button
             class="view-tab {activeView === 'terminal' ? 'active' : ''}"
             data-view="terminal"
             draggable="true"
             class:view-dragging={dragView === 'terminal'}
-            class:view-drop-before={dragView !== null && dropGap === viewOrder.indexOf('terminal')}
-            class:view-drop-after={dragView !== null && dropGap === viewOrder.length && viewOrder.indexOf('terminal') === viewOrder.length - 1}
+            class:view-drop-before={dragView !== null && dropGap === barViews.indexOf('terminal')}
+            class:view-drop-after={dragView !== null && dropGap === barViews.length && barViews.indexOf('terminal') === barViews.length - 1}
             on:dragstart={(e) => onViewDragStart(e, 'terminal')}
             on:dragend={onViewDragEnd}
             class:behind-diff={fullDiffActive && activeView === 'terminal'}
@@ -1010,8 +1066,8 @@
             data-view="notes"
             draggable="true"
             class:view-dragging={dragView === 'notes'}
-            class:view-drop-before={dragView !== null && dropGap === viewOrder.indexOf('notes')}
-            class:view-drop-after={dragView !== null && dropGap === viewOrder.length && viewOrder.indexOf('notes') === viewOrder.length - 1}
+            class:view-drop-before={dragView !== null && dropGap === barViews.indexOf('notes')}
+            class:view-drop-after={dragView !== null && dropGap === barViews.length && barViews.indexOf('notes') === barViews.length - 1}
             on:dragstart={(e) => onViewDragStart(e, 'notes')}
             on:dragend={onViewDragEnd}
             class:behind-diff={fullDiffActive && activeView === 'notes'}
@@ -1041,8 +1097,8 @@
             data-view="tasks"
             draggable="true"
             class:view-dragging={dragView === 'tasks'}
-            class:view-drop-before={dragView !== null && dropGap === viewOrder.indexOf('tasks')}
-            class:view-drop-after={dragView !== null && dropGap === viewOrder.length && viewOrder.indexOf('tasks') === viewOrder.length - 1}
+            class:view-drop-before={dragView !== null && dropGap === barViews.indexOf('tasks')}
+            class:view-drop-after={dragView !== null && dropGap === barViews.length && barViews.indexOf('tasks') === barViews.length - 1}
             on:dragstart={(e) => onViewDragStart(e, 'tasks')}
             on:dragend={onViewDragEnd}
             class:behind-diff={fullDiffActive && activeView === 'tasks'}
@@ -1073,8 +1129,8 @@
             data-view="browser"
             draggable="true"
             class:view-dragging={dragView === 'browser'}
-            class:view-drop-before={dragView !== null && dropGap === viewOrder.indexOf('browser')}
-            class:view-drop-after={dragView !== null && dropGap === viewOrder.length && viewOrder.indexOf('browser') === viewOrder.length - 1}
+            class:view-drop-before={dragView !== null && dropGap === barViews.indexOf('browser')}
+            class:view-drop-after={dragView !== null && dropGap === barViews.length && barViews.indexOf('browser') === barViews.length - 1}
             on:dragstart={(e) => onViewDragStart(e, 'browser')}
             on:dragend={onViewDragEnd}
             class:behind-diff={fullDiffActive && activeView === 'browser'}
@@ -1100,8 +1156,8 @@
             data-view="diff"
             draggable="true"
             class:view-dragging={dragView === 'diff'}
-            class:view-drop-before={dragView !== null && dropGap === viewOrder.indexOf('diff')}
-            class:view-drop-after={dragView !== null && dropGap === viewOrder.length && viewOrder.indexOf('diff') === viewOrder.length - 1}
+            class:view-drop-before={dragView !== null && dropGap === barViews.indexOf('diff')}
+            class:view-drop-after={dragView !== null && dropGap === barViews.length && barViews.indexOf('diff') === barViews.length - 1}
             on:dragstart={(e) => onViewDragStart(e, 'diff')}
             on:dragend={onViewDragEnd}
             disabled={!tabIsGitRepo}
@@ -1114,6 +1170,47 @@
               <circle cx="15" cy="6" r="3"/><path d="M15 9a6 6 0 0 1-6 6"/>
             </svg>
             {$t('tabBar.diffLabel')}
+          </button>
+          {:else if view === 'prs'}
+          <button
+            class="view-tab {activeView === 'prs' ? 'active' : ''}"
+            data-view="prs"
+            draggable="true"
+            class:view-dragging={dragView === 'prs'}
+            class:view-drop-before={dragView !== null && dropGap === barViews.indexOf('prs')}
+            class:view-drop-after={dragView !== null && dropGap === barViews.length && barViews.indexOf('prs') === barViews.length - 1}
+            on:dragstart={(e) => onViewDragStart(e, 'prs')}
+            on:dragend={onViewDragEnd}
+            class:behind-diff={fullDiffActive && activeView === 'prs'}
+            on:click={() => selectView('prs')}
+            title={githubRepo}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/>
+              <path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/>
+            </svg>
+            {$t('github.pullRequests')}
+            {#if githubCountsShown && githubCounts}<span class="github-count" data-github-count>{githubCounts.pullRequests}</span>{/if}
+          </button>
+          {:else if view === 'issues'}
+          <button
+            class="view-tab {activeView === 'issues' ? 'active' : ''}"
+            data-view="issues"
+            draggable="true"
+            class:view-dragging={dragView === 'issues'}
+            class:view-drop-before={dragView !== null && dropGap === barViews.indexOf('issues')}
+            class:view-drop-after={dragView !== null && dropGap === barViews.length && barViews.indexOf('issues') === barViews.length - 1}
+            on:dragstart={(e) => onViewDragStart(e, 'issues')}
+            on:dragend={onViewDragEnd}
+            class:behind-diff={fullDiffActive && activeView === 'issues'}
+            on:click={() => selectView('issues')}
+            title={githubRepo}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+            </svg>
+            {$t('github.issues')}
+            {#if githubCountsShown && githubCounts}<span class="github-count" class:hot={githubIssuesHot} data-highlight={githubIssuesHot} data-github-count>{githubCounts.issues}</span>{/if}
           </button>
           {/if}
           {/each}
@@ -1134,6 +1231,35 @@
               <path d="M10 14h4M12 12v4"/>
             </svg>
           </button>
+          <!-- Beside the folders, when put here rather than in the view bar: the
+               repository's pull requests and issues, each opening a window. -->
+          {#if githubButtonsShown}
+          <button
+            class="split-btn icon-only github-btn"
+            data-github-button="prs"
+            on:click={() => openGitHub('prs')}
+            title={`${$t('github.pullRequests')} — ${githubRepo}`}
+            aria-label={$t('github.pullRequests')}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/>
+              <path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/>
+            </svg>
+            {#if githubCountsShown && githubCounts}<span class="github-count" data-github-count>{githubCounts.pullRequests}</span>{/if}
+          </button>
+          <button
+            class="split-btn icon-only github-btn"
+            data-github-button="issues"
+            on:click={() => openGitHub('issues')}
+            title={`${$t('github.issues')} — ${githubRepo}`}
+            aria-label={$t('github.issues')}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+            </svg>
+            {#if githubCountsShown && githubCounts}<span class="github-count" class:hot={githubIssuesHot} data-highlight={githubIssuesHot} data-github-count>{githubCounts.issues}</span>{/if}
+          </button>
+          {/if}
           <!-- Here rather than in the history or the branch badge: a
                checkpoint is taken of the working tree, right before handing it
                to the agent in this tab, and this bar is what sits beside the
@@ -1340,6 +1466,16 @@
         <div class="view-panel" class:active={activeView === 'browser'}>
           <FileBrowser active={visible && activeView === 'browser'} on:close={() => selectView('terminal')} />
         </div>
+        {#if githubViewsShown}
+          <div class="view-panel" class:active={activeView === 'prs'}>
+            <GitHubReader kind="prs" sessionId={$selectedSessionId ?? ''} windowIdx={$selectedWindowIdx ?? 0}
+              active={visible && activeView === 'prs'} />
+          </div>
+          <div class="view-panel" class:active={activeView === 'issues'}>
+            <GitHubReader kind="issues" sessionId={$selectedSessionId ?? ''} windowIdx={$selectedWindowIdx ?? 0}
+              active={visible && activeView === 'issues'} />
+          </div>
+        {/if}
       </div>
       </div>
     {/if}
@@ -1453,6 +1589,12 @@
   windowIdx={linkedFoldersTarget.windowIdx}
   serverId={linkedFoldersTarget.serverId}
   startPath={linkedFoldersTarget.startPath}
+/>
+<GitHubDialog
+  bind:show={showGitHub}
+  kind={gitHubTarget.kind}
+  sessionId={gitHubTarget.sessionId}
+  windowIdx={gitHubTarget.windowIdx}
 />
 <CheckpointsDialog
   bind:show={showCheckpoints}
@@ -1850,6 +1992,20 @@
 
   /* Marks a view tab as having content. Deliberately small and accent-toned:
      it is a hint, not a badge demanding attention. */
+  /* The open count beside a pull request or issue view or button. */
+  .github-count {
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    line-height: 15px;
+    text-align: center;
+    background: rgba(var(--accent-rgb), 0.22);
+    color: #e4e4e7;
+    flex-shrink: 0;
+  }
+  .github-count.hot { color: #fde68a; background: rgba(245, 158, 11, 0.3); }
+  .github-btn { gap: 4px; width: auto; padding-left: 6px; padding-right: 6px; }
   .tab-dot {
     width: 5px;
     height: 5px;

@@ -19,6 +19,7 @@
     isLoading
   } from '../../stores/sessions';
   import { onDestroy } from 'svelte';
+  import { startSessionGitHub } from '../../stores/sessionGitHub';
   import { activities, getActivity } from '../../stores/activities';
   import { statusLines, spinnerTexts, tabStatuses, getStatusLine } from '../../stores/statusLines';
   import { settings, saveSettings } from '../../stores/settings';
@@ -174,6 +175,10 @@
     isDragging = false;
     stopAutoScroll();
   }
+
+  // The open pull requests and issues of the sessions that show them.
+  const stopSessionGitHub = startSessionGitHub();
+  onDestroy(stopSessionGitHub);
 
   onDestroy(() => {
     stopAutoScroll();

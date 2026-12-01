@@ -1043,6 +1043,213 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class GitHubComment {
+	    kind: string;
+	    author: string;
+	    body: string;
+	    createdAt: string;
+	    state: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubComment(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.author = source["author"];
+	        this.body = source["body"];
+	        this.createdAt = source["createdAt"];
+	        this.state = source["state"];
+	    }
+	}
+	export class GitHubCounts {
+	    pullRequests: number;
+	    issues: number;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubCounts(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pullRequests = source["pullRequests"];
+	        this.issues = source["issues"];
+	    }
+	}
+	export class GitHubLabel {
+	    name: string;
+	    color: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubLabel(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.color = source["color"];
+	    }
+	}
+	export class GitHubDetail {
+	    number: number;
+	    title: string;
+	    author: string;
+	    labels: GitHubLabel[];
+	    state: string;
+	    isDraft: boolean;
+	    comments: number;
+	    createdAt: string;
+	    updatedAt: string;
+	    url: string;
+	    reviewDecision: string;
+	    headRef: string;
+	    baseRef: string;
+	    body: string;
+	    discussion: GitHubComment[];
+	    changedFiles: number;
+	    additions: number;
+	    deletions: number;
+	    mergedAt: string;
+	    checks: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubDetail(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.number = source["number"];
+	        this.title = source["title"];
+	        this.author = source["author"];
+	        this.labels = this.convertValues(source["labels"], GitHubLabel);
+	        this.state = source["state"];
+	        this.isDraft = source["isDraft"];
+	        this.comments = source["comments"];
+	        this.createdAt = source["createdAt"];
+	        this.updatedAt = source["updatedAt"];
+	        this.url = source["url"];
+	        this.reviewDecision = source["reviewDecision"];
+	        this.headRef = source["headRef"];
+	        this.baseRef = source["baseRef"];
+	        this.body = source["body"];
+	        this.discussion = this.convertValues(source["discussion"], GitHubComment);
+	        this.changedFiles = source["changedFiles"];
+	        this.additions = source["additions"];
+	        this.deletions = source["deletions"];
+	        this.mergedAt = source["mergedAt"];
+	        this.checks = source["checks"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class GitHubFile {
+	    path: string;
+	    previousPath: string;
+	    status: string;
+	    additions: number;
+	    deletions: number;
+	    patch: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubFile(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.previousPath = source["previousPath"];
+	        this.status = source["status"];
+	        this.additions = source["additions"];
+	        this.deletions = source["deletions"];
+	        this.patch = source["patch"];
+	    }
+	}
+	export class GitHubItem {
+	    number: number;
+	    title: string;
+	    author: string;
+	    labels: GitHubLabel[];
+	    state: string;
+	    isDraft: boolean;
+	    comments: number;
+	    createdAt: string;
+	    updatedAt: string;
+	    url: string;
+	    reviewDecision: string;
+	    headRef: string;
+	    baseRef: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubItem(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.number = source["number"];
+	        this.title = source["title"];
+	        this.author = source["author"];
+	        this.labels = this.convertValues(source["labels"], GitHubLabel);
+	        this.state = source["state"];
+	        this.isDraft = source["isDraft"];
+	        this.comments = source["comments"];
+	        this.createdAt = source["createdAt"];
+	        this.updatedAt = source["updatedAt"];
+	        this.url = source["url"];
+	        this.reviewDecision = source["reviewDecision"];
+	        this.headRef = source["headRef"];
+	        this.baseRef = source["baseRef"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+	export class GitHubRepoInfo {
+	    repo: string;
+	    error: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubRepoInfo(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.repo = source["repo"];
+	        this.error = source["error"];
+	    }
+	}
 	export class GitSyncCommit {
 	    hash: string;
 	    shortHash: string;
@@ -2049,6 +2256,7 @@ export namespace main {
 	    groupId: string;
 	    autoYes: boolean;
 	    hideStatusLine: boolean;
+	    githubCounts: string;
 	    notes: string;
 	    mainTabNotes: string;
 	    favorite: boolean;
@@ -2090,6 +2298,7 @@ export namespace main {
 	        this.groupId = source["groupId"];
 	        this.autoYes = source["autoYes"];
 	        this.hideStatusLine = source["hideStatusLine"];
+	        this.githubCounts = source["githubCounts"];
 	        this.notes = source["notes"];
 	        this.mainTabNotes = source["mainTabNotes"];
 	        this.favorite = source["favorite"];
@@ -2242,6 +2451,10 @@ export namespace main {
 	    terminalCopyCleanAgents: string[];
 	    quitStopsSessions: string;
 	    statusModelDisplay: string;
+	    githubPlacement: string;
+	    githubHideCounts: boolean;
+	    githubSessionCounts: string;
+	    githubPlainIssues: boolean;
 	    terminalFontFamily: string;
 	    terminalShell: string;
 	    shellChoices: session.ShellChoice[];
@@ -2321,6 +2534,10 @@ export namespace main {
 	        this.terminalCopyCleanAgents = source["terminalCopyCleanAgents"];
 	        this.quitStopsSessions = source["quitStopsSessions"];
 	        this.statusModelDisplay = source["statusModelDisplay"];
+	        this.githubPlacement = source["githubPlacement"];
+	        this.githubHideCounts = source["githubHideCounts"];
+	        this.githubSessionCounts = source["githubSessionCounts"];
+	        this.githubPlainIssues = source["githubPlainIssues"];
 	        this.terminalFontFamily = source["terminalFontFamily"];
 	        this.terminalShell = source["terminalShell"];
 	        this.shellChoices = this.convertValues(source["shellChoices"], session.ShellChoice);
@@ -2888,6 +3105,24 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class Worktree {
+	    path: string;
+	    branch: string;
+	    detached: boolean;
+	    current: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new Worktree(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.branch = source["branch"];
+	        this.detached = source["detached"];
+	        this.current = source["current"];
+	    }
 	}
 	export class WorktreeInfo {
 	    dir: string;

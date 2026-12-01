@@ -57,6 +57,20 @@ const backend = new Proxy({
     fixtureSession.viewOrder = order;
   },
   GetSessions: async () => [structuredClone(fixtureSession)],
+  // ?github: the tab's repository is on GitHub, with 3 open pull requests and no
+  // open issue; ?githubCountsFail: gh cannot count them.
+  GitHubRepoOfTab: async () => (fixtureParams.has('github') ? { repo: 'izll/demo', error: '' } : { repo: '', error: 'error.githubNoRepo' }),
+  GitHubOpenCounts: async (repo: string, fresh: boolean) => {
+    githubCalls.push(['GitHubOpenCounts', repo, fresh]);
+    if (fixtureParams.has('githubCountsFail')) throw 'error.ghNotLoggedIn';
+    return { pullRequests: openPullRequests, issues: Number(fixtureParams.get('githubIssues') ?? 0) };
+  },
+  ListPullRequests: async (...args: unknown[]) => {
+    githubCalls.push(['ListPullRequests', ...args]);
+    return [{ number: 12, title: 'Fix the update', author: 'muzsij', labels: [], state: 'OPEN', isDraft: false, comments: 0,
+      createdAt: '2026-11-28T10:00:00Z', updatedAt: '2026-11-30T10:00:00Z', url: 'u', reviewDecision: '', headRef: 'x', baseRef: 'master' }];
+  },
+  ListIssues: async (...args: unknown[]) => { githubCalls.push(['ListIssues', ...args]); return []; },
   GetGroups: async () => [],
 }, {
   get(target, key) {
@@ -65,6 +79,9 @@ const backend = new Proxy({
   },
 });
 const settingsSaves: unknown[][] = [];
+const githubCalls: unknown[][] = [];
+// Open pull requests on the stand-in GitHub; a test opens one more.
+let openPullRequests = 3;
 
 (window as any).go = { main: { App: backend, DictationService: backend } };
 (window as any).runtime = new Proxy({
@@ -97,6 +114,9 @@ settings.set({
   dictationBuffer: { x: 20, y: 30, w: 320, h: 180 },
   // ?modelDisplay=plain|off: how the status bar shows the tab's model.
   ...(fixtureParams.get('modelDisplay') ? { statusModelDisplay: fixtureParams.get('modelDisplay') } : {}),
+  // ?githubPlacement=icons, ?githubHideCounts: where the pull requests and issues are.
+  ...(fixtureParams.get('githubPlacement') ? { githubPlacement: fixtureParams.get('githubPlacement') } : {}),
+  ...(fixtureParams.has('githubHideCounts') ? { githubHideCounts: true } : {}),
 });
 sessions.set([fixtureSession as any]);
 selectedSessionId.set(fixtureSession.id);
@@ -113,6 +133,12 @@ selectedWindowIdx.set(0);
     await tick();
   },
   viewOrderCalls: () => structuredClone(viewOrderCalls),
+  githubCalls: () => structuredClone(githubCalls),
+  setOpenPullRequests: (count: number) => { openPullRequests = count; },
+  setSettings: async (patch: Record<string, unknown>) => {
+    settings.set({ ...get(settings), ...patch });
+    await tick();
+  },
   setBufferText: (text: string) => { bufferText = text; },
   promptsSent: () => structuredClone(promptsSent),
   fieldInserts: () => [...fieldInserts],
