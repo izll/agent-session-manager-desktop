@@ -6,6 +6,29 @@ Entries describe what changed for someone using the app. Internal refactoring,
 test and CI work is left out unless it changed behaviour. Dates are release
 dates; the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## 1.1.33 — 2026-12-02
+
+### Added
+
+- **What is not pushed yet.** The commit history's branch list says, for every branch,
+  how many of its commits are not pushed (↑), how many new ones wait on the remote (↓),
+  and when its remote branch was deleted. A branch that tracks none is counted against
+  every remote.
+- **The effort beside the model.** The status bar shows the reasoning effort the tab's
+  agent answers with next to its model — `Opus 5.5 | high` — read from its log, and at
+  once after `/effort`. Claude and Codex; can be turned off in Settings → Agents.
+- **Comments on the diff, sent to the agent.** A "+" beside a line of the diff opens a
+  comment; the comments are kept per tab and folder until sent, then go to the tab's
+  agent as one message — each with its file, line and code. Under its line in the hunk
+  view; above the list in the whole-file view.
+
+### Fixed
+
+- **Codex's model was often missing from the status bar.** Codex names its model only
+  at a turn's start, and a long turn pushed that line out of the part of the log that was
+  read. The log is now read through once, then only what is added.
+- A `/model` switch logged with the terminal's bold codes showed them in the model's name.
+
 ## 1.1.32 — 2026-12-02
 
 ### Added
