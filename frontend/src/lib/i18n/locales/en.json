@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "What the count beside this repository's button counts, and so what this list opens on. Kept for this repository in every session of the project.",
   "settings.githubRepoOverrides": "Repositories counted otherwise",
   "settings.githubRepoOverridesDesc": "Set with “Count here” in their lists; these win over the two settings above.",
-  "settings.githubRepoOverrideReset": "Back to the settings above"
+  "settings.githubRepoOverrideReset": "Back to the settings above",
+  "history.unpushed": "{count} commits not pushed",
+  "history.unpushedNoRemote": "{count} commits on no remote: this branch tracks none",
+  "history.behind": "{count} new commits on the remote",
+  "history.remoteGone": "Its remote branch was deleted",
+  "statusBar.effort": "Reasoning effort: {effort}",
+  "settings.statusEffort": "Effort beside the model",
+  "settings.statusEffortDesc": "The reasoning effort the agent answers with — low … max, or auto — beside its model, as its log names it.",
+  "diff.sendComments": "Send {count} comments",
+  "diff.sendCommentsHint": "Send the comments on these lines to this tab's agent, as one message",
+  "diff.addComment": "Comment on this line",
+  "diff.deleteComment": "Delete comment",
+  "diff.commentPlaceholder": "What should the agent do here? (Ctrl+Enter saves)",
+  "diff.saveComment": "Save"
 }

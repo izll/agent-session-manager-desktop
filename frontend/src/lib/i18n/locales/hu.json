@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Mit számoljon a repó gombja melletti szám, és így mire nyíljon ez a lista. Ehhez a repóhoz jegyzi meg, a projekt minden munkamenetében.",
   "settings.githubRepoOverrides": "Másképp számoló repók",
   "settings.githubRepoOverridesDesc": "A listájukban a „Számláló itt” sorral állítottad; ezeknél ez erősebb a fenti két beállításnál.",
-  "settings.githubRepoOverrideReset": "Vissza a fenti beállításra"
+  "settings.githubRepoOverrideReset": "Vissza a fenti beállításra",
+  "history.unpushed": "{count} commit nincs pusholva",
+  "history.unpushedNoRemote": "{count} commit egyik távoli ágon sincs fent: ez az ág nem követ távolit",
+  "history.behind": "{count} új commit a távolin",
+  "history.remoteGone": "A követett távoli ága törlődött",
+  "statusBar.effort": "Gondolkodási szint: {effort}",
+  "settings.statusEffort": "Effort a modell mellett",
+  "settings.statusEffortDesc": "Az agent gondolkodási szintje (low … max, vagy auto) a modellje mellett, ahogy a naplója mondja.",
+  "diff.sendComments": "{count} megjegyzés küldése",
+  "diff.sendCommentsHint": "A sorokhoz írt megjegyzések elküldése a fül agentjének, egy üzenetben",
+  "diff.addComment": "Megjegyzés ehhez a sorhoz",
+  "diff.deleteComment": "Megjegyzés törlése",
+  "diff.commentPlaceholder": "Mit csináljon itt az agent? (Ctrl+Enter menti)",
+  "diff.saveComment": "Mentés"
 }

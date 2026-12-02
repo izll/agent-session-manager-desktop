@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -24,6 +25,14 @@ type GitBranchEntry struct {
 	Hash      string `json:"hash"`
 	Committed string `json:"committed"`
 	Current   bool   `json:"current"`
+	// Ahead is how many of its commits are not pushed: past the branch it tracks, or —
+	// tracking none — on no remote at all. Zero where there is no remote to push to.
+	Ahead int `json:"ahead"`
+	// Behind is how many commits its remote branch has that it has not.
+	Behind int `json:"behind"`
+	// Tracking: it has a remote branch it pushes to. Gone: it had, and that was deleted.
+	Tracking bool `json:"tracking"`
+	Gone     bool `json:"gone"`
 }
 
 // GitBranchList is the read-only branch listing behind the badge dropdown.
@@ -114,7 +123,9 @@ func readGitBranchList(ctx context.Context, path string, limit int) GitBranchLis
 	list.Repository = true
 
 	// HEAD marks the current branch: %(HEAD) is "*" for it and " " otherwise.
-	const refFormat = "%(HEAD)%00%(refname:short)%00%(objectname:short)%00%(committerdate:iso-strict)"
+	// And whom it tracks, and how far apart: "ahead 2, behind 1", "gone", or nothing.
+	const refFormat = "%(HEAD)%00%(refname:short)%00%(objectname:short)%00%(committerdate:iso-strict)" +
+		"%00%(upstream:short)%00%(upstream:track,nobracket)"
 	output, err = runDashboardGit(ctx, path,
 		"for-each-ref",
 		"--sort=-committerdate",
@@ -129,8 +140,8 @@ func readGitBranchList(ctx context.Context, path string, limit int) GitBranchLis
 		if line == "" {
 			continue
 		}
-		fields := strings.SplitN(line, "\x00", 4)
-		if len(fields) != 4 || fields[1] == "" {
+		fields := strings.SplitN(line, "\x00", 6)
+		if len(fields) != 6 || fields[1] == "" {
 			continue
 		}
 		list.Total++
@@ -140,13 +151,51 @@ func readGitBranchList(ctx context.Context, path string, limit int) GitBranchLis
 			list.Truncated = true
 			continue
 		}
-		list.Branches = append(list.Branches, GitBranchEntry{
+		entry := GitBranchEntry{
 			Name:      fields[1],
 			Hash:      fields[2],
 			Committed: fields[3],
 			Current:   strings.TrimSpace(fields[0]) == "*",
-		})
+		}
+		entry.Tracking, entry.Gone, entry.Ahead, entry.Behind = readTrack(fields[4], fields[5])
+		list.Branches = append(list.Branches, entry)
+	}
+
+	// A branch that tracks nothing: its commits on no remote at all are the unpushed
+	// ones. Only where there is a remote to push to, and only for the branches shown.
+	if remotes, err := runDashboardGit(ctx, path, "remote"); err == nil && strings.TrimSpace(remotes) != "" {
+		for i := range list.Branches {
+			entry := &list.Branches[i]
+			if entry.Tracking || entry.Gone {
+				continue
+			}
+			count, err := runDashboardGit(ctx, path, "rev-list", "--count", "refs/heads/"+entry.Name, "--not", "--remotes")
+			if err == nil {
+				entry.Ahead, _ = strconv.Atoi(strings.TrimSpace(count))
+			}
+		}
 	}
 
 	return list
+}
+
+// readTrack reads for-each-ref's upstream and its "ahead 2, behind 1" / "gone".
+func readTrack(upstream, track string) (tracking, gone bool, ahead, behind int) {
+	if upstream == "" {
+		return false, false, 0, 0
+	}
+	if strings.TrimSpace(track) == "gone" {
+		return false, true, 0, 0
+	}
+	for _, part := range strings.Split(track, ",") {
+		word, number, _ := strings.Cut(strings.TrimSpace(part), " ")
+		n, _ := strconv.Atoi(number)
+		switch word {
+		case "ahead":
+			ahead = n
+		case "behind":
+			behind = n
+		}
+	}
+	return true, false, ahead, behind
 }

@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Was die Zahl neben der Schaltfläche dieses Repositorys zählt und worauf sich diese Liste öffnet. Gilt für dieses Repository in jeder Sitzung des Projekts.",
   "settings.githubRepoOverrides": "Anders gezählte Repositorys",
   "settings.githubRepoOverridesDesc": "In ihren Listen mit „Zählt hier“ gesetzt; sie gehen den beiden Einstellungen oben vor.",
-  "settings.githubRepoOverrideReset": "Zurück zu den Einstellungen oben"
+  "settings.githubRepoOverrideReset": "Zurück zu den Einstellungen oben",
+  "history.unpushed": "{count} Commits nicht gepusht",
+  "history.unpushedNoRemote": "{count} Commits auf keinem Remote: dieser Branch verfolgt keinen",
+  "history.behind": "{count} neue Commits auf dem Remote",
+  "history.remoteGone": "Sein Remote-Branch wurde gelöscht",
+  "statusBar.effort": "Denkaufwand: {effort}",
+  "settings.statusEffort": "Aufwand neben dem Modell",
+  "settings.statusEffortDesc": "Der Denkaufwand, mit dem der Agent antwortet – low … max oder auto – neben seinem Modell, wie sein Log ihn nennt.",
+  "diff.sendComments": "{count} Kommentare senden",
+  "diff.sendCommentsHint": "Die Kommentare zu diesen Zeilen in einer Nachricht an den Agenten dieses Tabs senden",
+  "diff.addComment": "Diese Zeile kommentieren",
+  "diff.deleteComment": "Kommentar löschen",
+  "diff.commentPlaceholder": "Was soll der Agent hier tun? (Strg+Enter speichert)",
+  "diff.saveComment": "Speichern"
 }

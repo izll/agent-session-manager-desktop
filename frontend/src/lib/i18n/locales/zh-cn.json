@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "此仓库按钮旁的数字统计什么，以及此列表默认打开的范围。在项目的所有会话中对该仓库保留。",
   "settings.githubRepoOverrides": "按其他方式计数的仓库",
   "settings.githubRepoOverridesDesc": "在其列表中用“此处计数”设置；优先于上面两项设置。",
-  "settings.githubRepoOverrideReset": "恢复为上面的设置"
+  "settings.githubRepoOverrideReset": "恢复为上面的设置",
+  "history.unpushed": "{count} 个提交未推送",
+  "history.unpushedNoRemote": "{count} 个提交不在任何远程上：此分支未跟踪远程",
+  "history.behind": "远程有 {count} 个新提交",
+  "history.remoteGone": "其远程分支已被删除",
+  "statusBar.effort": "推理强度：{effort}",
+  "settings.statusEffort": "在模型旁显示强度",
+  "settings.statusEffortDesc": "按日志所记，在模型旁显示代理回答所用的推理强度（low … max，或 auto）。",
+  "diff.sendComments": "发送 {count} 条评论",
+  "diff.sendCommentsHint": "将这些行上的评论合成一条消息发送给此标签页的代理",
+  "diff.addComment": "评论此行",
+  "diff.deleteComment": "删除评论",
+  "diff.commentPlaceholder": "代理在这里应做什么？（Ctrl+Enter 保存）",
+  "diff.saveComment": "保存"
 }

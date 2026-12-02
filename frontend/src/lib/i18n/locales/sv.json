@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Vad talet bredvid repots knapp räknar, och därmed vad listan öppnas på. Sparas för det här repot i alla projektets sessioner.",
   "settings.githubRepoOverrides": "Repon som räknas annorlunda",
   "settings.githubRepoOverridesDesc": "Satt med ”Räknar här” i deras listor; de går före de två inställningarna ovan.",
-  "settings.githubRepoOverrideReset": "Tillbaka till inställningarna ovan"
+  "settings.githubRepoOverrideReset": "Tillbaka till inställningarna ovan",
+  "history.unpushed": "{count} commits inte pushade",
+  "history.unpushedNoRemote": "{count} commits på ingen remote: grenen följer ingen",
+  "history.behind": "{count} nya commits på remoten",
+  "history.remoteGone": "Dess fjärrgren togs bort",
+  "statusBar.effort": "Resonemangsnivå: {effort}",
+  "settings.statusEffort": "Ansträngning bredvid modellen",
+  "settings.statusEffortDesc": "Resonemangsnivån agenten svarar med — low … max, eller auto — bredvid dess modell, som dess logg anger den.",
+  "diff.sendComments": "Skicka {count} kommentarer",
+  "diff.sendCommentsHint": "Skicka kommentarerna på raderna till flikens agent, i ett meddelande",
+  "diff.addComment": "Kommentera raden",
+  "diff.deleteComment": "Ta bort kommentar",
+  "diff.commentPlaceholder": "Vad ska agenten göra här? (Ctrl+Enter sparar)",
+  "diff.saveComment": "Spara"
 }

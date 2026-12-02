@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Що рахує число біля кнопки цього репозиторію і, отже, з чим відкривається цей список. Запам'ятовується для репозиторію в усіх сеансах проєкту.",
   "settings.githubRepoOverrides": "Репозиторії з власним підрахунком",
   "settings.githubRepoOverridesDesc": "Задано через «Рахувати тут» у їхніх списках; важливіші за два налаштування вище.",
-  "settings.githubRepoOverrideReset": "Повернути налаштування вище"
+  "settings.githubRepoOverrideReset": "Повернути налаштування вище",
+  "history.unpushed": "Не надіслано комітів: {count}",
+  "history.unpushedNoRemote": "Комітів немає на жодному віддаленому: {count} — гілка нічого не відстежує",
+  "history.behind": "Нових комітів на віддаленому: {count}",
+  "history.remoteGone": "Її віддалену гілку видалено",
+  "statusBar.effort": "Рівень міркувань: {effort}",
+  "settings.statusEffort": "Зусилля поруч із моделлю",
+  "settings.statusEffortDesc": "Рівень міркувань, з яким відповідає агент — low … max або auto — поруч із його моделлю, як зазначено в його журналі.",
+  "diff.sendComments": "Надіслати коментарі ({count})",
+  "diff.sendCommentsHint": "Надіслати коментарі до рядків агенту цієї вкладки одним повідомленням",
+  "diff.addComment": "Коментар до рядка",
+  "diff.deleteComment": "Видалити коментар",
+  "diff.commentPlaceholder": "Що агенту тут зробити? (Ctrl+Enter — зберегти)",
+  "diff.saveComment": "Зберегти"
 }

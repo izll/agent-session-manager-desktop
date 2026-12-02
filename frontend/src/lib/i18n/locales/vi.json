@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Con số cạnh nút của kho này đếm gì, và vì thế danh sách mở với bộ lọc nào. Được ghi nhớ cho kho này trong mọi phiên của dự án.",
   "settings.githubRepoOverrides": "Kho đếm theo cách khác",
   "settings.githubRepoOverridesDesc": "Đặt bằng “Đếm ở đây” trong danh sách của chúng; được ưu tiên hơn hai cài đặt ở trên.",
-  "settings.githubRepoOverrideReset": "Quay về cài đặt ở trên"
+  "settings.githubRepoOverrideReset": "Quay về cài đặt ở trên",
+  "history.unpushed": "{count} commit chưa đẩy",
+  "history.unpushedNoRemote": "{count} commit không có trên remote nào: nhánh này không theo dõi remote nào",
+  "history.behind": "{count} commit mới trên remote",
+  "history.remoteGone": "Nhánh remote của nó đã bị xóa",
+  "statusBar.effort": "Mức suy luận: {effort}",
+  "settings.statusEffort": "Mức nỗ lực cạnh mô hình",
+  "settings.statusEffortDesc": "Mức suy luận agent dùng để trả lời — low … max, hoặc auto — cạnh mô hình của nó, theo nhật ký.",
+  "diff.sendComments": "Gửi {count} bình luận",
+  "diff.sendCommentsHint": "Gửi các bình luận trên những dòng này cho agent của tab, trong một tin nhắn",
+  "diff.addComment": "Bình luận dòng này",
+  "diff.deleteComment": "Xóa bình luận",
+  "diff.commentPlaceholder": "Agent nên làm gì ở đây? (Ctrl+Enter để lưu)",
+  "diff.saveComment": "Lưu"
 }

@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "이 저장소 버튼 옆 숫자가 무엇을 셀지, 그래서 이 목록이 무엇으로 열릴지 정합니다. 프로젝트의 모든 세션에서 이 저장소에 대해 기억합니다.",
   "settings.githubRepoOverrides": "다르게 세는 저장소",
   "settings.githubRepoOverridesDesc": "목록의 “여기서 셀 것”으로 설정했습니다. 위 두 설정보다 우선합니다.",
-  "settings.githubRepoOverrideReset": "위 설정으로 되돌리기"
+  "settings.githubRepoOverrideReset": "위 설정으로 되돌리기",
+  "history.unpushed": "{count}개 커밋이 푸시되지 않음",
+  "history.unpushedNoRemote": "{count}개 커밋이 어떤 원격에도 없음: 이 브랜치는 원격을 추적하지 않음",
+  "history.behind": "원격에 새 커밋 {count}개",
+  "history.remoteGone": "추적하던 원격 브랜치가 삭제됨",
+  "statusBar.effort": "추론 수준: {effort}",
+  "settings.statusEffort": "모델 옆에 노력 수준",
+  "settings.statusEffortDesc": "에이전트가 답하는 추론 수준(low … max 또는 auto)을 로그에 적힌 대로 모델 옆에 표시합니다.",
+  "diff.sendComments": "댓글 {count}개 보내기",
+  "diff.sendCommentsHint": "이 줄들의 댓글을 이 탭의 에이전트에게 하나의 메시지로 보냅니다",
+  "diff.addComment": "이 줄에 댓글",
+  "diff.deleteComment": "댓글 삭제",
+  "diff.commentPlaceholder": "에이전트가 여기서 무엇을 해야 하나요? (Ctrl+Enter로 저장)",
+  "diff.saveComment": "저장"
 }

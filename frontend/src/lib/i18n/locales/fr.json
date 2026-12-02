@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Ce que compte le nombre à côté du bouton de ce dépôt, et donc sur quoi s'ouvre cette liste. Gardé pour ce dépôt dans toutes les sessions du projet.",
   "settings.githubRepoOverrides": "Dépôts comptés autrement",
   "settings.githubRepoOverridesDesc": "Réglés avec « Compte ici » dans leurs listes ; ils l'emportent sur les deux réglages ci-dessus.",
-  "settings.githubRepoOverrideReset": "Revenir aux réglages ci-dessus"
+  "settings.githubRepoOverrideReset": "Revenir aux réglages ci-dessus",
+  "history.unpushed": "{count} commits non poussés",
+  "history.unpushedNoRemote": "{count} commits sur aucun remote : cette branche n'en suit aucun",
+  "history.behind": "{count} nouveaux commits sur le remote",
+  "history.remoteGone": "Sa branche distante a été supprimée",
+  "statusBar.effort": "Effort de réflexion : {effort}",
+  "settings.statusEffort": "Effort à côté du modèle",
+  "settings.statusEffortDesc": "L'effort de réflexion avec lequel l'agent répond — low … max, ou auto — à côté de son modèle, tel que son journal le nomme.",
+  "diff.sendComments": "Envoyer {count} commentaires",
+  "diff.sendCommentsHint": "Envoyer les commentaires de ces lignes à l'agent de cet onglet, en un seul message",
+  "diff.addComment": "Commenter cette ligne",
+  "diff.deleteComment": "Supprimer le commentaire",
+  "diff.commentPlaceholder": "Que doit faire l'agent ici ? (Ctrl+Entrée enregistre)",
+  "diff.saveComment": "Enregistrer"
 }

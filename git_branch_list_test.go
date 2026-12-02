@@ -186,3 +186,67 @@ func TestListGitBranchesEmptyPath(t *testing.T) {
 		t.Fatalf("expected an empty slice rather than nil, got %#v", list)
 	}
 }
+
+// commitIn adds a commit to the branch checked out in repo.
+func commitIn(t *testing.T, repo, file string) {
+	t.Helper()
+	dashboardWriteFile(t, repo, file, file+"\n")
+	dashboardGit(t, repo, "add", file)
+	dashboardGit(t, repo, "commit", "-m", "add "+file)
+}
+
+// What has not been pushed: ahead of the branch it tracks, behind it, a branch that
+// tracks nothing counted against every remote, and one whose remote branch is gone.
+func TestReadGitBranchListSaysWhatIsNotPushed(t *testing.T) {
+	remote := t.TempDir()
+	dashboardGit(t, remote, "init", "--bare", "--initial-branch=main")
+	repo := gitBranchListRepo(t)
+	dashboardGit(t, repo, "remote", "add", "origin", remote)
+	dashboardGit(t, repo, "push", "-u", "origin", "main")
+	dashboardGit(t, repo, "checkout", "-b", "gone")
+	dashboardGit(t, repo, "push", "-u", "origin", "gone")
+	dashboardGit(t, repo, "push", "origin", "--delete", "gone")
+	dashboardGit(t, repo, "fetch", "--prune")
+
+	// main: two commits ahead.
+	dashboardGit(t, repo, "checkout", "main")
+	commitIn(t, repo, "a.txt")
+	commitIn(t, repo, "b.txt")
+	// behind: one commit behind its remote branch, none ahead.
+	dashboardGit(t, repo, "checkout", "-b", "behind", "main~2")
+	commitIn(t, repo, "c.txt")
+	dashboardGit(t, repo, "push", "-u", "origin", "behind")
+	dashboardGit(t, repo, "reset", "--hard", "HEAD~1")
+	// local: never pushed, one commit of its own.
+	dashboardGit(t, repo, "checkout", "-b", "local", "main~2")
+	commitIn(t, repo, "d.txt")
+	dashboardGit(t, repo, "checkout", "main")
+
+	list := readGitBranchList(context.Background(), repo, gitBranchListLimit)
+	got := map[string]GitBranchEntry{}
+	for _, b := range list.Branches {
+		got[b.Name] = b
+	}
+	if b := got["main"]; b.Ahead != 2 || b.Behind != 0 || !b.Tracking {
+		t.Errorf("main: %+v", b)
+	}
+	if b := got["behind"]; b.Ahead != 0 || b.Behind != 1 || !b.Tracking {
+		t.Errorf("behind: %+v", b)
+	}
+	if b := got["local"]; b.Ahead != 1 || b.Tracking {
+		t.Errorf("local: %+v", b)
+	}
+	if b := got["gone"]; !b.Gone {
+		t.Errorf("gone: %+v", b)
+	}
+}
+
+// A repository with no remote at all pushes nowhere: nothing is said to be unpushed.
+func TestReadGitBranchListWithoutRemotesSaysNothingUnpushed(t *testing.T) {
+	repo := gitBranchListRepo(t)
+	commitIn(t, repo, "a.txt")
+	list := readGitBranchList(context.Background(), repo, gitBranchListLimit)
+	if len(list.Branches) != 1 || list.Branches[0].Ahead != 0 {
+		t.Fatalf("got %+v", list.Branches)
+	}
+}

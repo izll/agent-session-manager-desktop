@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Co liczy liczba obok przycisku tego repozytorium, a więc na czym otwiera się ta lista. Zapamiętane dla tego repozytorium we wszystkich sesjach projektu.",
   "settings.githubRepoOverrides": "Repozytoria liczone inaczej",
   "settings.githubRepoOverridesDesc": "Ustawione przez „Licz tutaj” na ich listach; mają pierwszeństwo przed dwoma ustawieniami powyżej.",
-  "settings.githubRepoOverrideReset": "Wróć do ustawień powyżej"
+  "settings.githubRepoOverrideReset": "Wróć do ustawień powyżej",
+  "history.unpushed": "{count} commitów nie wypchniętych",
+  "history.unpushedNoRemote": "{count} commitów na żadnym zdalnym: ta gałąź żadnej nie śledzi",
+  "history.behind": "{count} nowych commitów na zdalnym",
+  "history.remoteGone": "Jej zdalna gałąź została usunięta",
+  "statusBar.effort": "Poziom rozumowania: {effort}",
+  "settings.statusEffort": "Wysiłek obok modelu",
+  "settings.statusEffortDesc": "Poziom rozumowania, z jakim odpowiada agent — low … max lub auto — obok jego modelu, tak jak podaje jego log.",
+  "diff.sendComments": "Wyślij komentarze ({count})",
+  "diff.sendCommentsHint": "Wyślij komentarze do tych wierszy agentowi tej karty w jednej wiadomości",
+  "diff.addComment": "Skomentuj ten wiersz",
+  "diff.deleteComment": "Usuń komentarz",
+  "diff.commentPlaceholder": "Co agent ma tu zrobić? (Ctrl+Enter zapisuje)",
+  "diff.saveComment": "Zapisz"
 }

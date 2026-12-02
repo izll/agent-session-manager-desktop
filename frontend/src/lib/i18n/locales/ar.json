@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "ما يعدّه الرقم بجانب زر هذا المستودع، وبالتالي ما تُفتح عليه هذه القائمة. يُحفظ لهذا المستودع في كل جلسات المشروع.",
   "settings.githubRepoOverrides": "مستودعات تُعدّ بطريقة أخرى",
   "settings.githubRepoOverridesDesc": "ضُبطت عبر «العدّ هنا» في قوائمها؛ وتتقدّم على الإعدادين أعلاه.",
-  "settings.githubRepoOverrideReset": "العودة إلى الإعدادات أعلاه"
+  "settings.githubRepoOverrideReset": "العودة إلى الإعدادات أعلاه",
+  "history.unpushed": "{count} من الإيداعات لم تُدفع",
+  "history.unpushedNoRemote": "{count} من الإيداعات ليست على أي مستودع بعيد: هذا الفرع لا يتتبع أيًا منها",
+  "history.behind": "{count} إيداعات جديدة على البعيد",
+  "history.remoteGone": "حُذف فرعه البعيد",
+  "statusBar.effort": "مستوى الاستدلال: {effort}",
+  "settings.statusEffort": "مستوى الجهد بجانب النموذج",
+  "settings.statusEffortDesc": "مستوى الاستدلال الذي يجيب به الوكيل — low … max أو auto — بجانب نموذجه، كما يذكره سجله.",
+  "diff.sendComments": "إرسال {count} تعليقات",
+  "diff.sendCommentsHint": "أرسل التعليقات على هذه الأسطر إلى وكيل علامة التبويب في رسالة واحدة",
+  "diff.addComment": "علّق على هذا السطر",
+  "diff.deleteComment": "حذف التعليق",
+  "diff.commentPlaceholder": "ماذا يجب أن يفعل الوكيل هنا؟ (Ctrl+Enter للحفظ)",
+  "diff.saveComment": "حفظ"
 }

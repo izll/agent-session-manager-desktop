@@ -34,6 +34,7 @@
   import { hasOneSide } from '../../utils/sideBySide';
   import { settings, saveSettings } from '../../stores/settings';
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
+  import BranchMarks from './BranchMarks.svelte';
 
   export let show = false;
   export let projectId = '';
@@ -1044,19 +1045,23 @@
           <button
             class="branch-row"
             class:selected={branch === ''}
+            data-branch={currentBranch}
             on:click={() => changeBranch('')}
           >
-            {currentBranch || $t('history.currentBranch')}
+            <span class="branch-name">{currentBranch || $t('history.currentBranch')}</span>
+            <BranchMarks entry={branches.find((b) => b.current)} />
             <span class="branch-tag">{$t('history.current')}</span>
           </button>
           {#each branches.filter((b) => !b.current) as entry (entry.name)}
             <button
               class="branch-row"
               class:selected={branch === entry.name}
+              data-branch={entry.name}
               on:click={() => changeBranch(entry.name)}
               title={entry.name}
             >
-              {entry.name}
+              <span class="branch-name">{entry.name}</span>
+              <BranchMarks {entry} />
             </button>
           {/each}
         </div>
@@ -1526,6 +1531,7 @@
     color: #e06c75;
   }
 
+  .branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .branch-row {
     display: flex;
     align-items: center;

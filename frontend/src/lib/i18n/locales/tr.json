@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Bu deponun düğmesinin yanındaki sayının neyi saydığı, dolayısıyla bu listenin neyle açıldığı. Projenin her oturumunda bu depo için geçerli.",
   "settings.githubRepoOverrides": "Farklı sayılan depolar",
   "settings.githubRepoOverridesDesc": "Listelerinde “Burada say” ile ayarlandı; yukarıdaki iki ayardan önce gelir.",
-  "settings.githubRepoOverrideReset": "Yukarıdaki ayarlara dön"
+  "settings.githubRepoOverrideReset": "Yukarıdaki ayarlara dön",
+  "history.unpushed": "{count} commit gönderilmedi",
+  "history.unpushedNoRemote": "{count} commit hiçbir uzakta yok: bu dal hiçbirini izlemiyor",
+  "history.behind": "Uzakta {count} yeni commit",
+  "history.remoteGone": "Uzak dalı silindi",
+  "statusBar.effort": "Akıl yürütme düzeyi: {effort}",
+  "settings.statusEffort": "Modelin yanında efor",
+  "settings.statusEffortDesc": "Ajanın yanıt verdiği akıl yürütme düzeyi — low … max ya da auto — günlüğünde yazdığı gibi modelinin yanında.",
+  "diff.sendComments": "{count} yorumu gönder",
+  "diff.sendCommentsHint": "Bu satırlardaki yorumları tek mesajda bu sekmenin ajanına gönder",
+  "diff.addComment": "Bu satıra yorum yaz",
+  "diff.deleteComment": "Yorumu sil",
+  "diff.commentPlaceholder": "Ajan burada ne yapmalı? (Ctrl+Enter kaydeder)",
+  "diff.saveComment": "Kaydet"
 }

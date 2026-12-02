@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "ตัวเลขข้างปุ่มของ repo นี้นับอะไร และรายการนี้จะเปิดด้วยตัวกรองใด จำไว้สำหรับ repo นี้ในทุกเซสชันของโปรเจกต์",
   "settings.githubRepoOverrides": "repo ที่นับต่างออกไป",
   "settings.githubRepoOverridesDesc": "ตั้งด้วย “นับที่นี่” ในรายการของมัน มีผลเหนือการตั้งค่าสองรายการด้านบน",
-  "settings.githubRepoOverrideReset": "กลับไปใช้การตั้งค่าด้านบน"
+  "settings.githubRepoOverrideReset": "กลับไปใช้การตั้งค่าด้านบน",
+  "history.unpushed": "{count} commit ยังไม่ได้ push",
+  "history.unpushedNoRemote": "{count} commit ไม่อยู่บน remote ใดเลย: branch นี้ไม่ได้ติดตาม remote",
+  "history.behind": "{count} commit ใหม่บน remote",
+  "history.remoteGone": "branch ฝั่ง remote ของมันถูกลบแล้ว",
+  "statusBar.effort": "ระดับการคิด: {effort}",
+  "settings.statusEffort": "ระดับความพยายามข้างโมเดล",
+  "settings.statusEffortDesc": "ระดับการคิดที่ agent ใช้ตอบ (low … max หรือ auto) ข้างโมเดลของมัน ตามที่บันทึกไว้ในล็อก",
+  "diff.sendComments": "ส่งความคิดเห็น {count} รายการ",
+  "diff.sendCommentsHint": "ส่งความคิดเห็นของบรรทัดเหล่านี้ให้ agent ของแท็บนี้ในข้อความเดียว",
+  "diff.addComment": "แสดงความคิดเห็นบรรทัดนี้",
+  "diff.deleteComment": "ลบความคิดเห็น",
+  "diff.commentPlaceholder": "ให้ agent ทำอะไรที่นี่? (Ctrl+Enter เพื่อบันทึก)",
+  "diff.saveComment": "บันทึก"
 }

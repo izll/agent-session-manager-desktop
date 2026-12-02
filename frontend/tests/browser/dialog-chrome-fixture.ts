@@ -94,7 +94,13 @@ const backend = new Proxy({
   ListCheckpoints: async () => [],
   ListServerDirectory: async () => ({ path: '/home/deploy', entries: [] }),
   GetResumeSessionsOn: async () => [],
-  ListGitBranches: async () => ({ branches: [{ name: 'master', current: true }] }),
+  // ?branchTrack: branches ahead of, behind, without, and with a gone remote branch.
+  ListGitBranches: async () => ({ branches: params.has('branchTrack') ? [
+    { name: 'master', current: true, ahead: 2, behind: 1, tracking: true },
+    { name: 'feature', ahead: 3, tracking: false },
+    { name: 'old', gone: true },
+    { name: 'clean', tracking: true },
+  ] : [{ name: 'master', current: true }] }),
   GetGitHistory: async () => ({ repository: true, commits: [], hasMore: false, skip: 0 }),
   GetGitCommitFiles: async () => [],
   GetAllTasks: async () => [{

@@ -894,6 +894,10 @@ export namespace main {
 	    hash: string;
 	    committed: string;
 	    current: boolean;
+	    ahead: number;
+	    behind: number;
+	    tracking: boolean;
+	    gone: boolean;
 
 	    static createFrom(source: any = {}) {
 	        return new GitBranchEntry(source);
@@ -905,6 +909,10 @@ export namespace main {
 	        this.hash = source["hash"];
 	        this.committed = source["committed"];
 	        this.current = source["current"];
+	        this.ahead = source["ahead"];
+	        this.behind = source["behind"];
+	        this.tracking = source["tracking"];
+	        this.gone = source["gone"];
 	    }
 	}
 	export class GitBranchInfo {
@@ -2473,6 +2481,7 @@ export namespace main {
 	    terminalCopyCleanAgents: string[];
 	    quitStopsSessions: string;
 	    statusModelDisplay: string;
+	    statusHideEffort: boolean;
 	    githubPlacement: string;
 	    githubHideCounts: boolean;
 	    githubSessionCounts: string;
@@ -2560,6 +2569,7 @@ export namespace main {
 	        this.terminalCopyCleanAgents = source["terminalCopyCleanAgents"];
 	        this.quitStopsSessions = source["quitStopsSessions"];
 	        this.statusModelDisplay = source["statusModelDisplay"];
+	        this.statusHideEffort = source["statusHideEffort"];
 	        this.githubPlacement = source["githubPlacement"];
 	        this.githubHideCounts = source["githubHideCounts"];
 	        this.githubSessionCounts = source["githubSessionCounts"];
@@ -2712,6 +2722,7 @@ export namespace main {
 	    switched: boolean;
 	    at: string;
 	    conversation: string;
+	    effort: string;
 
 	    static createFrom(source: any = {}) {
 	        return new TabModel(source);
@@ -2723,6 +2734,7 @@ export namespace main {
 	        this.switched = source["switched"];
 	        this.at = source["at"];
 	        this.conversation = source["conversation"];
+	        this.effort = source["effort"];
 	    }
 	}
 	export class TabMoveResult {

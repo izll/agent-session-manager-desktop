@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Что считает число у кнопки этого репозитория и, значит, с чем открывается этот список. Запоминается для репозитория во всех сеансах проекта.",
   "settings.githubRepoOverrides": "Репозитории со своим подсчётом",
   "settings.githubRepoOverridesDesc": "Заданы через «Считать здесь» в их списках; важнее двух настроек выше.",
-  "settings.githubRepoOverrideReset": "Вернуть настройки выше"
+  "settings.githubRepoOverrideReset": "Вернуть настройки выше",
+  "history.unpushed": "Не отправлено коммитов: {count}",
+  "history.unpushedNoRemote": "Коммитов нет ни на одном удалённом: {count} — ветка ничего не отслеживает",
+  "history.behind": "Новых коммитов на удалённом: {count}",
+  "history.remoteGone": "Её удалённая ветка удалена",
+  "statusBar.effort": "Уровень рассуждений: {effort}",
+  "settings.statusEffort": "Усилие рядом с моделью",
+  "settings.statusEffortDesc": "Уровень рассуждений, с которым отвечает агент — low … max или auto — рядом с его моделью, как указано в его журнале.",
+  "diff.sendComments": "Отправить комментарии ({count})",
+  "diff.sendCommentsHint": "Отправить комментарии к строкам агенту этой вкладки одним сообщением",
+  "diff.addComment": "Комментарий к строке",
+  "diff.deleteComment": "Удалить комментарий",
+  "diff.commentPlaceholder": "Что агенту здесь сделать? (Ctrl+Enter — сохранить)",
+  "diff.saveComment": "Сохранить"
 }

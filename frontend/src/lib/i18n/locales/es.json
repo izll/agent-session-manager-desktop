@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Qué cuenta el número junto al botón de este repositorio y, por tanto, con qué se abre esta lista. Se guarda para este repositorio en todas las sesiones del proyecto.",
   "settings.githubRepoOverrides": "Repositorios contados de otro modo",
   "settings.githubRepoOverridesDesc": "Fijados con «Cuenta aquí» en sus listas; mandan sobre los dos ajustes de arriba.",
-  "settings.githubRepoOverrideReset": "Volver a los ajustes de arriba"
+  "settings.githubRepoOverrideReset": "Volver a los ajustes de arriba",
+  "history.unpushed": "{count} commits sin subir",
+  "history.unpushedNoRemote": "{count} commits en ningún remoto: esta rama no sigue ninguno",
+  "history.behind": "{count} commits nuevos en el remoto",
+  "history.remoteGone": "Su rama remota se borró",
+  "statusBar.effort": "Esfuerzo de razonamiento: {effort}",
+  "settings.statusEffort": "Esfuerzo junto al modelo",
+  "settings.statusEffortDesc": "El esfuerzo de razonamiento con el que responde el agente — low … max, o auto — junto a su modelo, según su registro.",
+  "diff.sendComments": "Enviar {count} comentarios",
+  "diff.sendCommentsHint": "Enviar los comentarios de estas líneas al agente de esta pestaña, en un solo mensaje",
+  "diff.addComment": "Comentar esta línea",
+  "diff.deleteComment": "Borrar comentario",
+  "diff.commentPlaceholder": "¿Qué debe hacer el agente aquí? (Ctrl+Intro guarda)",
+  "diff.saveComment": "Guardar"
 }

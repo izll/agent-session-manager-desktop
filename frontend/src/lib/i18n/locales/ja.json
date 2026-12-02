@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "このリポジトリのボタン横の数が何を数えるか、つまりこの一覧が何で開くか。プロジェクトの全セッションでこのリポジトリについて記憶します。",
   "settings.githubRepoOverrides": "別の数え方のリポジトリ",
   "settings.githubRepoOverridesDesc": "一覧の「ここでの数え方」で設定したもの。上の 2 つの設定より優先されます。",
-  "settings.githubRepoOverrideReset": "上の設定に戻す"
+  "settings.githubRepoOverrideReset": "上の設定に戻す",
+  "history.unpushed": "{count} 件のコミットが未プッシュ",
+  "history.unpushedNoRemote": "{count} 件のコミットがどのリモートにもありません（追跡なし）",
+  "history.behind": "リモートに {count} 件の新しいコミット",
+  "history.remoteGone": "追跡先のリモートブランチは削除されました",
+  "statusBar.effort": "推論の深さ: {effort}",
+  "settings.statusEffort": "モデル横にエフォート",
+  "settings.statusEffortDesc": "エージェントが応答に使う推論の深さ（low … max、または auto）を、ログに記録されたとおりモデルの横に表示します。",
+  "diff.sendComments": "{count} 件のコメントを送信",
+  "diff.sendCommentsHint": "これらの行へのコメントを、このタブのエージェントに 1 つのメッセージで送ります",
+  "diff.addComment": "この行にコメント",
+  "diff.deleteComment": "コメントを削除",
+  "diff.commentPlaceholder": "ここでエージェントに何をさせますか？（Ctrl+Enter で保存）",
+  "diff.saveComment": "保存"
 }

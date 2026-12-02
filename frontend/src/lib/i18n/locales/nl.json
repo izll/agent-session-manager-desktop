@@ -2005,5 +2005,18 @@
   "github.repoCountHint": "Wat het getal naast de knop van deze repository telt, en dus waarop deze lijst opent. Bewaard voor deze repository in elke sessie van het project.",
   "settings.githubRepoOverrides": "Anders getelde repository's",
   "settings.githubRepoOverridesDesc": "Ingesteld met „Telt hier” in hun lijsten; ze gaan voor de twee instellingen hierboven.",
-  "settings.githubRepoOverrideReset": "Terug naar de instellingen hierboven"
+  "settings.githubRepoOverrideReset": "Terug naar de instellingen hierboven",
+  "history.unpushed": "{count} commits niet gepusht",
+  "history.unpushedNoRemote": "{count} commits op geen enkele remote: deze branch volgt er geen",
+  "history.behind": "{count} nieuwe commits op de remote",
+  "history.remoteGone": "Zijn remote branch is verwijderd",
+  "statusBar.effort": "Redeneerinspanning: {effort}",
+  "settings.statusEffort": "Inspanning naast het model",
+  "settings.statusEffortDesc": "De redeneerinspanning waarmee de agent antwoordt — low … max, of auto — naast zijn model, zoals zijn log die noemt.",
+  "diff.sendComments": "{count} opmerkingen versturen",
+  "diff.sendCommentsHint": "De opmerkingen bij deze regels in één bericht naar de agent van dit tabblad sturen",
+  "diff.addComment": "Opmerking bij deze regel",
+  "diff.deleteComment": "Opmerking verwijderen",
+  "diff.commentPlaceholder": "Wat moet de agent hier doen? (Ctrl+Enter bewaart)",
+  "diff.saveComment": "Bewaren"
 }
