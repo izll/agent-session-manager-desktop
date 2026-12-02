@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -38,6 +40,9 @@ type TabModel struct {
 	At string `json:"at"`
 	// Conversation is the log's conversation id.
 	Conversation string `json:"conversation"`
+	// Effort is the reasoning effort ("low" … "max", "auto"): the last answer's, or
+	// one set since with /effort. Empty where the log does not say.
+	Effort string `json:"effort"`
 }
 
 // modelLogTail is how much of a log's end is read: the last answer is near it.
@@ -65,7 +70,12 @@ func (a *App) GetTabModel(sessionID string, windowIdx int) TabModel {
 		}
 		return readTabModel(findClaudeLog(roots.Claude, conversation), conversation, latestClaudeModel)
 	case session.AgentCodex:
-		return readTabModel(findCodexLog(roots.Codex, stored), stored, latestCodexModel)
+		model := TabModel{Conversation: stored}
+		if path := findCodexLog(roots.Codex, stored); path != "" {
+			model = readCodexModel(path)
+			model.Conversation = stored
+		}
+		return model
 	}
 	return TabModel{}
 }
@@ -143,18 +153,22 @@ func eachLineBackwards(log []byte, visit func([]byte) bool) {
 	}
 }
 
-// latestClaudeModel is the last word on the model in a Claude conversation log.
+// latestClaudeModel is the last word on the model, and on the effort, in a Claude
+// conversation log. An answer settles both — it names its model and the effort it was
+// made with; a /model or /effort since settles its own.
 func latestClaudeModel(log []byte) (TabModel, bool) {
 	var found TabModel
-	ok := false
+	haveModel, haveEffort := false, false
 	eachLineBackwards(log, func(line []byte) bool {
-		if !bytes.Contains(line, []byte(`"model"`)) && !bytes.Contains(line, []byte("Set model to")) {
+		if !bytes.Contains(line, []byte(`"model"`)) && !bytes.Contains(line, []byte("Set model to")) &&
+			!bytes.Contains(line, []byte("ffort level")) {
 			return true
 		}
 		var entry struct {
 			Type        string `json:"type"`
 			IsSidechain bool   `json:"isSidechain"`
 			Timestamp   string `json:"timestamp"`
+			Effort      string `json:"effort"`
 			Message     struct {
 				Model   string          `json:"model"`
 				Content json.RawMessage `json:"content"`
@@ -164,24 +178,47 @@ func latestClaudeModel(log []byte) (TabModel, bool) {
 			return true
 		}
 		if entry.Type == "assistant" && entry.Message.Model != "" && entry.Message.Model != "<synthetic>" {
-			found, ok = TabModel{Model: entry.Message.Model, At: entry.Timestamp}, true
+			if !haveModel {
+				found.Model, found.At, haveModel = entry.Message.Model, entry.Timestamp, true
+			}
+			if !haveEffort {
+				found.Effort, haveEffort = entry.Effort, true
+			}
 			return false
 		}
 		var content string
 		if entry.Type == "user" && json.Unmarshal(entry.Message.Content, &content) == nil {
-			if name, switched := switchedModelName(content); switched {
-				found, ok = TabModel{Model: name, Switched: true, At: entry.Timestamp}, true
-				return false
+			if name, switched := switchedModelName(content); switched && !haveModel {
+				found.Model, found.Switched, found.At, haveModel = name, true, entry.Timestamp, true
+			}
+			if effort, set := switchedEffort(content); set && !haveEffort {
+				found.Effort, haveEffort = effort, true
 			}
 		}
-		return true
+		return !(haveModel && haveEffort)
 	})
-	return found, ok
+	return found, haveModel
 }
+
+// effortSwitch reads the effort /effort set, or reported, from its logged output:
+// "Set effort level to max …", "Effort level set to auto", "Current effort level: max".
+var effortSwitch = regexp.MustCompile(`(?:Set effort level to|Effort level set to|Current effort level:)\s+([A-Za-z]+)`)
+
+func switchedEffort(content string) (string, bool) {
+	match := effortSwitch.FindStringSubmatch(content)
+	if match == nil {
+		return "", false
+	}
+	return strings.ToLower(match[1]), true
+}
+
+// terminalCodes are the bold and colour codes some versions log names with.
+var terminalCodes = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
 // switchedModelName reads the model a /model command set, from its logged output:
 // "Set model to `Opus 5.5` and saved as your default…".
 func switchedModelName(content string) (string, bool) {
+	content = terminalCodes.ReplaceAllString(content, "")
 	const marker = "Set model to "
 	at := strings.Index(content, marker)
 	if at < 0 {
@@ -213,13 +250,14 @@ func latestCodexModel(log []byte) (TabModel, bool) {
 		var entry struct {
 			Timestamp string `json:"timestamp"`
 			Payload   struct {
-				Model string `json:"model"`
+				Model  string `json:"model"`
+				Effort string `json:"effort"`
 			} `json:"payload"`
 		}
 		if json.Unmarshal(line, &entry) != nil || entry.Payload.Model == "" {
 			return true
 		}
-		found, ok = TabModel{Model: entry.Payload.Model, At: entry.Timestamp}, true
+		found, ok = TabModel{Model: entry.Payload.Model, At: entry.Timestamp, Effort: entry.Payload.Effort}, true
 		return false
 	})
 	return found, ok
@@ -324,4 +362,58 @@ func normalStatusModelDisplay(mode string) string {
 		return mode
 	}
 	return ""
+}
+
+// Codex names its model and effort only where a turn starts, and one turn can write
+// megabytes after it, past any tail. So its log is read through once, and after that
+// only what has been added since; the last turn's start found so far is kept.
+type codexModelRead struct {
+	offset int64
+	model  TabModel
+}
+
+var codexModels sync.Map // path → codexModelRead
+
+func readCodexModel(path string) TabModel {
+	var kept codexModelRead
+	if known, ok := codexModels.Load(path); ok {
+		kept = known.(codexModelRead)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return kept.model
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return kept.model
+	}
+	// Shorter than where it was left: another file under the name. Read it afresh.
+	if info.Size() < kept.offset {
+		kept = codexModelRead{}
+	}
+	if info.Size() == kept.offset {
+		return kept.model
+	}
+	if _, err := file.Seek(kept.offset, io.SeekStart); err != nil {
+		return kept.model
+	}
+	// Line by line, so a log of hundreds of megabytes is never held whole; only the
+	// turns' starts are parsed.
+	reader := bufio.NewReaderSize(file, 256<<10)
+	for {
+		line, err := reader.ReadBytes('\n')
+		if err != nil {
+			// The last line not yet finished: read when it is.
+			break
+		}
+		kept.offset += int64(len(line))
+		if bytes.Contains(line, []byte(`"turn_context"`)) {
+			if model, ok := latestCodexModel(line); ok {
+				kept.model = model
+			}
+		}
+	}
+	codexModels.Store(path, kept)
+	return kept.model
 }

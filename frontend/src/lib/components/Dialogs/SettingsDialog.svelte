@@ -1782,6 +1782,23 @@
                 on:change={(e) => saveSettings({ statusModelDisplay: e.detail === 'highlight' ? '' : e.detail as 'plain' | 'off' })}
               />
             </div>
+
+            <label class="setting-item" data-setting="status-effort">
+              <span class="setting-info">
+                <span class="setting-label">{$t('settings.statusEffort')}</span>
+                <span class="setting-desc">{$t('settings.statusEffortDesc')}</span>
+              </span>
+              <button
+                class="toggle-btn"
+                class:active={!$settings.statusHideEffort}
+                aria-label={$t('settings.statusEffort')}
+                on:click={() => saveSettings({ statusHideEffort: !$settings.statusHideEffort })}
+              >
+                <span class="toggle-track">
+                  <span class="toggle-thumb"></span>
+                </span>
+              </button>
+            </label>
           </div>
 
           <!-- How much of each agent's allowance is spent, in the title bar: about

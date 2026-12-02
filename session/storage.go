@@ -216,6 +216,8 @@ type Settings struct {
 	// StatusModelDisplay is how the status bar shows the tab's model: "" highlights
 	// it, "plain" shows it as text, "off" hides it.
 	StatusModelDisplay string `json:"status_model_display,omitempty"`
+	// StatusHideEffort hides the reasoning effort shown beside the model.
+	StatusHideEffort bool `json:"status_hide_effort,omitempty"`
 	// GitHubPlacement is where the pull requests and issues are opened from: "" the
 	// view bar, as two views; "icons" two buttons on its right, opening a window.
 	GitHubPlacement string `json:"github_placement,omitempty"`

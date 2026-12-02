@@ -41,7 +41,8 @@ const backend = new Proxy({
   // ?model=…&switched: the model the tab's log names, for the status bar.
   GetTabModel: async () => {
     const q = new URLSearchParams(location.search);
-    return { model: q.get('model') ?? '', switched: q.has('switched'), at: '2026-11-30T09:25:32Z', conversation: 'c1' };
+    // &effort=high: the reasoning effort the log names beside it.
+    return { model: q.get('model') ?? '', switched: q.has('switched'), at: '2026-11-30T09:25:32Z', conversation: 'c1', effort: q.get('effort') ?? '' };
   },
   GetDiffFolder: async () => ({ path: '/fixture', tabDir: '/fixture', custom: false, scope: 'session', serverId: '' }),
   // The diff controls ask about the TAB's directory, not the session's — a tab
@@ -120,6 +121,8 @@ settings.set({
   dictationBuffer: { x: 20, y: 30, w: 320, h: 180 },
   // ?modelDisplay=plain|off: how the status bar shows the tab's model.
   ...(fixtureParams.get('modelDisplay') ? { statusModelDisplay: fixtureParams.get('modelDisplay') } : {}),
+  // ?hideEffort: no effort beside the model.
+  ...(fixtureParams.has('hideEffort') ? { statusHideEffort: true } : {}),
   // ?githubPlacement=icons, ?githubHideCounts: where the pull requests and issues are.
   ...(fixtureParams.get('githubPlacement') ? { githubPlacement: fixtureParams.get('githubPlacement') } : {}),
   ...(fixtureParams.has('githubHideCounts') ? { githubHideCounts: true } : {}),

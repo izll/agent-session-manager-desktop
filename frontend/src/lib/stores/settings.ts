@@ -88,6 +88,8 @@ export interface Settings {
   quitStopsSessions: '' | 'stop' | 'keep';
   /** How the status bar shows the tab's model: '' highlighted, 'plain' or 'off'. */
   statusModelDisplay: '' | 'plain' | 'off';
+  /** Hides the reasoning effort beside the model. */
+  statusHideEffort: boolean;
   /** Where the pull requests and issues open from: '' the view bar, 'icons' two buttons on its right. */
   githubPlacement: '' | 'icons';
   /** Hides the open counts beside them. */
@@ -223,6 +225,7 @@ function defaultSettings(): Settings {
     restartReopen: 'ask',
     quitStopsSessions: '',
     statusModelDisplay: '',
+    statusHideEffort: false,
     githubPlacement: '',
     githubHideCounts: false,
     githubSessionCounts: '',

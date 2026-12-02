@@ -1181,6 +1181,20 @@ test('the model is highlighted, in its family\'s colour', async ({ page }) => {
   await expect(model).not.toHaveClass(/pending/);
 });
 
+// The reasoning effort beside the model, unless hidden; nothing where none is named.
+test('the effort stands beside the model', async ({ page }) => {
+  await gotoProjectLayoutFixture(page, '?model=claude-opus-5-5&effort=high');
+  const model = page.locator('[data-tab-model]');
+  await expect(model.locator('[data-tab-effort]')).toHaveText('high');
+  await expect(model).toHaveAttribute('title', /high/);
+  await gotoProjectLayoutFixture(page, '?model=claude-opus-5-5&effort=high&hideEffort');
+  await expect(page.locator('[data-tab-model]')).toBeVisible();
+  await expect(page.locator('[data-tab-effort]')).toHaveCount(0);
+  await gotoProjectLayoutFixture(page, '?model=claude-opus-5-5');
+  await expect(page.locator('[data-tab-model]')).toBeVisible();
+  await expect(page.locator('[data-tab-effort]')).toHaveCount(0);
+});
+
 test('a model chosen with /model and not yet used is marked as pending', async ({ page }) => {
   await gotoProjectLayoutFixture(page, '?model=Opus%205.5&switched');
   await expect(page.locator('[data-tab-model]')).toHaveClass(/pending/);

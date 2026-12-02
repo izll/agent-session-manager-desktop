@@ -5120,6 +5120,7 @@ type SettingsInfo struct {
 	TerminalCopyCleanAgents   []string `json:"terminalCopyCleanAgents"`
 	QuitStopsSessions         string   `json:"quitStopsSessions"`
 	StatusModelDisplay        string   `json:"statusModelDisplay"`
+	StatusHideEffort          bool     `json:"statusHideEffort"`
 	GitHubPlacement           string   `json:"githubPlacement"`
 	GitHubHideCounts          bool     `json:"githubHideCounts"`
 	GitHubSessionCounts       string   `json:"githubSessionCounts"`
@@ -5278,6 +5279,7 @@ func (a *App) GetSettings() (*SettingsInfo, error) {
 		TerminalCopyCleanAgents:   copyCleanAgentsOrDefault(settings.TerminalCopyCleanAgents),
 		QuitStopsSessions:         normalQuitMode(settings.QuitStopsSessions),
 		StatusModelDisplay:        normalStatusModelDisplay(settings.StatusModelDisplay),
+		StatusHideEffort:          settings.StatusHideEffort,
 		GitHubPlacement:           normalGitHubPlacement(settings.GitHubPlacement),
 		GitHubHideCounts:          settings.GitHubHideCounts,
 		GitHubSessionCounts:       normalGitHubSessionCounts(settings.GitHubSessionCounts),
@@ -5390,6 +5392,7 @@ func (a *App) SaveSettings(settings SettingsInfo, expectedProjectID string) erro
 		current.TerminalCopyKeepLayout = settings.TerminalCopyKeepLayout
 		current.QuitStopsSessions = normalQuitMode(settings.QuitStopsSessions)
 		current.StatusModelDisplay = normalStatusModelDisplay(settings.StatusModelDisplay)
+		current.StatusHideEffort = settings.StatusHideEffort
 		current.GitHubPlacement = normalGitHubPlacement(settings.GitHubPlacement)
 		current.GitHubHideCounts = settings.GitHubHideCounts
 		current.GitHubSessionCounts = normalGitHubSessionCounts(settings.GitHubSessionCounts)

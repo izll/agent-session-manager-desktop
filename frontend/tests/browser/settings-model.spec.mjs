@@ -15,6 +15,12 @@ test('the model display is set on the Agents tab @webkit', async ({ page }) => {
   await row.locator('.select-trigger').click();
   await page.locator('body > .select-dropdown').getByRole('button', { name: /^(Plain|Egyszerűen)$/ }).click();
   await expect.poll(() => page.evaluate(() => window.dialogChromeFixture.settingsSaves().at(-1)?.statusModelDisplay)).toBe('plain');
+
+  // The effort beside it, on by default.
+  const effort = page.locator('[data-section="agent-bars"] [data-setting="status-effort"] .toggle-btn');
+  await expect(effort).toHaveClass(/active/);
+  await effort.click();
+  await expect.poll(() => page.evaluate(() => window.dialogChromeFixture.settingsSaves().at(-1)?.statusHideEffort)).toBe(true);
 });
 
 // What is about the agents is on the Agents tab; the editor is not a notification.

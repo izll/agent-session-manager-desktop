@@ -433,7 +433,7 @@
   // The tab's model, as its conversation log names it (GetTabModel): read on every
   // change of tab, then every ten seconds while the window is shown, to catch a
   // /model switch and the next answer's model.
-  type TabModelInfo = { model: string; switched: boolean; at: string };
+  type TabModelInfo = { model: string; switched: boolean; at: string; effort?: string };
   let tabModel: TabModelInfo | null = null;
   let tabModelGeneration = 0;
   const MODEL_AGENTS = ['claude', 'codex'];
@@ -465,11 +465,14 @@
 
   $: modelDisplay = normalModelDisplay($settings.statusModelDisplay);
 
+  // The reasoning effort beside it, unless hidden: low … max, or auto.
+  $: tabEffort = !$settings.statusHideEffort ? tabModel?.effort || '' : '';
   $: tabModelTitle = !tabModel
     ? ''
-    : tabModel.switched
+    : (tabModel.switched
       ? $t('statusBar.modelSwitched', { model: tabModel.model, time: modelTime(tabModel.at) })
-      : $t('statusBar.modelAnswered', { model: tabModel.model, time: modelTime(tabModel.at) });
+      : $t('statusBar.modelAnswered', { model: tabModel.model, time: modelTime(tabModel.at) }))
+      + (tabModel.effort ? '\n' + $t('statusBar.effort', { effort: tabModel.effort }) : '');
 
   onMount(() => {
     const timer = setInterval(() => {
@@ -1565,7 +1568,7 @@
             class:pending={tabModel.switched}
             data-tab-model
             title={tabModelTitle}
-          >{tabModel.model}</span>
+          >{tabModel.model}{#if tabEffort}<span class="status-effort" data-tab-effort>{tabEffort}</span>{/if}</span>
         {/if}
         <span class="agent-badge">{currentTabAgent}</span>
       </div>
@@ -1923,6 +1926,8 @@
 
   /* A pill in the family's colour: opus amber, fable violet, sonnet blue, haiku
      green, GPT teal, anything else the accent. */
+  /* The effort, quieter than the model it qualifies. */
+  .status-effort { margin-left: 5px; padding-left: 5px; border-left: 1px solid currentColor; opacity: 0.7; font-weight: 500; }
   .status-model.highlight {
     --model-rgb: var(--accent-rgb);
     padding: 1px 9px;
