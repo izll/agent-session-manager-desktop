@@ -6,6 +6,28 @@ Entries describe what changed for someone using the app. Internal refactoring,
 test and CI work is left out unless it changed behaviour. Dates are release
 dates; the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## 1.1.32 — 2026-12-02
+
+### Added
+
+- **Each repository counts as you choose.** "Count here", at the top of the pull
+  request and issue lists, keeps for that repository — in every session — whether
+  its counts and its list are all open ones or your own: a repository you own in
+  full, the others only yours. A session summed up in its row counts each of its
+  repositories by its own choice. Settings → General → Git lists the repositories
+  counted otherwise, each with a way back to the settings for every repository.
+- **The repositories near a tab, one pick away.** The pull request and issue lists
+  can be turned to any GitHub repository near the tab: the one its diff shows, the
+  tab's own, its linked folders', and the checkouts right under the tab's folder —
+  one level, never deeper. A folder holding several repositories gets the views even
+  with none chosen for its diff.
+
+### Fixed
+
+- **A session in a folder of several repositories** showed no pull requests or
+  issues even with one of them chosen for its diff: they now come from the folder
+  the diff shows, as its history does.
+
 ## 1.1.31 — 2026-12-01
 
 ### Added
