@@ -27,21 +27,6 @@ test('only web links are opened', () => {
   assert.equal(safeLink('#section'), null);
 });
 
-// The session's own row sums up its tabs' repositories, each once.
-test('a session sums its repositories once each', async () => {
-  const { sessionTotals, tabCounts } = await import('../src/lib/utils/githubView.ts');
-  const counts = { 'a/x': { pullRequests: 2, issues: 5 }, 'a/y': { pullRequests: 1, issues: 0 } };
-  const none = { pullRequestsMine: 0, issuesMine: 0, reviewRequests: 0 };
-  assert.deepEqual(sessionTotals({ 0: 'a/x', 1: 'a/x', 2: 'a/y' }, counts), { pullRequests: 3, issues: 5, ...none });
-  // A repository not counted (yet, or gh failed) adds nothing; none counted is no number.
-  assert.deepEqual(sessionTotals({ 0: 'a/x', 1: 'a/z' }, counts), { pullRequests: 2, issues: 5, ...none });
-  assert.equal(sessionTotals({ 0: 'a/z' }, counts), null);
-  assert.equal(sessionTotals(undefined, counts), null);
-  assert.deepEqual(tabCounts({ 0: 'a/x', 2: 'a/y' }, counts, 2), { pullRequests: 1, issues: 0 });
-  assert.equal(tabCounts({ 0: 'a/x' }, counts, 1), null);
-});
-
-// A session's own choice wins; without one, Settings decide.
 test('where a session shows its counts', async () => {
   const { effectiveGitHubCounts } = await import('../src/lib/utils/githubView.ts');
   assert.equal(effectiveGitHubCounts(undefined, 'tabs'), 'tabs');
@@ -62,7 +47,7 @@ test('a patch line is classified by its first character', async () => {
 
 // Which numbers show: every open one or the user's own, and the review requests.
 test('the counts shown follow the settings', async () => {
-  const { shownCounts, sessionTotals } = await import('../src/lib/utils/githubView.ts');
+  const { shownCounts } = await import('../src/lib/utils/githubView.ts');
   const raw = { pullRequests: 7, pullRequestsMine: 2, issues: 9, issuesMine: 3, reviewRequests: 1 };
   assert.deepEqual(shownCounts(raw, '', '', true), { pullRequests: 7, issues: 9, reviewRequests: 1 });
   assert.deepEqual(shownCounts(raw, 'mine', 'mine', true), { pullRequests: 2, issues: 3, reviewRequests: 1 });
@@ -70,8 +55,22 @@ test('the counts shown follow the settings', async () => {
   assert.equal(shownCounts(null, '', '', true), null);
   // An answer from before these existed counts its own as none.
   assert.deepEqual(shownCounts({ pullRequests: 1, issues: 2 }, 'mine', 'mine', true), { pullRequests: 0, issues: 0, reviewRequests: 0 });
-  // A session's sum keeps every kind, each repository once.
-  const other = { pullRequests: 1, pullRequestsMine: 1, issues: 0, issuesMine: 0, reviewRequests: 2 };
-  assert.deepEqual(sessionTotals({ 0: 'a/x', 1: 'a/x', 2: 'a/y' }, { 'a/x': raw, 'a/y': other }),
-    { pullRequests: 8, pullRequestsMine: 3, issues: 9, issuesMine: 3, reviewRequests: 3 });
+});
+
+// A repository's own choice wins over the setting for every repository.
+test('a repository counts as its own choice says', async () => {
+  const { repoCountModes, sessionShown } = await import('../src/lib/utils/githubView.ts');
+  const settings = { githubIssueCount: 'mine', githubPrCount: '', githubRepoCounts: { 'me/owned': { issues: 'all', prs: 'mine' } } };
+  assert.deepEqual(repoCountModes('me/owned', settings), { issues: '', prs: 'mine' });
+  assert.deepEqual(repoCountModes('other/x', settings), { issues: 'mine', prs: '' });
+  assert.deepEqual(repoCountModes('other/x', {}), { issues: '', prs: '' });
+
+  // Summed up, each repository by its own choice, once.
+  const counts = {
+    'me/owned': { pullRequests: 5, pullRequestsMine: 1, issues: 8, issuesMine: 2, reviewRequests: 1 },
+    'other/x': { pullRequests: 3, pullRequestsMine: 0, issues: 4, issuesMine: 1, reviewRequests: 0 },
+  };
+  assert.deepEqual(sessionShown({ 0: 'me/owned', 1: 'other/x', 2: 'other/x' }, counts, settings, true),
+    { pullRequests: 1 + 3, issues: 8 + 1, reviewRequests: 1 });
+  assert.equal(sessionShown({ 0: 'none/here' }, counts, settings, true), null);
 });

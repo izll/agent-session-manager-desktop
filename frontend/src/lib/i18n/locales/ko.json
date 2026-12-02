@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count}개가 내 리뷰를 기다림",
   "github.scope": "대상",
   "github.scopeAll": "전체",
-  "github.scopeReviews": "내 리뷰 대기"
+  "github.scopeReviews": "내 리뷰 대기",
+  "github.repoCount": "여기서 셀 것",
+  "github.repoCountHint": "이 저장소 버튼 옆 숫자가 무엇을 셀지, 그래서 이 목록이 무엇으로 열릴지 정합니다. 프로젝트의 모든 세션에서 이 저장소에 대해 기억합니다.",
+  "settings.githubRepoOverrides": "다르게 세는 저장소",
+  "settings.githubRepoOverridesDesc": "목록의 “여기서 셀 것”으로 설정했습니다. 위 두 설정보다 우선합니다.",
+  "settings.githubRepoOverrideReset": "위 설정으로 되돌리기"
 }

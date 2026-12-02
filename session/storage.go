@@ -71,6 +71,13 @@ type CustomTerminalTheme struct {
 }
 
 // Settings stores UI preferences
+// GitHubRepoCounting is what one repository's counts count: "all" every open one,
+// "mine" the user's own, "" as the setting for every repository says.
+type GitHubRepoCounting struct {
+	Issues string `json:"issues,omitempty"`
+	Prs    string `json:"prs,omitempty"`
+}
+
 type Settings struct {
 	CompactList     bool `json:"compact_list"`
 	HideStatusLines bool `json:"hide_status_lines"`
@@ -227,6 +234,9 @@ type Settings struct {
 	GitHubPrCount    string `json:"github_pr_count,omitempty"`
 	// GitHubHideReviews hides the count of pull requests waiting for the user's review.
 	GitHubHideReviews bool `json:"github_hide_reviews,omitempty"`
+	// GitHubRepoCounts overrides GitHubIssueCount and GitHubPrCount for one
+	// repository ("owner/repo"): one the user owns counted in full, say.
+	GitHubRepoCounts map[string]GitHubRepoCounting `json:"github_repo_counts,omitempty"`
 	// TerminalCopyCleanAgents are the agents whose tabs that cleaning applies to:
 	// the ones that wrap their own output. Nil, never chosen, means the default;
 	// an empty list means none, which is why it is not omitempty.

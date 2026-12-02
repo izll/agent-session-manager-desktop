@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} 个等待你评审",
   "github.scope": "范围",
   "github.scopeAll": "全部",
-  "github.scopeReviews": "等待我评审"
+  "github.scopeReviews": "等待我评审",
+  "github.repoCount": "此处计数",
+  "github.repoCountHint": "此仓库按钮旁的数字统计什么，以及此列表默认打开的范围。在项目的所有会话中对该仓库保留。",
+  "settings.githubRepoOverrides": "按其他方式计数的仓库",
+  "settings.githubRepoOverridesDesc": "在其列表中用“此处计数”设置；优先于上面两项设置。",
+  "settings.githubRepoOverrideReset": "恢复为上面的设置"
 }

@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} czeka na Twoje review",
   "github.scope": "Czyje",
   "github.scopeAll": "Wszystkie",
-  "github.scopeReviews": "Czeka na moje review"
+  "github.scopeReviews": "Czeka na moje review",
+  "github.repoCount": "Licz tutaj",
+  "github.repoCountHint": "Co liczy liczba obok przycisku tego repozytorium, a więc na czym otwiera się ta lista. Zapamiętane dla tego repozytorium we wszystkich sesjach projektu.",
+  "settings.githubRepoOverrides": "Repozytoria liczone inaczej",
+  "settings.githubRepoOverridesDesc": "Ustawione przez „Licz tutaj” na ich listach; mają pierwszeństwo przed dwoma ustawieniami powyżej.",
+  "settings.githubRepoOverrideReset": "Wróć do ustawień powyżej"
 }

@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} بانتظار مراجعتك",
   "github.scope": "أيّها",
   "github.scopeAll": "الكل",
-  "github.scopeReviews": "بانتظار مراجعتي"
+  "github.scopeReviews": "بانتظار مراجعتي",
+  "github.repoCount": "العدّ هنا",
+  "github.repoCountHint": "ما يعدّه الرقم بجانب زر هذا المستودع، وبالتالي ما تُفتح عليه هذه القائمة. يُحفظ لهذا المستودع في كل جلسات المشروع.",
+  "settings.githubRepoOverrides": "مستودعات تُعدّ بطريقة أخرى",
+  "settings.githubRepoOverridesDesc": "ضُبطت عبر «العدّ هنا» في قوائمها؛ وتتقدّم على الإعدادين أعلاه.",
+  "settings.githubRepoOverrideReset": "العودة إلى الإعدادات أعلاه"
 }

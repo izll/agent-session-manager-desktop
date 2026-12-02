@@ -16,7 +16,7 @@
   import GitHubDialog from '../Dialogs/GitHubDialog.svelte';
   import GitHubReader from './GitHubReader.svelte';
   import { githubOpenCounts, refreshGitHubOpenCounts } from '../../stores/githubCounts';
-  import { shownCounts } from '../../utils/githubView';
+  import { shownCounts, repoCountModes } from '../../utils/githubView';
   import ViewOrderDropDialog from '../Dialogs/ViewOrderDropDialog.svelte';
   import { activities } from '../../stores/activities';
   import { checkpointsUnavailable, sessionAgentBusy } from '../../utils/checkpoints';
@@ -649,13 +649,18 @@
   let showGitHub = false;
   let gitHubTarget: { sessionId: string; windowIdx: number; kind: 'prs' | 'issues' } = { sessionId: '', windowIdx: 0, kind: 'prs' };
 
-  $: githubViewsShown = !!githubRepo && $settings.githubPlacement !== 'icons';
-  $: githubButtonsShown = !!githubRepo && $settings.githubPlacement === 'icons';
+  // A folder of several repositories, none of them the diff's: the views are there
+  // (each can be read from them), with no number beside them.
+  let githubNear = false;
+  $: githubAvailable = !!githubRepo || githubNear;
+  $: githubViewsShown = githubAvailable && $settings.githubPlacement !== 'icons';
+  $: githubButtonsShown = githubAvailable && $settings.githubPlacement === 'icons';
   $: githubCountsShown = !!githubRepo && !$settings.githubHideCounts;
   // Open issues stand out, unless Settings say not to.
   // What is counted — every open one or your own, and the reviews asked of you — as
   // Settings choose.
-  $: githubShown = shownCounts(githubCounts, $settings.githubIssueCount, $settings.githubPrCount, !$settings.githubHideReviews);
+  $: githubModes = repoCountModes(githubRepo, $settings);
+  $: githubShown = shownCounts(githubCounts, githubModes.issues, githubModes.prs, !$settings.githubHideReviews);
   $: githubIssuesHot = !$settings.githubPlainIssues && (githubShown?.issues ?? 0) > 0;
   // A view no longer in the bar is not left on screen as an empty panel.
   $: if (!githubViewsShown && (activeView === 'prs' || activeView === 'issues')) activeView = 'terminal';
@@ -663,21 +668,29 @@
   $: githubCounts = githubCountsShown ? $githubOpenCounts[githubRepo] ?? null : null;
   $: if (githubCountsShown) void refreshGitHubOpenCounts(githubRepo);
 
+  // Its own counter: a diff folder chosen twice in quick succession is not a tab
+  // change, and the first answer must not overwrite the second.
+  let githubRepoGeneration = 0;
+
   async function refreshGitHubRepo() {
     const sessionId = $selectedSessionId;
     const windowIdx = $selectedWindowIdx ?? 0;
-    const generation = liveTabPathGeneration;
+    const generation = ++githubRepoGeneration;
     let repo = '';
+    let near = false;
     if (sessionId) {
       try {
         repo = (await App.GitHubRepoOfTab(sessionId, windowIdx))?.repo || '';
+        // Only asked when the tab has none of its own; it stops at the first found.
+        if (!repo) near = !!(await App.GitHubHasReposNear(sessionId, windowIdx));
       } catch {
         repo = '';
       }
     }
-    // A slow reply for a tab already left is not this tab's.
-    if (generation !== liveTabPathGeneration) return;
+    // A slow reply, for a tab or a folder already left, is not this one's.
+    if (generation !== githubRepoGeneration) return;
     githubRepo = repo;
+    githubNear = near;
     // No gh, or not logged in: the views stay, without a number.
     void refreshGitHubOpenCounts(repo);
   }
@@ -1187,7 +1200,7 @@
             on:dragend={onViewDragEnd}
             class:behind-diff={fullDiffActive && activeView === 'prs'}
             on:click={() => selectView('prs')}
-            title={githubRepo}
+            title={githubRepo || undefined}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/>
@@ -1208,7 +1221,7 @@
             on:dragend={onViewDragEnd}
             class:behind-diff={fullDiffActive && activeView === 'issues'}
             on:click={() => selectView('issues')}
-            title={githubRepo}
+            title={githubRepo || undefined}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>
@@ -1242,7 +1255,7 @@
             class="split-btn icon-only github-btn"
             data-github-button="prs"
             on:click={() => openGitHub('prs')}
-            title={`${$t('github.pullRequests')} — ${githubRepo}`}
+            title={githubRepo ? `${$t('github.pullRequests')} — ${githubRepo}` : $t('github.pullRequests')}
             aria-label={$t('github.pullRequests')}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1255,7 +1268,7 @@
             class="split-btn icon-only github-btn"
             data-github-button="issues"
             on:click={() => openGitHub('issues')}
-            title={`${$t('github.issues')} — ${githubRepo}`}
+            title={githubRepo ? `${$t('github.issues')} — ${githubRepo}` : $t('github.issues')}
             aria-label={$t('github.issues')}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -167,3 +167,69 @@ test('issues: all, or assigned to you', async ({ page }) => {
   await expect(page.locator('[data-github-scope="reviews"]')).toHaveCount(0);
   await expect.poll(async () => (await calls(page, 'ListIssues')).at(-1)).toEqual(['izll/demo', 'open', 'assignee:@me']);
 });
+
+// One repository counted otherwise than the rest: the one you own, in full.
+test('a repository can count otherwise, and its list opens so', async ({ page }) => {
+  await open(page, '?issues&issueMine&repoIssues=all');
+  const counting = page.locator('[data-github-repo-count]');
+  await expect(counting.locator('.select-value')).toHaveText(/^(All open|Összes nyitott)$/);
+  await expect(page.locator('[data-github-scope="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await calls(page, 'ListIssues')).at(-1)).toEqual(['izll/demo', 'open', '']);
+
+  await counting.locator('.select-trigger').click();
+  await page.locator('body > .select-dropdown').getByRole('button', { name: /^(Assigned to me|Hozzám rendelt)$/ }).click();
+  await expect.poll(() => page.evaluate(() => window.githubSettings().githubRepoCounts['izll/demo'])).toEqual({ issues: 'mine' });
+  await expect(page.locator('[data-github-scope="mine"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await calls(page, 'ListIssues')).at(-1)).toEqual(['izll/demo', 'open', 'assignee:@me']);
+
+  // Back to the setting for every repository: its own choice is gone.
+  await counting.locator('.select-trigger').click();
+  await page.locator('body > .select-dropdown').getByRole('button', { name: /^(As in Settings|Ahogy a Beállításokban)/ }).click();
+  await expect.poll(() => page.evaluate(() => window.githubSettings().githubRepoCounts['izll/demo'])).toBeUndefined();
+});
+
+// Several repositories near the tab — the ones right under its folder: the reader can
+// be turned to any of them, the diff's own first.
+test('the reader can be turned to another repository near the tab @webkit', async ({ page }) => {
+  await open(page, '?choices');
+  const select = page.locator('[data-github-repo-select]');
+  await expect(select.locator('.select-value')).toContainText('izll/demo');
+  await select.locator('.select-trigger').click();
+  await page.locator('body > .select-dropdown').getByRole('button', { name: /izll\/second/ }).click();
+  await expect.poll(async () => (await calls(page, 'ListPullRequests')).at(-1)?.[0]).toBe('izll/second');
+  await expect(page.locator('#github-title')).toContainText('izll/second');
+});
+
+test('with no repository of its own, the first one near it is read', async ({ page }) => {
+  await open(page, '?norepo&choices');
+  await expect(page.locator('[data-github-error]')).toHaveCount(0);
+  await expect.poll(async () => (await calls(page, 'ListPullRequests')).at(-1)?.[0]).toBe('izll/second');
+});
+
+test('one repository: nothing to choose', async ({ page }) => {
+  await open(page);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.locator('[data-github-repo-select]')).toHaveCount(0);
+});
+
+// Another folder chosen for the diff: the reader reads its repository.
+test('a folder chosen for the diff turns the reader too', async ({ page }) => {
+  await open(page, '?moving');
+  await expect.poll(async () => (await calls(page, 'ListPullRequests')).at(-1)?.[0]).toBe('izll/demo');
+  await page.evaluate(() => window.githubFixture.moveDiff());
+  await expect.poll(async () => (await calls(page, 'ListPullRequests')).at(-1)?.[0]).toBe('izll/moved');
+});
+
+// The list does not wait for the look under the tab's folder.
+test('the list comes before the repositories near it', async ({ page }) => {
+  await open(page, '?slowchoices&choices');
+  await expect(rows(page)).toHaveCount(2, { timeout: 1500 });
+  await expect(page.locator('[data-github-repo-select]')).toBeVisible({ timeout: 6000 });
+});
+
+// The diff's folder not on GitHub, others near it: they are read, and it is said why.
+test('why another repository is shown is said', async ({ page }) => {
+  await open(page, '?gitlab&choices&norepo');
+  await expect(page.locator('[data-github-note]')).toContainText('gitlab.com');
+  await expect.poll(async () => (await calls(page, 'ListPullRequests')).at(-1)?.[0]).toBe('izll/second');
+});

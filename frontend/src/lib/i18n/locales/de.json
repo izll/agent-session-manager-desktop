@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} warten auf dein Review",
   "github.scope": "Wessen",
   "github.scopeAll": "Alle",
-  "github.scopeReviews": "Wartet auf mein Review"
+  "github.scopeReviews": "Wartet auf mein Review",
+  "github.repoCount": "Zählt hier",
+  "github.repoCountHint": "Was die Zahl neben der Schaltfläche dieses Repositorys zählt und worauf sich diese Liste öffnet. Gilt für dieses Repository in jeder Sitzung des Projekts.",
+  "settings.githubRepoOverrides": "Anders gezählte Repositorys",
+  "settings.githubRepoOverridesDesc": "In ihren Listen mit „Zählt hier“ gesetzt; sie gehen den beiden Einstellungen oben vor.",
+  "settings.githubRepoOverrideReset": "Zurück zu den Einstellungen oben"
 }

@@ -578,6 +578,10 @@ export function GetWindowList(arg1) {
   return window['go']['main']['App']['GetWindowList'](arg1);
 }
 
+export function GitHubHasReposNear(arg1, arg2) {
+  return window['go']['main']['App']['GitHubHasReposNear'](arg1, arg2);
+}
+
 export function GitHubOpenCounts(arg1, arg2) {
   return window['go']['main']['App']['GitHubOpenCounts'](arg1, arg2);
 }
@@ -588,6 +592,10 @@ export function GitHubRepoOfTab(arg1, arg2) {
 
 export function GitHubReposOfSession(arg1) {
   return window['go']['main']['App']['GitHubReposOfSession'](arg1);
+}
+
+export function GitHubReposOfTab(arg1, arg2) {
+  return window['go']['main']['App']['GitHubReposOfTab'](arg1, arg2);
 }
 
 export function GitPull(arg1, arg2, arg3, arg4, arg5) {

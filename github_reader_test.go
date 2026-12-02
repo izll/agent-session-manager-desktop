@@ -346,6 +346,29 @@ func TestGitHubSettingsRoundTrip(t *testing.T) {
 		}
 	}
 
+	// Per repository: all, or one's own, whatever the setting for every repository says.
+	// A name that is no repository, or a choice that is none, is not kept.
+	if err := app.SaveSettings(SettingsInfo{GitHubRepoCounts: map[string]GitHubRepoCounting{
+		"izll/owned":   {Issues: "all", Prs: "all"},
+		"other/thing":  {Issues: "mine"},
+		"--bad":        {Issues: "all"},
+		"izll/nothing": {Issues: "x", Prs: ""},
+	}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := app.GetSettings()
+	if len(got.GitHubRepoCounts) != 2 || got.GitHubRepoCounts["izll/owned"] != (GitHubRepoCounting{Issues: "all", Prs: "all"}) ||
+		got.GitHubRepoCounts["other/thing"] != (GitHubRepoCounting{Issues: "mine"}) {
+		t.Errorf("per repository: %+v", got.GitHubRepoCounts)
+	}
+	// A save that does not mention them keeps them.
+	if err := app.SaveSettings(SettingsInfo{}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := app.GetSettings(); len(got.GitHubRepoCounts) != 2 {
+		t.Errorf("lost by a save without them: %+v", got.GitHubRepoCounts)
+	}
+
 	// Open issues are highlighted unless asked not to.
 	for _, plain := range []bool{true, false} {
 		if err := app.SaveSettings(SettingsInfo{GitHubPlainIssues: plain}, ""); err != nil {
@@ -490,5 +513,129 @@ func TestAnOlderCountDoesNotOverwriteAFreshOne(t *testing.T) {
 	<-done
 	if kept, _ := app.GitHubOpenCounts("a/b", false); kept.Issues != 9 {
 		t.Fatalf("the older answer replaced the fresh one: %+v", kept)
+	}
+}
+
+// A session in a folder of several repositories, with one chosen for its diff: the
+// pull requests and issues are that one's, as its diff and history are.
+func TestTheRepoFollowsTheFolderChosenForTheDiff(t *testing.T) {
+	app, _, inner, project := diffFolderTestApp(t)
+	dashboardGit(t, inner, "remote", "add", "origin", "https://github.com/izll/chosen.git")
+	if got := app.GitHubRepoOfTab("s", 0); got.Repo != "" {
+		t.Fatalf("before choosing: %+v", got)
+	}
+	if err := app.SetSessionDiffDir("s", inner, project); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.GitHubRepoOfTab("s", 0); got.Repo != "izll/chosen" {
+		t.Fatalf("after choosing: %+v", got)
+	}
+	if got := app.GitHubReposOfSession("s"); got[0] != "izll/chosen" {
+		t.Fatalf("the session list's: %v", got)
+	}
+}
+
+// The repositories a tab's reader can be turned to: the diff's, the tab's own, its
+// linked folders', and those right under the tab's folder — one level, no deeper,
+// hidden folders left out.
+func TestTheReposATabCanReadAreNearIt(t *testing.T) {
+	app, parent, inner, project := diffFolderTestApp(t)
+	dashboardGit(t, inner, "remote", "add", "origin", "https://github.com/izll/inner.git")
+	mkRepo := func(rel, remote string) string {
+		dir := filepath.Join(parent, rel)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		dashboardGit(t, dir, "init", "--initial-branch=main")
+		if remote != "" {
+			dashboardGit(t, dir, "remote", "add", "origin", remote)
+		}
+		return dir
+	}
+	mkRepo("second", "git@github.com:izll/second.git")
+	mkRepo("gitlab", "https://gitlab.com/x/y.git")
+	mkRepo(".hidden", "https://github.com/izll/hidden.git")
+	mkRepo("deep/deeper", "https://github.com/izll/deep.git")
+	if err := os.Mkdir(filepath.Join(parent, "plain"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	repos := func() []string {
+		var out []string
+		for _, choice := range app.GitHubReposOfTab("s", 0) {
+			mark := ""
+			if choice.Current {
+				mark = "*"
+			}
+			out = append(out, choice.Repo+mark)
+		}
+		return out
+	}
+	// No folder chosen for the diff, and the session's own is no repository: nothing
+	// is current, the ones under it are offered.
+	if got := repos(); !slices.Equal(got, []string{"izll/inner", "izll/second"}) {
+		t.Fatalf("under the folder: %v", got)
+	}
+	if err := app.SetSessionDiffDir("s", filepath.Join(parent, "second"), project); err != nil {
+		t.Fatal(err)
+	}
+	if got := repos(); !slices.Equal(got, []string{"izll/second*", "izll/inner"}) {
+		t.Fatalf("the diff's first: %v", got)
+	}
+}
+
+// A tab on a server has its folders there: nothing is looked for on this computer's
+// disk under a path of the same name.
+func TestARemoteTabsFoldersAreNotSearchedHere(t *testing.T) {
+	app, parent, _, _ := diffFolderTestApp(t)
+	inst, _ := app.storage.GetInstance("s")
+	inst.ServerID = "box"
+	if err := app.storage.UpdateInstance(inst); err != nil {
+		t.Fatal(err)
+	}
+	read := 0
+	old := nearRepoReadDir
+	nearRepoReadDir = func(dir string) ([]os.DirEntry, error) { read++; return old(dir) }
+	t.Cleanup(func() { nearRepoReadDir = old })
+	app.GitHubReposOfTab("s", 0)
+	app.GitHubHasReposNear("s", 0)
+	if read != 0 {
+		t.Fatalf("%s was read on this computer %d times", parent, read)
+	}
+}
+
+// Linked folders are offered; no more than nearRepoLimit folders are looked at.
+func TestNearReposTakeLinkedFoldersAndStopAtTheLimit(t *testing.T) {
+	app, parent, _, _ := diffFolderTestApp(t, session.FollowedWindow{ID: "w", Index: 1, Name: "w", Agent: session.AgentTerminal})
+	elsewhere := resolvedTempDir(t)
+	dashboardGit(t, elsewhere, "init", "--initial-branch=main")
+	dashboardGit(t, elsewhere, "remote", "add", "origin", "https://github.com/izll/linked.git")
+	inst, _ := app.storage.GetInstance("s")
+	inst.FollowedWindows[0].LinkedDirs = []string{elsewhere}
+	if err := app.storage.UpdateInstance(inst); err != nil {
+		t.Fatal(err)
+	}
+	choices := app.GitHubReposOfTab("s", 1)
+	if len(choices) != 1 || choices[0].Repo != "izll/linked" || !app.GitHubHasReposNear("s", 1) {
+		t.Fatalf("linked: %+v", choices)
+	}
+
+	many := filepath.Join(parent, "many")
+	for i := 0; i < nearRepoLimit+10; i++ {
+		dir := filepath.Join(many, fmt.Sprintf("r%03d", i))
+		if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := reposRightUnder(many); len(got) != nearRepoLimit {
+		t.Fatalf("looked at %d folders", len(got))
+	}
+}
+
+// GitHub names are not case-sensitive: one repository, one choice.
+func TestRepoCountKeysAreLowerCase(t *testing.T) {
+	got := normalGitHubRepoCounts(map[string]GitHubRepoCounting{"IzLL/Repo": {Issues: "all"}})
+	if got["izll/repo"] != (GitHubRepoCounting{Issues: "all"}) || len(got) != 1 {
+		t.Fatalf("got %+v", got)
 	}
 }

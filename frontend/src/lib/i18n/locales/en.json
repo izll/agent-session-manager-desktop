@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} waiting for your review",
   "github.scope": "Whose",
   "github.scopeAll": "All",
-  "github.scopeReviews": "Waiting for my review"
+  "github.scopeReviews": "Waiting for my review",
+  "github.repoCount": "Count here",
+  "github.repoCountHint": "What the count beside this repository's button counts, and so what this list opens on. Kept for this repository in every session of the project.",
+  "settings.githubRepoOverrides": "Repositories counted otherwise",
+  "settings.githubRepoOverridesDesc": "Set with “Count here” in their lists; these win over the two settings above.",
+  "settings.githubRepoOverrideReset": "Back to the settings above"
 }

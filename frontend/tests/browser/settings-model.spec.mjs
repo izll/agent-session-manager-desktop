@@ -81,3 +81,17 @@ test('the GitHub settings are with Git on the General tab', async ({ page }) => 
   await expect(page.locator('[data-setting="view-order"] [data-view="terminal"]')).toHaveCount(1);
   await expect(page.locator('[data-setting="view-order"] [data-view="prs"]')).toHaveCount(0);
 });
+
+// A repository counted otherwise than the rest is listed, and can be given back to
+// the settings for every repository.
+test('repositories counted otherwise are listed, each with a reset', async ({ page }) => {
+  await page.goto('/tests/browser/dialog-chrome-fixture.html?dialog=settings&repoCounts');
+  await expect(page.locator('body')).toHaveAttribute('data-fixture-ready', 'true', { timeout: 30_000 });
+  const row = page.locator('[data-section="git"] [data-github-repo-override="izll/owned"]');
+  await expect(row).toContainText('izll/owned');
+  await expect(row).toContainText(/All open|Összes nyitott/);
+  await expect(row).toContainText(/Opened by me|Általam nyitott/);
+  await row.locator('[data-action="reset"]').click();
+  await expect.poll(() => page.evaluate(() => window.dialogChromeFixture.settingsSaves().at(-1)?.githubRepoCounts)).toEqual({});
+  await expect(page.locator('[data-github-repo-override]')).toHaveCount(0);
+});

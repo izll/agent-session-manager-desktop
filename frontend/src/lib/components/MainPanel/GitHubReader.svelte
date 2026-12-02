@@ -12,9 +12,10 @@
   import { t, locale } from '../../i18n';
   import { describeBackendError } from '../../utils/backendError';
   import { renderMarkdown } from '../../utils/markdownRender';
-  import { capLines, parsePatch, relativeTime, safeLink } from '../../utils/githubView';
+  import { capLines, parsePatch, relativeTime, safeLink, repoCountModes } from '../../utils/githubView';
   import { refreshGitHubOpenCounts } from '../../stores/githubCounts';
-  import { settings } from '../../stores/settings';
+  import { settings, saveSettings } from '../../stores/settings';
+  import { diffFolderVersion } from '../../stores/diffFolder';
   import Select from '../common/Select.svelte';
 
   export let kind: 'prs' | 'issues' = 'prs';
@@ -67,13 +68,13 @@
     { value: 'all', label: $t('github.stateAll') },
   ];
 
-  $: if (active && `${sessionId}:${windowIdx}:${kind}` !== loadedFor) void start();
+  // The repository is the one the diff shows: another folder chosen for it reads again.
+  $: if (active && `${sessionId}:${windowIdx}:${kind}:${$diffFolderVersion}` !== loadedFor) void start();
 
   async function start() {
-    loadedFor = `${sessionId}:${windowIdx}:${kind}`;
+    loadedFor = `${sessionId}:${windowIdx}:${kind}:${get(diffFolderVersion)}`;
     // A pull request's states are not all an issue's.
     if (kind === 'issues' && state === 'merged') state = 'open';
-    scope = (kind === 'prs' ? get(settings).githubPrCount : get(settings).githubIssueCount) === 'mine' ? 'mine' : 'all';
     // Whatever an earlier opening still waits for is no longer wanted.
     const generation = ++repoGeneration;
     listGeneration++;
@@ -82,16 +83,34 @@
     items = [];
     loading = true;
     clearDetail();
+    repoChoices = [];
+    note = '';
     try {
+      // The others near the tab are looked for alongside; the list does not wait for
+      // them when the diff's own repository is known.
+      const nearRequest = App.GitHubReposOfTab(sessionId, windowIdx).catch(() => [] as main.GitHubRepoChoice[]);
+      void nearRequest.then((near) => {
+        if (generation === repoGeneration) repoChoices = near || [];
+      });
       const info = await App.GitHubRepoOfTab(sessionId, windowIdx);
       if (generation !== repoGeneration) return;
-      if (info.error) {
-        error = describeBackendError(info.error);
-        loading = false;
-        return;
+      if (info.repo) {
+        repo = info.repo;
+      } else {
+        // No repository of its own — a folder of several — opens on the first near it,
+        // saying why when the diff's folder is a repository of somewhere else.
+        const near = (await nearRequest) || [];
+        if (generation !== repoGeneration) return;
+        if (!near.length) {
+          error = describeBackendError(info.error || 'error.githubNoRepo');
+          loading = false;
+          return;
+        }
+        if (info.error && info.error !== 'error.githubNoRepo') note = describeBackendError(info.error);
+        repo = near[0].repo;
       }
-      repo = info.repo;
       dispatch('repo', repo);
+      scope = countedScope();
     } catch (e) {
       if (generation !== repoGeneration) return;
       error = describeBackendError(e);
@@ -135,6 +154,54 @@
     diffError = '';
     openFile = '';
     view = 'discussion';
+  }
+
+  // What this repository's count counts — its own choice, or the setting for every
+  // repository — and so what its list opens on.
+  const countField = () => (kind === 'prs' ? 'prs' : 'issues');
+  function countedScope(): Scope {
+    return repoCountModes(repo, get(settings))[countField()] === 'mine' ? 'mine' : 'all';
+  }
+  $: ownCounting = (repo && $settings.githubRepoCounts?.[repo.toLowerCase()]?.[kind === 'prs' ? 'prs' : 'issues']) || 'default';
+  $: globalCountingLabel = (kind === 'prs' ? $settings.githubPrCount : $settings.githubIssueCount) === 'mine'
+    ? (kind === 'prs' ? $t('settings.githubPrCountMine') : $t('settings.githubIssueCountMine'))
+    : $t('settings.githubCountAll');
+  $: countingOptions = [
+    { value: 'default', label: $t('sessionMenu.githubCountsDefault', { current: globalCountingLabel }) },
+    { value: 'all', label: $t('settings.githubCountAll') },
+    { value: 'mine', label: kind === 'prs' ? $t('settings.githubPrCountMine') : $t('settings.githubIssueCountMine') },
+  ];
+
+  async function chooseCounting(next: string) {
+    if (!repo) return;
+    // GitHub's names are not case-sensitive: one repository, one choice.
+    const key = repo.toLowerCase();
+    const all = { ...(get(settings).githubRepoCounts || {}) };
+    const own = { ...(all[key] || {}) };
+    if (next === 'all' || next === 'mine') own[countField()] = next;
+    else delete own[countField()];
+    if (own.issues || own.prs) all[key] = own;
+    else delete all[key];
+    await saveSettings({ githubRepoCounts: all });
+    const next_ = countedScope();
+    if (next_ !== scope) chooseScope(next_);
+  }
+
+  // The repositories near the tab: the diff's, the tab's, its linked folders', and those
+  // right under its folder (github_reader.go GitHubReposOfTab).
+  let repoChoices: main.GitHubRepoChoice[] = [];
+  /** Why the repository shown is not the diff's own, when there is something to say. */
+  let note = '';
+  const folderOf = (dir: string) => dir.split(/[\\/]/).filter(Boolean).pop() ?? dir;
+  $: repoOptions = repoChoices.map((choice) => ({ value: choice.repo, label: `${choice.repo} · ${folderOf(choice.dir)}` }));
+
+  function chooseRepo(next: string) {
+    if (next === repo) return;
+    repo = next;
+    dispatch('repo', repo);
+    scope = countedScope();
+    clearDetail();
+    void loadList();
   }
 
   function chooseScope(next: Scope) {
@@ -224,7 +291,25 @@
 
 <div class="github-body" data-github-reader={kind}>
   <aside class="github-list">
-    <div class="scope-switch" role="group" aria-label={$t('github.scope')}>
+    {#if note}
+    <p class="github-note" data-github-note>{note}</p>
+  {/if}
+  {#if repoChoices.length > 1}
+    <!-- Another repository near the tab: one right under its folder, say. The diff's
+         stays as it is. -->
+    <div class="repo-pick" data-github-repo-select>
+      <Select value={repo} options={repoOptions} on:change={(e) => chooseRepo(e.detail)} />
+    </div>
+  {/if}
+  {#if repo}
+    <!-- What this repository's count counts, and so what its list opens on: one you
+         own counted in full, say, while the rest count your own. -->
+    <div class="repo-count" data-github-repo-count title={$t('github.repoCountHint')}>
+      <span class="repo-count-label">{$t('github.repoCount')}</span>
+      <Select value={ownCounting} options={countingOptions} on:change={(e) => chooseCounting(e.detail)} />
+    </div>
+  {/if}
+  <div class="scope-switch" role="group" aria-label={$t('github.scope')}>
     <button data-github-scope="all" aria-pressed={scope === 'all'} class:active={scope === 'all'}
       on:click={() => chooseScope('all')}>{$t('github.scopeAll')}</button>
     <button data-github-scope="mine" aria-pressed={scope === 'mine'} class:active={scope === 'mine'}
@@ -357,6 +442,9 @@
   .github-list { width: 380px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   .view-switch { display: flex; gap: 2px; }
   .scope-switch { display: flex; gap: 2px; flex-wrap: wrap; }
+  .repo-count { display: flex; align-items: center; gap: 8px; }
+  .repo-count-label { font-size: 11.5px; color: #a1a1aa; white-space: nowrap; }
+  .repo-count :global(.select-wrapper), .repo-count :global(.select) { flex: 1; min-width: 0; }
   .scope-switch button {
     padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.1); background: transparent;
     color: #a1a1aa; cursor: pointer; font-size: 12px;

@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} čeká na vaše review",
   "github.scope": "Čí",
   "github.scopeAll": "Vše",
-  "github.scopeReviews": "Čeká na mé review"
+  "github.scopeReviews": "Čeká na mé review",
+  "github.repoCount": "Počítat zde",
+  "github.repoCountHint": "Co počítá číslo u tlačítka tohoto repozitáře, a tedy na čem se tento seznam otevře. Platí pro tento repozitář ve všech relacích projektu.",
+  "settings.githubRepoOverrides": "Repozitáře počítané jinak",
+  "settings.githubRepoOverridesDesc": "Nastaveno přes „Počítat zde“ v jejich seznamech; mají přednost před dvěma nastaveními výše.",
+  "settings.githubRepoOverrideReset": "Zpět na nastavení výše"
 }

@@ -138,3 +138,18 @@ test('your own, and the reviews asked of you', async ({ page }) => {
   await expect(page.locator('[data-view="prs"] [data-github-count]')).toHaveText('3');
   await expect(page.locator('[data-github-reviews]')).toHaveCount(0);
 });
+
+test('the count beside the view follows the repository\'s own choice', async ({ page }) => {
+  await open(page, '&github&githubRepoPrs=mine');
+  await expect(page.locator('[data-view="prs"] [data-github-count]')).toHaveText('1');
+  await open(page, '&github&githubPrCount=mine&githubRepoPrs=all');
+  await expect(page.locator('[data-view="prs"] [data-github-count]')).toHaveText('3');
+});
+
+// A folder of several repositories, none chosen: the views are there, with no number
+// beside them — there is no one repository to count.
+test('repositories under the tab\'s folder bring the views, without a count', async ({ page }) => {
+  await open(page, '&githubNear');
+  await expect.poll(() => shownOrder(page)).toEqual(['terminal', 'notes', 'tasks', 'browser', 'diff', 'prs', 'issues']);
+  await expect(page.locator('[data-github-count]')).toHaveCount(0);
+});

@@ -73,39 +73,6 @@ export function shownCounts(
   };
 }
 
-/**
- * A session's open pull requests and issues, summed over its tabs' repositories —
- * each repository once, however many tabs work in it. Null when none is counted.
- */
-export function sessionTotals(
-  repos: Record<number, string> | undefined,
-  counts: Record<string, OpenCountsOf>,
-): OpenCountsOf | null {
-  let any = false;
-  const total = { pullRequests: 0, pullRequestsMine: 0, issues: 0, issuesMine: 0, reviewRequests: 0 };
-  for (const repo of new Set(Object.values(repos ?? {}))) {
-    const found = counts[repo];
-    if (!found) continue;
-    any = true;
-    total.pullRequests += found.pullRequests;
-    total.pullRequestsMine += found.pullRequestsMine ?? 0;
-    total.issues += found.issues;
-    total.issuesMine += found.issuesMine ?? 0;
-    total.reviewRequests += found.reviewRequests ?? 0;
-  }
-  return any ? total : null;
-}
-
-/** One tab's open pull requests and issues: its repository's; null when not counted. */
-export function tabCounts(
-  repos: Record<number, string> | undefined,
-  counts: Record<string, OpenCountsOf>,
-  windowIdx: number,
-): OpenCountsOf | null {
-  const repo = repos?.[windowIdx];
-  return (repo && counts[repo]) || null;
-}
-
 export type GitHubCountsMode = '' | 'tabs' | 'session';
 
 /**
@@ -140,4 +107,43 @@ export function reposOfTabs(repos: Record<number, string> | undefined, windows: 
   const out: Record<number, string> = {};
   for (const idx of windows) if (repos?.[idx]) out[idx] = repos[idx];
   return out;
+}
+
+/** The settings what is counted comes from: for every repository, and per repository. */
+export type CountSettings = {
+  githubIssueCount?: string;
+  githubPrCount?: string;
+  githubRepoCounts?: Record<string, { issues?: string; prs?: string }> | null;
+};
+
+/**
+ * What one repository's counts count: its own choice ('all' or 'mine'), else the
+ * setting for every repository. '' is every open one.
+ */
+export function repoCountModes(repo: string, settings: CountSettings): { issues: '' | 'mine'; prs: '' | 'mine' } {
+  const own = settings.githubRepoCounts?.[repo.toLowerCase()];
+  const pick = (mine: string | undefined, global: string | undefined): '' | 'mine' =>
+    mine === 'all' ? '' : mine === 'mine' ? 'mine' : global === 'mine' ? 'mine' : '';
+  return { issues: pick(own?.issues, settings.githubIssueCount), prs: pick(own?.prs, settings.githubPrCount) };
+}
+
+/** A session's numbers: each repository counted as it chooses, once, then summed. */
+export function sessionShown(
+  repos: Record<number, string> | undefined,
+  counts: Record<string, OpenCountsOf>,
+  settings: CountSettings,
+  reviews: boolean,
+): ShownCounts | null {
+  let any = false;
+  const total: ShownCounts = { pullRequests: 0, issues: 0, reviewRequests: 0 };
+  for (const repo of new Set(Object.values(repos ?? {}))) {
+    const modes = repoCountModes(repo, settings);
+    const shown = shownCounts(counts[repo], modes.issues, modes.prs, reviews);
+    if (!shown) continue;
+    any = true;
+    total.pullRequests += shown.pullRequests;
+    total.issues += shown.issues;
+    total.reviewRequests += shown.reviewRequests;
+  }
+  return any ? total : null;
 }

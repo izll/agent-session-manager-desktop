@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} wachten op jouw review",
   "github.scope": "Welke",
   "github.scopeAll": "Alle",
-  "github.scopeReviews": "Wacht op mijn review"
+  "github.scopeReviews": "Wacht op mijn review",
+  "github.repoCount": "Telt hier",
+  "github.repoCountHint": "Wat het getal naast de knop van deze repository telt, en dus waarop deze lijst opent. Bewaard voor deze repository in elke sessie van het project.",
+  "settings.githubRepoOverrides": "Anders getelde repository's",
+  "settings.githubRepoOverridesDesc": "Ingesteld met „Telt hier” in hun lijsten; ze gaan voor de twee instellingen hierboven.",
+  "settings.githubRepoOverrideReset": "Terug naar de instellingen hierboven"
 }

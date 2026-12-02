@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} ждут вашего ревью",
   "github.scope": "Чьи",
   "github.scopeAll": "Все",
-  "github.scopeReviews": "Ждут моего ревью"
+  "github.scopeReviews": "Ждут моего ревью",
+  "github.repoCount": "Считать здесь",
+  "github.repoCountHint": "Что считает число у кнопки этого репозитория и, значит, с чем открывается этот список. Запоминается для репозитория во всех сеансах проекта.",
+  "settings.githubRepoOverrides": "Репозитории со своим подсчётом",
+  "settings.githubRepoOverridesDesc": "Заданы через «Считать здесь» в их списках; важнее двух настроек выше.",
+  "settings.githubRepoOverrideReset": "Вернуть настройки выше"
 }

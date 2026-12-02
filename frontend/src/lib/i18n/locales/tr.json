@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} incelemeni bekliyor",
   "github.scope": "Hangileri",
   "github.scopeAll": "Tümü",
-  "github.scopeReviews": "İncelememi bekleyen"
+  "github.scopeReviews": "İncelememi bekleyen",
+  "github.repoCount": "Burada say",
+  "github.repoCountHint": "Bu deponun düğmesinin yanındaki sayının neyi saydığı, dolayısıyla bu listenin neyle açıldığı. Projenin her oturumunda bu depo için geçerli.",
+  "settings.githubRepoOverrides": "Farklı sayılan depolar",
+  "settings.githubRepoOverridesDesc": "Listelerinde “Burada say” ile ayarlandı; yukarıdaki iki ayardan önce gelir.",
+  "settings.githubRepoOverrideReset": "Yukarıdaki ayarlara dön"
 }

@@ -187,6 +187,17 @@
     { value: 'tab', label: $t('tasks.tabFilterThisTab') },
   ];
 
+  // Repositories counted otherwise than the settings above say, set with "Count here"
+  // in their lists: listed so they can be seen, and given back.
+  $: githubRepoOverrides = Object.entries($settings.githubRepoCounts || {});
+  const countLabel = (mode: string | undefined, mine: string) =>
+    mode === 'all' ? $t('settings.githubCountAll') : mode === 'mine' ? $t(mine) : '';
+  function resetRepoCount(repo: string) {
+    const all = { ...($settings.githubRepoCounts || {}) };
+    delete all[repo];
+    void saveSettings({ githubRepoCounts: all });
+  }
+
   $: githubIssueCountOptions = [
     { value: 'all', label: $t('settings.githubCountAll') },
     { value: 'mine', label: $t('settings.githubIssueCountMine') },
@@ -1184,6 +1195,26 @@
                 on:change={(e) => saveSettings({ githubPrCount: e.detail === 'mine' ? 'mine' : '' })}
               />
             </div>
+
+            {#if githubRepoOverrides.length}
+              <div class="setting-item column-item" data-setting="github-repo-overrides">
+                <span class="setting-info">
+                  <span class="setting-label">{$t('settings.githubRepoOverrides')}</span>
+                  <span class="setting-desc">{$t('settings.githubRepoOverridesDesc')}</span>
+                </span>
+                <ul class="repo-overrides">
+                  {#each githubRepoOverrides as [repo, own] (repo)}
+                    <li data-github-repo-override={repo}>
+                      <span class="repo-name">{repo}</span>
+                      {#if own.issues}<span class="repo-mode">{$t('github.issues')}: {countLabel(own.issues, 'settings.githubIssueCountMine')}</span>{/if}
+                      {#if own.prs}<span class="repo-mode">{$t('github.pullRequests')}: {countLabel(own.prs, 'settings.githubPrCountMine')}</span>{/if}
+                      <button type="button" class="repo-reset" data-action="reset" title={$t('settings.githubRepoOverrideReset')}
+                        aria-label={$t('settings.githubRepoOverrideReset')} on:click={() => resetRepoCount(repo)}>✕</button>
+                    </li>
+                  {/each}
+                </ul>
+              </div>
+            {/if}
 
             <label class="setting-item" data-setting="github-reviews">
               <span class="setting-info">
@@ -3101,4 +3132,12 @@
     color: #e4e4e7;
   }
   .agent-chip:disabled { opacity: 0.4; cursor: not-allowed; }
+  .repo-overrides { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .repo-overrides li { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #d4d4d8; }
+  .repo-overrides .repo-name { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+  .repo-overrides .repo-mode { color: #a1a1aa; }
+  .repo-overrides .repo-reset {
+    margin-left: auto; border: 0; background: transparent; color: #a1a1aa; cursor: pointer; padding: 2px 6px; border-radius: 4px;
+  }
+  .repo-overrides .repo-reset:hover { color: #f4f4f5; background: rgba(255, 255, 255, 0.08); }
 </style>

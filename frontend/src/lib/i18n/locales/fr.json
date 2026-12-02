@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} attendent votre revue",
   "github.scope": "Lesquelles",
   "github.scopeAll": "Toutes",
-  "github.scopeReviews": "Attend ma revue"
+  "github.scopeReviews": "Attend ma revue",
+  "github.repoCount": "Compte ici",
+  "github.repoCountHint": "Ce que compte le nombre à côté du bouton de ce dépôt, et donc sur quoi s'ouvre cette liste. Gardé pour ce dépôt dans toutes les sessions du projet.",
+  "settings.githubRepoOverrides": "Dépôts comptés autrement",
+  "settings.githubRepoOverridesDesc": "Réglés avec « Compte ici » dans leurs listes ; ils l'emportent sur les deux réglages ci-dessus.",
+  "settings.githubRepoOverrideReset": "Revenir aux réglages ci-dessus"
 }

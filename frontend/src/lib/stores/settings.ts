@@ -101,6 +101,8 @@ export interface Settings {
   githubPrCount: '' | 'mine';
   /** Hides the count of pull requests waiting for your review. */
   githubHideReviews: boolean;
+  /** Per repository ("owner/repo"): 'all' or 'mine', over the two settings above. */
+  githubRepoCounts: Record<string, { issues?: 'all' | 'mine'; prs?: 'all' | 'mine' }>;
   markedWindowIdx: number;
   language: string;
   /** Interface accent colour id (see uiThemes.ts). */
@@ -228,6 +230,7 @@ function defaultSettings(): Settings {
     githubIssueCount: '',
     githubPrCount: '',
     githubHideReviews: false,
+    githubRepoCounts: {},
     markedWindowIdx: 0,
     language: 'en',
     uiTheme: 'violet',

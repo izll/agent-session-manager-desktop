@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} väntar på din granskning",
   "github.scope": "Vilka",
   "github.scopeAll": "Alla",
-  "github.scopeReviews": "Väntar på min granskning"
+  "github.scopeReviews": "Väntar på min granskning",
+  "github.repoCount": "Räknar här",
+  "github.repoCountHint": "Vad talet bredvid repots knapp räknar, och därmed vad listan öppnas på. Sparas för det här repot i alla projektets sessioner.",
+  "settings.githubRepoOverrides": "Repon som räknas annorlunda",
+  "settings.githubRepoOverridesDesc": "Satt med ”Räknar här” i deras listor; de går före de två inställningarna ovan.",
+  "settings.githubRepoOverrideReset": "Tillbaka till inställningarna ovan"
 }

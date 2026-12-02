@@ -4,6 +4,7 @@ import { selectedSessionId, selectedWindowIdx } from '../../src/lib/stores/sessi
 import { activeProjectId } from '../../src/lib/stores/projects';
 import { settings } from '../../src/lib/stores/settings';
 import { get } from 'svelte/store';
+import { diffFolderVersion } from '../../src/lib/stores/diffFolder';
 
 // The pull request and issue reader over a stand-in gh. ?norepo: the tab has no
 // GitHub repository; ?ghmissing: gh is not installed; ?slowrepo: tab 0's repository
@@ -26,8 +27,13 @@ const issue5 = { number: 5, title: 'It crashes on start', author: 'someone', lab
 
 const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// ?moving: another folder is chosen for the diff, and its repository is another.
+let diffMoved = false;
 const backend = new Proxy({
   GitHubRepoOfTab: async (_session: string, windowIdx: number) => {
+    if (params.has('moving') && diffMoved) return { repo: 'izll/moved', error: '' };
+    // ?gitlab: the diff's folder is a repository, but not on GitHub.
+    if (params.has('gitlab')) return { repo: '', error: 'error.githubNotGitHub|https://gitlab.com/x/y.git' };
     if (params.has('slowrepo')) {
       if (windowIdx === 0) {
         await later(800);
@@ -36,6 +42,16 @@ const backend = new Proxy({
       return { repo: '', error: 'error.githubNoRepo' };
     }
     return params.has('norepo') ? { repo: '', error: 'error.githubNoRepo' } : { repo: 'izll/demo', error: '' };
+  },
+  // ?choices: a second repository right under the tab's folder.
+  GitHubReposOfTab: async (_session: string, windowIdx: number) => {
+    // ?slowchoices: looking under the tab's folder takes a while.
+    if (params.has('slowchoices')) await later(3000);
+    // ?slowrepo: tab 1 has no repository, near it or of its own.
+    if (params.has('slowrepo') && windowIdx !== 0) return [];
+    if (!params.has('choices')) return params.has('norepo') ? [] : [{ repo: 'izll/demo', dir: '/repo', current: true }];
+    const second = { repo: 'izll/second', dir: '/repo/second', current: false };
+    return params.has('norepo') ? [second] : [{ repo: 'izll/demo', dir: '/repo', current: true }, second];
   },
   ListPullRequests: async (repo: string, state: string, search: string) => {
     calls.push({ method: 'ListPullRequests', args: [repo, state, search] });
@@ -88,14 +104,18 @@ const backend = new Proxy({
 (window as any).runtime = new Proxy({
   BrowserOpenURL: (url: string) => { opened.push(url); },
 } as Record<string, unknown>, { get: (target, key) => (key in target ? target[key as string] : () => () => {}) });
-(window as any).githubFixture = { calls: () => structuredClone(calls), opened: () => [...opened] };
+(window as any).githubFixture = {
+  moveDiff: () => { diffMoved = true; diffFolderVersion.update((n) => n + 1); }, calls: () => structuredClone(calls), opened: () => [...opened] };
 activeProjectId.set('p1');
 // ?prMine, ?issueMine: Settings count your own pull requests, the issues assigned to you.
 settings.set({
   ...get(settings),
   ...(params.has('prMine') ? { githubPrCount: 'mine' as const } : {}),
   ...(params.has('issueMine') ? { githubIssueCount: 'mine' as const } : {}),
+  // ?repoIssues=all|mine: this repository's own choice for its issues.
+  ...(params.get('repoIssues') ? { githubRepoCounts: { 'izll/demo': { issues: params.get('repoIssues')! } } } : {}),
 });
+(window as any).githubSettings = () => structuredClone(get(settings));
 selectedSessionId.set('s1');
 selectedWindowIdx.set(0);
 

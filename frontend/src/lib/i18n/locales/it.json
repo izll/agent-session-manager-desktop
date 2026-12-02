@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} aspettano la tua revisione",
   "github.scope": "Quali",
   "github.scopeAll": "Tutte",
-  "github.scopeReviews": "Aspettano la mia revisione"
+  "github.scopeReviews": "Aspettano la mia revisione",
+  "github.repoCount": "Conta qui",
+  "github.repoCountHint": "Cosa conta il numero accanto al pulsante di questo repository, e quindi su cosa si apre questo elenco. Vale per questo repository in ogni sessione del progetto.",
+  "settings.githubRepoOverrides": "Repository contati diversamente",
+  "settings.githubRepoOverridesDesc": "Impostati con «Conta qui» nei loro elenchi; prevalgono sulle due impostazioni sopra.",
+  "settings.githubRepoOverrideReset": "Torna alle impostazioni sopra"
 }

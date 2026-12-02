@@ -255,6 +255,9 @@ const dialogs: Record<string, Entry> = {
   },
 };
 
+// ?repoCounts: one repository counted otherwise than the rest.
+if (params.has('repoCounts')) settings.update((s) => ({ ...s, githubRepoCounts: { 'izll/owned': { issues: 'all', prs: 'mine' } } }));
+
 (window as any).dialogChromeFixture = { dialogs: Object.keys(dialogs), settingsSaves: () => structuredClone(settingsSaves) };
 
 const name = params.get('dialog') || 'settings';

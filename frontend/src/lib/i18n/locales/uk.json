@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} чекають вашого рев'ю",
   "github.scope": "Чиї",
   "github.scopeAll": "Усі",
-  "github.scopeReviews": "Чекають мого рев'ю"
+  "github.scopeReviews": "Чекають мого рев'ю",
+  "github.repoCount": "Рахувати тут",
+  "github.repoCountHint": "Що рахує число біля кнопки цього репозиторію і, отже, з чим відкривається цей список. Запам'ятовується для репозиторію в усіх сеансах проєкту.",
+  "settings.githubRepoOverrides": "Репозиторії з власним підрахунком",
+  "settings.githubRepoOverridesDesc": "Задано через «Рахувати тут» у їхніх списках; важливіші за два налаштування вище.",
+  "settings.githubRepoOverrideReset": "Повернути налаштування вище"
 }

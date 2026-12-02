@@ -294,11 +294,15 @@ export function GetWindowAutoYes(arg1:string,arg2:number):Promise<boolean>;
 
 export function GetWindowList(arg1:string):Promise<Array<session.WindowInfo>>;
 
+export function GitHubHasReposNear(arg1:string,arg2:number):Promise<boolean>;
+
 export function GitHubOpenCounts(arg1:string,arg2:boolean):Promise<main.GitHubCounts>;
 
 export function GitHubRepoOfTab(arg1:string,arg2:number):Promise<main.GitHubRepoInfo>;
 
 export function GitHubReposOfSession(arg1:string):Promise<Record<number, string>>;
+
+export function GitHubReposOfTab(arg1:string,arg2:number):Promise<Array<main.GitHubRepoChoice>>;
 
 export function GitPull(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<main.GitSyncResult>;
 

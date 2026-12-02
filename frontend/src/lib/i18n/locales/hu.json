@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} vár a review-dra",
   "github.scope": "Kiéi",
   "github.scopeAll": "Mind",
-  "github.scopeReviews": "Review-mra vár"
+  "github.scopeReviews": "Review-mra vár",
+  "github.repoCount": "Számláló itt",
+  "github.repoCountHint": "Mit számoljon a repó gombja melletti szám, és így mire nyíljon ez a lista. Ehhez a repóhoz jegyzi meg, a projekt minden munkamenetében.",
+  "settings.githubRepoOverrides": "Másképp számoló repók",
+  "settings.githubRepoOverridesDesc": "A listájukban a „Számláló itt” sorral állítottad; ezeknél ez erősebb a fenti két beállításnál.",
+  "settings.githubRepoOverrideReset": "Vissza a fenti beállításra"
 }

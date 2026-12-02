@@ -60,6 +60,8 @@ const backend = new Proxy({
   // ?github: the tab's repository is on GitHub, with 3 open pull requests and no
   // open issue; ?githubCountsFail: gh cannot count them.
   GitHubRepoOfTab: async () => (fixtureParams.has('github') ? { repo: 'izll/demo', error: '' } : { repo: '', error: 'error.githubNoRepo' }),
+  // ?githubNear: no repository of the tab's own, one right under its folder.
+  GitHubHasReposNear: async () => fixtureParams.has('githubNear'),
   GitHubOpenCounts: async (repo: string, fresh: boolean) => {
     githubCalls.push(['GitHubOpenCounts', repo, fresh]);
     if (fixtureParams.has('githubCountsFail')) throw 'error.ghNotLoggedIn';
@@ -125,6 +127,8 @@ settings.set({
   ...(fixtureParams.get('githubPrCount') ? { githubPrCount: fixtureParams.get('githubPrCount') } : {}),
   ...(fixtureParams.get('githubIssueCount') ? { githubIssueCount: fixtureParams.get('githubIssueCount') } : {}),
   ...(fixtureParams.has('githubHideReviews') ? { githubHideReviews: true } : {}),
+  // ?githubRepoPrs=all|mine: this repository's own choice for its pull requests.
+  ...(fixtureParams.get('githubRepoPrs') ? { githubRepoCounts: { 'izll/demo': { prs: fixtureParams.get('githubRepoPrs')! } } } : {}),
 });
 sessions.set([fixtureSession as any]);
 selectedSessionId.set(fixtureSession.id);

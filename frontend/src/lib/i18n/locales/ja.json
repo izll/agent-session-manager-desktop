@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} 件があなたのレビュー待ち",
   "github.scope": "対象",
   "github.scopeAll": "すべて",
-  "github.scopeReviews": "自分のレビュー待ち"
+  "github.scopeReviews": "自分のレビュー待ち",
+  "github.repoCount": "ここでの数え方",
+  "github.repoCountHint": "このリポジトリのボタン横の数が何を数えるか、つまりこの一覧が何で開くか。プロジェクトの全セッションでこのリポジトリについて記憶します。",
+  "settings.githubRepoOverrides": "別の数え方のリポジトリ",
+  "settings.githubRepoOverridesDesc": "一覧の「ここでの数え方」で設定したもの。上の 2 つの設定より優先されます。",
+  "settings.githubRepoOverrideReset": "上の設定に戻す"
 }

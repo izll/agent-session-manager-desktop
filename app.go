@@ -5127,8 +5127,10 @@ type SettingsInfo struct {
 	GitHubIssueCount          string   `json:"githubIssueCount"`
 	GitHubPrCount             string   `json:"githubPrCount"`
 	GitHubHideReviews         bool     `json:"githubHideReviews"`
-	TerminalFontFamily        string   `json:"terminalFontFamily"`
-	TerminalShell             string   `json:"terminalShell"`
+	// GitHubRepoCounts: per repository; nil in a save is a save that did not mention it.
+	GitHubRepoCounts   map[string]GitHubRepoCounting `json:"githubRepoCounts"`
+	TerminalFontFamily string                        `json:"terminalFontFamily"`
+	TerminalShell      string                        `json:"terminalShell"`
 	// ShellChoices is what this platform offers for TerminalShell. Supplied by
 	// the backend because the answer is platform-specific and the frontend has
 	// no way to know which platform it is running on.
@@ -5283,6 +5285,7 @@ func (a *App) GetSettings() (*SettingsInfo, error) {
 		GitHubIssueCount:          normalGitHubMine(settings.GitHubIssueCount),
 		GitHubPrCount:             normalGitHubMine(settings.GitHubPrCount),
 		GitHubHideReviews:         settings.GitHubHideReviews,
+		GitHubRepoCounts:          normalGitHubRepoCounts(settings.GitHubRepoCounts),
 		TerminalFontFamily:        settings.TerminalFontFamily,
 		GitBranchDisplay:          branchDisplay,
 		NotesDefaultScope:         lastUsedIfUnset(settings.NotesDefaultScope),
@@ -5394,6 +5397,9 @@ func (a *App) SaveSettings(settings SettingsInfo, expectedProjectID string) erro
 		current.GitHubIssueCount = normalGitHubMine(settings.GitHubIssueCount)
 		current.GitHubPrCount = normalGitHubMine(settings.GitHubPrCount)
 		current.GitHubHideReviews = settings.GitHubHideReviews
+		if settings.GitHubRepoCounts != nil {
+			current.GitHubRepoCounts = normalGitHubRepoCounts(settings.GitHubRepoCounts)
+		}
 		// Nil is a save that did not mention it, not a choice of none.
 		if settings.TerminalCopyCleanAgents != nil {
 			current.TerminalCopyCleanAgents = settings.TerminalCopyCleanAgents

@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} đang chờ bạn review",
   "github.scope": "Của ai",
   "github.scopeAll": "Tất cả",
-  "github.scopeReviews": "Chờ tôi review"
+  "github.scopeReviews": "Chờ tôi review",
+  "github.repoCount": "Đếm ở đây",
+  "github.repoCountHint": "Con số cạnh nút của kho này đếm gì, và vì thế danh sách mở với bộ lọc nào. Được ghi nhớ cho kho này trong mọi phiên của dự án.",
+  "settings.githubRepoOverrides": "Kho đếm theo cách khác",
+  "settings.githubRepoOverridesDesc": "Đặt bằng “Đếm ở đây” trong danh sách của chúng; được ưu tiên hơn hai cài đặt ở trên.",
+  "settings.githubRepoOverrideReset": "Quay về cài đặt ở trên"
 }

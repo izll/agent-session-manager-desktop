@@ -67,6 +67,8 @@ groups.set([]);
 if (params.has('hidden')) settings.set({ ...get(settings), githubHideCounts: true });
 if (params.has('plain')) settings.set({ ...get(settings), githubPlainIssues: true });
 if (params.has('mine')) settings.set({ ...get(settings), githubPrCount: 'mine', githubIssueCount: 'mine' });
+// ?owned: a/x is counted in full, whatever the setting for every repository says.
+if (params.has('owned')) settings.set({ ...get(settings), githubRepoCounts: { 'a/x': { issues: 'all', prs: 'all' } } });
 if (params.get('global')) settings.set({ ...get(settings), githubSessionCounts: params.get('global') as 'tabs' | 'session' });
 sessions.set([
   makeSession('tabs', { githubCounts: 'tabs', followedWindows: [{ index: 1 }] }),
@@ -88,6 +90,17 @@ tabStatuses.set({
 
 (window as any).sessionGitHubFixture = {
   calls: () => structuredClone(calls),
+  // A folder chosen for a session's diff: its repository is read again.
+  setDiffDir: async (id: string, dir: string) => {
+    sessions.set(get(sessions).map((s) => (s.id === id ? { ...s, diffDir: dir } : s)));
+    await tick();
+  },
+  setTabDiffDir: async (id: string, index: number, dir: string) => {
+    sessions.set(get(sessions).map((s) => (s.id !== id ? s : {
+      ...s, followedWindows: s.followedWindows.map((fw: any) => (fw.index === index ? { ...fw, diff_dir: dir } : fw)),
+    })));
+    await tick();
+  },
   // The session list refreshing, as the app's polling does.
   touch: async () => {
     sessions.set(get(sessions).map((s) => ({ ...s })));

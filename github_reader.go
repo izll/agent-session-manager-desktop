@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -21,11 +23,12 @@ import (
 
 // Reading a repository's pull requests and issues.
 //
-// The repository is the tab's: the origin remote of its folder, read on the machine
-// the tab works on. GitHub is asked through gh, on this computer, with the user's own
-// login and the repository named outright (-R owner/repo) — so a tab on a server
-// works the same. Read only: no gh command here changes anything, and nothing but a
-// repository name, a number and a known state ever reaches it.
+// The repository is the tab's: the origin remote of the folder its diff shows — its
+// own, or one chosen for the diff — read on the machine the tab works on. GitHub is
+// asked through gh, on this computer, with the user's own login and the repository
+// named outright (-R owner/repo) — so a tab on a server works the same. No folder is
+// searched: only that one is asked about, once. Read only: no gh command here changes
+// anything, and nothing but a repository name, a number and a known state reaches it.
 
 // GitHubRepoInfo is the tab's repository on GitHub, or why there is none.
 type GitHubRepoInfo struct {
@@ -124,7 +127,9 @@ func (a *App) GitHubRepoOfTab(sessionID string, windowIdx int) GitHubRepoInfo {
 	if err != nil {
 		return GitHubRepoInfo{Error: "error.githubNoRepo"}
 	}
-	dir := a.GetTabWorkingDirectory(sessionID, windowIdx)
+	// The folder the diff shows: the tab's own, or the one chosen for it — a session
+	// in a folder of several repositories reads the one its diff and history read.
+	dir := a.GetDiffFolder(sessionID, windowIdx).Path
 	if dir == "" {
 		return GitHubRepoInfo{Error: "error.githubNoRepo"}
 	}
@@ -567,6 +572,33 @@ func normalGitHubMine(value string) string {
 	return ""
 }
 
+// GitHubRepoCounting is one repository's own choice of what is counted.
+type GitHubRepoCounting = session.GitHubRepoCounting
+
+// normalGitHubRepoCounts keeps what is a repository and a choice: "all" or "mine"; a
+// repository left with neither follows the setting for every one and is not kept.
+func normalGitHubRepoCounts(in map[string]GitHubRepoCounting) map[string]GitHubRepoCounting {
+	out := map[string]GitHubRepoCounting{}
+	keep := func(mode string) string {
+		if mode == "all" || mode == "mine" {
+			return mode
+		}
+		return ""
+	}
+	for repo, counting := range in {
+		if checkRepo(repo) != nil {
+			continue
+		}
+		// GitHub's names are not case-sensitive: one repository, one choice.
+		repo = strings.ToLower(repo)
+		counting = GitHubRepoCounting{Issues: keep(counting.Issues), Prs: keep(counting.Prs)}
+		if counting != (GitHubRepoCounting{}) {
+			out[repo] = counting
+		}
+	}
+	return out
+}
+
 // normalGitHubPlacement keeps the setting to the two places there are: "" the view
 // bar, the default, and "icons" the buttons on the right.
 func normalGitHubPlacement(placement string) string {
@@ -626,4 +658,129 @@ func (a *App) SetSessionGitHubCounts(sessionID, mode, expectedProjectID string) 
 	}
 	inst.GitHubCounts = mode
 	return a.storage.UpdateInstance(inst)
+}
+
+// GitHubRepoChoice is a GitHub repository a tab's pull request and issue reader can be
+// turned to, with the folder it was found in.
+type GitHubRepoChoice struct {
+	Repo string `json:"repo"`
+	Dir  string `json:"dir"`
+	// Current marks the one the diff shows, which the counts are of.
+	Current bool `json:"current"`
+}
+
+// nearRepoLimit caps how many folders under the tab's are looked at.
+const nearRepoLimit = 64
+
+// nearRepoScanTimeout bounds the look under the tab's folder: a stale network mount
+// there must not keep the reader loading.
+const nearRepoScanTimeout = 2 * time.Second
+
+// nearRepoReadDir reads a folder; a variable so a test can see it is not called.
+var nearRepoReadDir = os.ReadDir
+
+// GitHubReposOfTab lists the GitHub repositories near a tab, for its reader to be
+// turned to: the one its diff shows (first, marked), the tab's own folder's, its
+// linked folders', and those of the folders right under the tab's configured folder —
+// one level and no deeper, hidden ones left out, on this computer only. Where the
+// shell has cd-ed to plays no part, so nothing is searched beyond the tab's folder.
+func (a *App) GitHubReposOfTab(sessionID string, windowIdx int) []GitHubRepoChoice {
+	return a.nearRepos(sessionID, windowIdx, false)
+}
+
+// GitHubHasReposNear says whether there is any, stopping at the first: what the view
+// bar needs to know for a tab with no repository of its own.
+func (a *App) GitHubHasReposNear(sessionID string, windowIdx int) bool {
+	return len(a.nearRepos(sessionID, windowIdx, true)) > 0
+}
+
+func (a *App) nearRepos(sessionID string, windowIdx int, first bool) []GitHubRepoChoice {
+	choices := []GitHubRepoChoice{}
+	inst, err := a.storage.GetInstance(sessionID)
+	if err != nil {
+		return choices
+	}
+	// The tab's machine: the session's server for its main window too, which
+	// TabPlacement leaves out.
+	server := inst.ServerForWindow(windowIdx)
+	_, tabDir := inst.TabPlacement(windowIdx)
+	if tabDir == "" {
+		tabDir = inst.Path
+	}
+	diffDir := a.GetDiffFolder(sessionID, windowIdx).Path
+
+	seenDir := map[string]bool{}
+	seenRepo := map[string]bool{}
+	// try reports whether to stop: at the first found, when that is all that is asked.
+	try := func(dir string) bool {
+		if dir == "" || seenDir[dir] {
+			return false
+		}
+		seenDir[dir] = true
+		remote, err := inst.GitRemoteURL(windowIdx, dir, "origin")
+		if err != nil {
+			return false
+		}
+		repo, ok := parseGitHubRepo(remote)
+		if !ok || seenRepo[repo] {
+			return false
+		}
+		seenRepo[repo] = true
+		choices = append(choices, GitHubRepoChoice{Repo: repo, Dir: dir, Current: dir == diffDir})
+		return first
+	}
+	for _, dir := range []string{diffDir, tabDir} {
+		if try(dir) {
+			return choices
+		}
+	}
+	if server != "" {
+		return choices
+	}
+	for _, dir := range inst.LinkedDirsFor(windowIdx) {
+		if try(dir) {
+			return choices
+		}
+	}
+	for _, dir := range reposRightUnder(tabDir) {
+		if try(dir) {
+			return choices
+		}
+	}
+	return choices
+}
+
+// reposRightUnder names the folders directly under dir that are git checkouts: one
+// level, hidden ones left out, at most nearRepoLimit looked at, and no longer than
+// nearRepoScanTimeout — what was found by then is what there is.
+func reposRightUnder(dir string) []string {
+	done := make(chan []string, 1)
+	go func() {
+		entries, err := nearRepoReadDir(dir)
+		if err != nil {
+			done <- nil
+			return
+		}
+		var found []string
+		looked := 0
+		for _, entry := range entries {
+			if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+				continue
+			}
+			if looked++; looked > nearRepoLimit {
+				break
+			}
+			child := filepath.Join(dir, entry.Name())
+			if _, err := os.Stat(filepath.Join(child, ".git")); err == nil {
+				found = append(found, child)
+			}
+		}
+		done <- found
+	}()
+	select {
+	case found := <-done:
+		return found
+	case <-time.After(nearRepoScanTimeout):
+		return nil
+	}
 }

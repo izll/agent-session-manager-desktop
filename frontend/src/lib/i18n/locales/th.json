@@ -2000,5 +2000,10 @@
   "github.reviewRequestsTitle": "{count} รายการรอให้คุณรีวิว",
   "github.scope": "ของใคร",
   "github.scopeAll": "ทั้งหมด",
-  "github.scopeReviews": "รอฉันรีวิว"
+  "github.scopeReviews": "รอฉันรีวิว",
+  "github.repoCount": "นับที่นี่",
+  "github.repoCountHint": "ตัวเลขข้างปุ่มของ repo นี้นับอะไร และรายการนี้จะเปิดด้วยตัวกรองใด จำไว้สำหรับ repo นี้ในทุกเซสชันของโปรเจกต์",
+  "settings.githubRepoOverrides": "repo ที่นับต่างออกไป",
+  "settings.githubRepoOverridesDesc": "ตั้งด้วย “นับที่นี่” ในรายการของมัน มีผลเหนือการตั้งค่าสองรายการด้านบน",
+  "settings.githubRepoOverrideReset": "กลับไปใช้การตั้งค่าด้านบน"
 }

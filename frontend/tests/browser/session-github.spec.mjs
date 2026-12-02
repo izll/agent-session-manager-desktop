@@ -154,3 +154,34 @@ test('your own counts and the reviews asked of you, in the session list', async 
   // Summed up in the session's own row.
   await expect(item(page, 'sum').locator('.session-main [data-github-badge="reviews"]')).toHaveText('1');
 });
+
+// The repository is the one the diff shows: choosing another folder for it reads again.
+test('a folder chosen for the diff is read again', async ({ page }) => {
+  await open(page);
+  await expect(item(page, 'tabs').locator('[data-tab-row="0"] [data-github-badge="prs"]')).toHaveText('2');
+  const asked = async () => (await calls(page)).filter((c) => c[0] === 'GitHubReposOfSession' && c[1] === 'tabs').length;
+  const before = await asked();
+  await page.evaluate(() => window.sessionGitHubFixture.setDiffDir('tabs', '/fixture/tabs/inner'));
+  await expect.poll(asked).toBe(before + 1);
+});
+
+// Each repository by its own choice: yours in full, the others your own.
+test('each repository counts as it chooses, in tab rows and summed up', async ({ page }) => {
+  await open(page, '?mine&owned');
+  const tabs = item(page, 'tabs');
+  await expect(tabs.locator('[data-tab-row="0"] [data-github-badge="prs"]')).toHaveText('2');
+  await expect(tabs.locator('[data-tab-row="0"] [data-github-badge="issues"]')).toHaveText('5');
+  await expect(tabs.locator('[data-tab-row="1"] [data-github-badge="prs"]')).toHaveText('0');
+  // a/x in full (2 + 5), a/y your own (0 + 0).
+  await expect(item(page, 'sum').locator('.session-main [data-github-badge="prs"]')).toHaveText('2');
+  await expect(item(page, 'sum').locator('.session-main [data-github-badge="issues"]')).toHaveText('5');
+});
+
+test('a folder chosen for one tab\'s diff is read again', async ({ page }) => {
+  await open(page);
+  await expect(item(page, 'tabs').locator('[data-tab-row="0"] [data-github-badge="prs"]')).toHaveText('2');
+  const asked = async () => (await calls(page)).filter((c) => c[0] === 'GitHubReposOfSession' && c[1] === 'tabs').length;
+  const before = await asked();
+  await page.evaluate(() => window.sessionGitHubFixture.setTabDiffDir('tabs', 1, '/fixture/tabs/other'));
+  await expect.poll(asked).toBe(before + 1);
+});

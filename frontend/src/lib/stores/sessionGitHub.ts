@@ -24,8 +24,9 @@ const RETRY_NOTHING_MS = 60_000;
 
 function shapeOf(session: Session, mode: string): string {
   return JSON.stringify([
-    mode, session.path, session.mainWindowIndex, session.serverId ?? '',
-    (session.followedWindows || []).map((fw: any) => [fw.index, fw.work_dir ?? '', fw.server_id ?? '']),
+    // The folder chosen for the diff too: the repository is the one the diff shows.
+    mode, session.path, session.mainWindowIndex, session.serverId ?? '', session.diffDir ?? '',
+    (session.followedWindows || []).map((fw: any) => [fw.index, fw.work_dir ?? '', fw.server_id ?? '', fw.diff_dir ?? '']),
   ]);
 }
 
