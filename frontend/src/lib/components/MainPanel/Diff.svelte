@@ -278,6 +278,8 @@
   import { menuPosition } from '../../utils/menuPosition';
   import { claimMenu, releaseMenu } from '../../utils/openMenu';
   import { describeBackendError } from '../../utils/backendError';
+  import { hunkLineNumbers, formatDiffComments, type DiffComment } from '../../utils/diffComments';
+  import { diffComments, diffCommentsKey, setDiffComments } from '../../stores/diffComments';
   import { diffHiddenRules, hiddenRepoFor, knownHiddenRepo, hideInDiff, showInDiff } from '../../stores/diffHidden';
   import {
     extensionPattern,
@@ -1091,6 +1093,82 @@
    */
   function tabIdx(): number {
     return get(selectedWindowIdx) ?? 0;
+  }
+
+  // --- Comments on lines, sent to the tab's agent as one review --------------------
+  // Written in the hunk view; kept per tab and folder until sent (stores/diffComments).
+  /** The line being commented on, by hunk and line. */
+  let commenting: { h: number; j: number } | null = null;
+  // In the whole-file view, the line being commented on, by its place in the list:
+  // the list is virtualised at a fixed height, so the editor stands above it.
+  let commentingFlat: number | null = null;
+
+  function saveFlatComment() {
+    const index = commentingFlat;
+    const text = commentDraft.trim();
+    const place = index === null ? null : flatPlaces[index];
+    const line = index === null ? undefined : flatLines[index];
+    if (text && place && line && selectedFile) {
+      setDiffComments(commentsKey, [...myComments, {
+        file: selectedFile.path, line: place.line, side: place.side, code: line.text.slice(1), text,
+      }]);
+    }
+    commentingFlat = null;
+    commentDraft = '';
+  }
+  let commentDraft = '';
+  let sendingComments = false;
+
+  /** Where a line is, for a comment: its side and number; null for a line without one. */
+  function commentPlace(type: string, numbers: { old: number | null; new: number | null } | undefined) {
+    if (!numbers || (type !== 'add' && type !== 'remove' && type !== 'context')) return null;
+    const side: 'old' | 'new' = type === 'remove' ? 'old' : 'new';
+    const line = side === 'old' ? numbers.old : numbers.new;
+    return line === null ? null : { side, line };
+  }
+
+  function commentsOn(all: DiffComment[], file: string | undefined, place: { side: string; line: number } | null): DiffComment[] {
+    if (!place || !file) return [];
+    return all.filter((comment) => comment.file === file && comment.side === place.side && comment.line === place.line);
+  }
+
+  function startComment(h: number, j: number) {
+    commenting = { h, j };
+    commentDraft = '';
+  }
+
+  function saveComment(h: number, j: number) {
+    const text = commentDraft.trim();
+    const line = renderedHunks[h]?.lines[j];
+    const place = line ? commentPlace(line.type, hunkNumbers[h]?.[j]) : null;
+    if (text && place && selectedFile) {
+      setDiffComments(commentsKey, [...myComments, {
+        file: selectedFile.path, line: place.line, side: place.side, code: line.text.slice(1), text,
+      }]);
+    }
+    commenting = null;
+    commentDraft = '';
+  }
+
+  function deleteComment(comment: DiffComment) {
+    setDiffComments(commentsKey, myComments.filter((c) => c !== comment));
+  }
+
+  async function sendComments() {
+    const sessionId = get(selectedSessionId);
+    const key = commentsKey;
+    const comments = myComments;
+    if (!sessionId || !comments.length || sendingComments) return;
+    sendingComments = true;
+    try {
+      await App.SendPromptToWindow(sessionId, tabIdx(), formatDiffComments(comments), get(activeProjectId) ?? '');
+      // Only what was sent: one written meanwhile stays.
+      setDiffComments(key, (get(diffComments)[key] ?? []).filter((c) => !comments.includes(c)));
+    } catch (e) {
+      editorError = describeBackendError(e);
+    } finally {
+      sendingComments = false;
+    }
   }
 
   async function confirmRevert() {
@@ -2211,6 +2289,21 @@
   function rowFile(row: TreeRow<session.DiffFileSummary>): session.DiffFileSummary {
     return (row as { kind: 'file'; file: session.DiffFileSummary }).file;
   }
+
+  // The comments' reactive parts, last on purpose: they read selectedFile, renderedHunks
+  // and flatLines, and declared any earlier, Svelte's ordering pulled those chains
+  // ahead and broke statements that depend on the order they were written in (hiding
+  // the open file then left nothing selected). Last, they reorder nothing.
+  $: commentsKey = diffCommentsKey($activeProjectId ?? '', $selectedSessionId ?? '', $selectedWindowIdx ?? 0, loadedRoot);
+  $: myComments = ($diffComments[commentsKey] ?? []) as DiffComment[];
+  $: hunkNumbers = renderedHunks.map((view) => hunkLineNumbers(view.hunk.header, view.lines));
+  $: flatNumbers = selectedFile && shouldRender
+    ? selectedFile.hunks.flatMap((hunk) => hunkLineNumbers(hunk.header, parseDiff(hunk.body)))
+    : [];
+  $: flatPlaces = flatLines.map((line, i) => commentPlace(line.type, flatNumbers[i]));
+  $: commentedFlat = new Set(flatPlaces.flatMap((place, i) =>
+    commentsOn(myComments, selectedFile?.path, place).length ? [i] : []));
+  $: fileComments = selectedFile ? myComments.filter((c) => c.file === selectedFile?.path) : [];
 </script>
 
 <svelte:window
@@ -2264,6 +2357,15 @@
       {/if}
     </div>
     <div class="header-right">
+      {#if myComments.length}
+        <button class="copy-btn comments-send" data-comments-send on:click={sendComments} disabled={sendingComments}
+          title={$t('diff.sendCommentsHint')}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+          {$t('diff.sendComments', { count: myComments.length })}
+        </button>
+      {/if}
       <button class="copy-btn" on:click={copyDiff} disabled={!files.length || loading || copying || loadedDiffKey !== currentDiffKey} title={$t('diff.copy')}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           {#if copyState === 'copied'}
@@ -2826,6 +2928,36 @@
               on:viewscroll={trackScroll}
             />
           {:else if wholeFileView}
+            {#if commentingFlat !== null || fileComments.length}
+              <!-- The whole file's comments, and the one being written: above the
+                   list, which keeps every row at its fixed height. -->
+              <div class="comment-strip">
+                {#each fileComments as comment}
+                  <div class="diff-comment" data-diff-comment>
+                    <span class="diff-comment-where">{comment.line}{comment.side === 'old' ? '−' : ''}</span>
+                    <span class="diff-comment-text">{comment.text}</span>
+                    <button class="diff-comment-delete" data-comment-delete title={$t('diff.deleteComment')}
+                      aria-label={$t('diff.deleteComment')} on:click={() => deleteComment(comment)}>✕</button>
+                  </div>
+                {/each}
+                {#if commentingFlat !== null}
+                  <div class="comment-editor">
+                    <span class="diff-comment-where">{flatPlaces[commentingFlat]?.line ?? ''}{flatPlaces[commentingFlat]?.side === 'old' ? '−' : ''}</span>
+                    <!-- svelte-ignore a11y-autofocus -->
+                    <textarea data-comment-input rows="3" bind:value={commentDraft} autofocus
+                      placeholder={$t('diff.commentPlaceholder')}
+                      on:keydown={(e) => {
+                        if (e.key === 'Escape') { e.stopPropagation(); commentingFlat = null; }
+                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveFlatComment(); }
+                      }}></textarea>
+                    <div class="comment-editor-actions">
+                      <button class="comment-save" data-comment-save on:click={saveFlatComment} disabled={!commentDraft.trim()}>{$t('diff.saveComment')}</button>
+                      <button class="comment-cancel" on:click={() => { commentingFlat = null; }}>{$t('common.cancel')}</button>
+                    </div>
+                  </div>
+                {/if}
+              </div>
+            {/if}
             <!-- The whole file, virtualised: every line is in the list but only
                  the visible ones are in the DOM, which is what makes showing a
                  3000-line file affordable. -->
@@ -2839,6 +2971,9 @@
                 hitLines={lineHitSet}
                 currentHit={currentLineHit}
                 hitQuery={diffQuery}
+                commentable={true}
+                commentedLines={commentedFlat}
+                on:comment={(e) => { if (flatPlaces[e.detail]) { commentingFlat = e.detail; commentDraft = ''; } }}
                 on:viewscroll={trackScroll}
               />
             </div>
@@ -2868,12 +3003,17 @@
                     </button>
                   </div>
                   {#each view.lines as line, j}
+                    {@const place = commentPlace(line.type, hunkNumbers[h]?.[j])}
                     <div
                       class="diff-line {line.type}"
                       class:hit={lineHitSet.has(hunkLineOffsets[h] + j)}
                       class:hit-current={hunkLineOffsets[h] + j === currentLineHit}
                       data-find={hunkLineOffsets[h] + j}
                     >
+                      {#if place}
+                        <button class="comment-add" data-comment-add title={$t('diff.addComment')}
+                          aria-label={$t('diff.addComment')} on:click|stopPropagation={() => startComment(h, j)}>+</button>
+                      {/if}
                       <!-- memoHighlightLine escapes everything it emits; the diff
                            contains whatever the repository holds, including
                            files that are themselves HTML. -->
@@ -2886,6 +3026,28 @@
                           )
                         : memoHighlightLine(line.text, lineLanguage)}</code>
                     </div>
+                    {#each commentsOn(myComments, selectedFile?.path, place) as comment}
+                      <div class="diff-comment" data-diff-comment>
+                        <span class="diff-comment-text">{comment.text}</span>
+                        <button class="diff-comment-delete" data-comment-delete title={$t('diff.deleteComment')}
+                          aria-label={$t('diff.deleteComment')} on:click={() => deleteComment(comment)}>✕</button>
+                      </div>
+                    {/each}
+                    {#if commenting && commenting.h === h && commenting.j === j}
+                      <div class="comment-editor">
+                        <!-- svelte-ignore a11y-autofocus -->
+                        <textarea data-comment-input rows="3" bind:value={commentDraft} autofocus
+                          placeholder={$t('diff.commentPlaceholder')}
+                          on:keydown={(e) => {
+                            if (e.key === 'Escape') { e.stopPropagation(); commenting = null; }
+                            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveComment(h, j); }
+                          }}></textarea>
+                        <div class="comment-editor-actions">
+                          <button class="comment-save" data-comment-save on:click={() => saveComment(h, j)} disabled={!commentDraft.trim()}>{$t('diff.saveComment')}</button>
+                          <button class="comment-cancel" on:click={() => { commenting = null; }}>{$t('common.cancel')}</button>
+                        </div>
+                      </div>
+                    {/if}
                   {/each}
                 </div>
               {/each}
@@ -4037,4 +4199,36 @@
     background: rgba(255, 255, 255, 0.1);
   }
 
+  /* Comments on lines: "+" in the margin on hover, the comment under its line. */
+  .diff-line { position: relative; }
+  .comment-add {
+    position: absolute; left: 2px; top: 50%; transform: translateY(-50%);
+    width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; line-height: 16px;
+    font-size: 13px; font-weight: 700; cursor: pointer; opacity: 0;
+    color: #fff; background: rgb(var(--accent-rgb));
+  }
+  .diff-line:hover .comment-add, .comment-add:focus-visible { opacity: 1; }
+  .diff-comment, .comment-editor {
+    margin: 2px 12px 6px 40px; padding: 6px 10px; border-radius: 6px;
+    border: 1px solid rgba(var(--accent-rgb), 0.45); background: rgba(var(--accent-rgb), 0.1);
+    font-family: inherit; font-size: 12.5px; color: #e4e4e7;
+  }
+  .diff-comment { display: flex; align-items: flex-start; gap: 8px; white-space: pre-wrap; }
+  .comment-strip { max-height: 40%; overflow-y: auto; flex-shrink: 0; padding-top: 4px; }
+  .comment-strip .diff-comment, .comment-strip .comment-editor { margin-left: 12px; }
+  .diff-comment-where { color: #a1a1aa; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; min-width: 32px; }
+  .diff-comment-text { flex: 1; min-width: 0; }
+  .diff-comment-delete { border: 0; background: transparent; color: #a1a1aa; cursor: pointer; padding: 0 4px; }
+  .diff-comment-delete:hover { color: #f4f4f5; }
+  .comment-editor textarea {
+    width: 100%; box-sizing: border-box; resize: vertical; font: inherit; color: inherit;
+    background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; padding: 6px;
+  }
+  .comment-editor-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+  .comment-editor-actions button {
+    padding: 3px 10px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.15);
+    background: transparent; color: #e4e4e7; cursor: pointer; font-size: 12px;
+  }
+  .comment-editor-actions .comment-save { background: rgba(var(--accent-rgb), 0.35); border-color: rgba(var(--accent-rgb), 0.6); }
+  .comment-editor-actions button:disabled { opacity: 0.45; cursor: default; }
 </style>

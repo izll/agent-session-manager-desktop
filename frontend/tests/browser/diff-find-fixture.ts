@@ -98,18 +98,22 @@ let diffDir = params.get('folder') ? `/repo/${params.get('folder')}` : '';
 const folderScope = params.get('scope') ?? 'session';
 // ?linked=/a,/b: folders linked to the tab, offered in the folder menu.
 const linkedFolders = (params.get('linked') ?? '').split(',').filter(Boolean);
+// What was sent to the tab's agent: the diff's comments, as one message.
+const prompts: unknown[][] = [];
 const diffDirCalls: string[] = [];
 (window as any).diffHidden = {
   calls: () => hiddenCalls,
   rules: () => [...hiddenRules].sort(),
   fileJump: () => get(pendingFileJump),
   diffDirCalls: () => [...diffDirCalls],
+  prompts: () => structuredClone(prompts),
 };
 
 const backend = new Proxy({
   GetSettings: async () => ({ ...stored }),
   SaveSettings: async (next: Record<string, unknown>) => { stored = { ...next }; },
   GetTabWorkingDirectory: async () => '/repo',
+  SendPromptToWindow: async (...args: unknown[]) => { prompts.push(args); },
   GetDiffFolder: async () => ({ path: diffDir || '/repo', tabDir: '/repo', custom: !!diffDir, scope: folderScope, serverId: params.get('server') ?? '' }),
   SetDiffDir: async (_s: string, _w: number, dir: string) => { diffDirCalls.push(dir); diffDir = dir; },
   SetSessionDiffDir: async (_s: string, dir: string) => { diffDirCalls.push(dir); diffDir = dir; },

@@ -60,6 +60,10 @@
    * cost is a screenful at most.
    */
   export let hitQuery = '';
+  /** Lines can be commented on: a "+" on hover asks for it (the 'comment' event). */
+  export let commentable = false;
+  /** The lines with a comment, marked. */
+  export let commentedLines: ReadonlySet<number> = new Set();
 
   const dispatch = createEventDispatcher();
 
@@ -191,6 +195,11 @@
       class:hit-current={first + i === currentHit}
       style="height: {lineHeight}px"
     >
+      {#if commentable && (line.type === 'add' || line.type === 'remove' || line.type === 'context')}
+        <button class="comment-add" data-comment-add aria-label="+"
+          on:click|stopPropagation={() => dispatch('comment', first + i)}>+</button>
+      {/if}
+      {#if commentedLines.has(first + i)}<span class="comment-mark" data-comment-mark aria-hidden="true">💬</span>{/if}
       <!-- Already escaped by the highlighter; see utils/highlightLine.ts. -->
       <code>{@html hitLines.has(first + i)
         ? markDiffLine(line.html, line.text, hitQuery, findMarkClass(first + i === currentHit))
@@ -201,6 +210,15 @@
 </div>
 
 <style>
+  .diff-line { position: relative; }
+  .comment-add {
+    position: absolute; left: 2px; top: 50%; transform: translateY(-50%);
+    width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; line-height: 16px;
+    font-size: 13px; font-weight: 700; cursor: pointer; opacity: 0;
+    color: #fff; background: rgb(var(--accent-rgb));
+  }
+  .diff-line:hover .comment-add, .comment-add:focus-visible { opacity: 1; }
+  .comment-mark { position: absolute; right: 6px; top: 0; font-size: 11px; line-height: inherit; }
   .virtual-viewport:focus {
     outline: none;
   }
