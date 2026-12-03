@@ -296,6 +296,12 @@ func TestTheConversationsOfATab(t *testing.T) {
 	app := ideTestApp(t)
 	work := t.TempDir()
 	addIDESession(t, app, &session.Instance{ID: "s1", Name: "api", Agent: session.AgentClaude, Path: work})
+	// The session's folder may be reached through a link — every temporary folder is on
+	// macOS — and Claude Code records where it leads.
+	real, err := filepath.EvalSymlinks(work)
+	if err != nil {
+		t.Fatal(err)
+	}
 	folder := session.GetClaudeProjectDir(work)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		t.Fatal(err)
@@ -303,13 +309,13 @@ func TestTheConversationsOfATab(t *testing.T) {
 	var history strings.Builder
 	for i, id := range []string{"11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"} {
 		at := time.Date(2026, 3, 1+i, 10, 0, 0, 0, time.UTC)
-		line := `{"type":"user","sessionId":"` + id + `","cwd":"` + filepath.ToSlash(work) + `","timestamp":"` + at.Format(time.RFC3339) +
+		line := `{"type":"user","sessionId":"` + id + `","cwd":"` + filepath.ToSlash(real) + `","timestamp":"` + at.Format(time.RFC3339) +
 			`","message":{"role":"user","content":"fix the\nárvíz"}}` + "\n"
 		path := filepath.Join(folder, id+".jsonl")
 		if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		fmt.Fprintf(&history, `{"display":"later","timestamp":%d,"project":%q,"sessionId":%q}`+"\n", at.UnixMilli(), work, id)
+		fmt.Fprintf(&history, `{"display":"later","timestamp":%d,"project":%q,"sessionId":%q}`+"\n", at.UnixMilli(), real, id)
 	}
 	if err := os.WriteFile(filepath.Join(os.Getenv("HOME"), ".claude", "history.jsonl"), []byte(history.String()), 0o600); err != nil {
 		t.Fatal(err)
