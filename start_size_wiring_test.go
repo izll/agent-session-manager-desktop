@@ -15,7 +15,8 @@ func TestTheViewersSizeReachesSessionStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	startup := functionBody(t, string(app), "func (a *App) startup(")
-	configure := strings.Index(startup, "session.ConfigureStartSize(storage.StartSizePath())")
+	// bootstrap.Init loads it; its own test pins that.
+	configure := strings.Index(startup, "bootstrap.Init(")
 	if configure < 0 {
 		t.Fatal("startup does not load the remembered terminal size")
 	}

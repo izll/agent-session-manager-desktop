@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/updater"
+	"github.com/izll/agent-session-manager-desktop/updater"
 )
 
 func readChangelog(t *testing.T) []byte {

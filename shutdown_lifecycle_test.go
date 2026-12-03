@@ -1,9 +1,9 @@
 package main
 
 import (
-	"asmgr-desktop/session"
-	"asmgr-desktop/updater"
 	"context"
+	"github.com/izll/agent-session-manager-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/updater"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -25,7 +25,7 @@ func TestShutdownStopsPreviewPollingBeforeProjectTeardown(t *testing.T) {
 	dictationStop := strings.Index(text, "a.dictation.Shutdown()")
 	terminalStop := strings.Index(text, "a.termServer.Stop(stopCtx)")
 	taskMasterStop := strings.Index(text, "stopAllTaskMasters()")
-	teardown := strings.Index(text, "a.projectMu.Lock()")
+	teardown := strings.Index(text, "a.projectGate.Mu.Lock()")
 	if stop < 0 || tmuxStop < 0 || dictationStop < 0 || terminalStop < 0 || taskMasterStop < 0 || teardown < 0 {
 		t.Fatalf("shutdown lifecycle calls missing: preview=%d tmux=%d dictation=%d terminal=%d taskmaster=%d teardown=%d", stop, tmuxStop, dictationStop, terminalStop, taskMasterStop, teardown)
 	}
@@ -115,7 +115,7 @@ func TestStopOrphanCleanupCancelsAndReapsTmuxWork(t *testing.T) {
 	}
 
 	app := NewApp()
-	app.projectLocked = true
+	app.projectGate.Locked = true
 	app.startOrphanCleanup(context.Background())
 	select {
 	case <-started:
@@ -237,7 +237,7 @@ func TestResizeMaintenanceKeepsProjectPinnedUntilCanceled(t *testing.T) {
 
 	app := NewApp()
 	app.storage = guardedTestStorage(t)
-	app.projectLocked = true
+	app.projectGate.Locked = true
 	app.ptys["pty"] = &ptySession{
 		session:  &session.Instance{ID: "asm_codex_resize"},
 		windowID: 3,

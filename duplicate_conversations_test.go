@@ -1,36 +1,14 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/izll/agent-session-manager-desktop/core/tabmodel"
 )
 
-func TestOnlyRecordsOfLiveProcessesCount(t *testing.T) {
-	dir := t.TempDir()
-	write := func(name, body string) {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("10.json", `{"pid":10,"sessionId":"aaa","procStart":"5"}`)
-	write("11.json", `{"pid":11,"sessionId":"aaa","procStart":"6"}`)
-	write("12.json", `{"pid":12,"sessionId":"bbb","procStart":"7"}`)
-	// Its process is gone, or its number went to another one since.
-	write("13.json", `{"pid":13,"sessionId":"aaa","procStart":"8"}`)
-	write("bad.json", `{"pid":0,"sessionId":"aaa"}`)
-	write("broken.json", `{`)
-	write("14.key", `not a record`)
-	alive := func(pid int, start string) bool { return pid != 13 }
-	got := liveClaudeProcesses(dir, alive)
-	if len(got) != 3 {
-		t.Fatalf("got %+v", got)
-	}
-}
-
 func TestADuplicateIsNamedByItsTabs(t *testing.T) {
-	processes := []claudeProcess{{10, "aaa"}, {11, "aaa"}, {12, "bbb"}, {13, "ccc"}, {14, "ccc"}}
+	processes := []tabmodel.ClaudeProcess{{PID: 10, ConversationID: "aaa"}, {PID: 11, ConversationID: "aaa"}, {PID: 12, ConversationID: "bbb"}, {PID: 13, ConversationID: "ccc"}, {PID: 14, ConversationID: "ccc"}}
 	panes := parsePaneListing("100\twork_gui_2_99\t2\tweb\n" +
 		"100\twork\t2\tweb\n" +
 		"200\twork\t6\tcrawling\n" +
@@ -42,7 +20,7 @@ func TestADuplicateIsNamedByItsTabs(t *testing.T) {
 	if other := parsePaneListing("100\twork\t2\tweb\n100\twork_gui_2_99\t2\tweb\n"); other[100].session != "work" {
 		t.Fatalf("the mirror's entry won: %+v", other[100])
 	}
-	parent := parseParents(" 10 100\n 11 50\n 50 200\n 12 300\n 13 1\n 14 1\n")
+	parent := tabmodel.ParseParents(" 10 100\n 11 50\n 50 200\n 12 300\n 13 1\n 14 1\n")
 	places := placesOf([]int{10, 11, 13, 14}, panes, parent)
 	describe := func(pane paneAt) tabPlace {
 		place := tabPlace{name: pane.session + " › " + pane.name}
@@ -80,17 +58,15 @@ func TestADuplicateIsReportedOnceUntilItChanges(t *testing.T) {
 	}
 }
 
-func TestAProcessIsKnownByWhenItStarted(t *testing.T) {
-	self := os.Getpid()
-	stat, err := os.ReadFile("/proc/self/stat")
-	if err != nil {
-		t.Skip("no /proc here")
+// The IDE plugin's mirrors (_ide_) are mirrors too: a pane seen through one is still
+// the session's own tab, and named by the session.
+func TestAnIDEMirrorIsNotTakenForTheSession(t *testing.T) {
+	if panes := parsePaneListing("100\twork_ide_2_99\t2\tweb\n100\twork\t2\tweb\n"); panes[100].session != "work" {
+		t.Fatalf("the IDE mirror's entry won: %+v", panes[100])
 	}
-	fields := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:]))
-	if !processStillOriginal(self, fields[19]) {
-		t.Fatal("this process was not recognised")
-	}
-	if processStillOriginal(self, "1") {
-		t.Fatal("another start time passed")
+	for name, want := range map[string]string{"work_gui_2_99": "work", "work_ide_2_99": "work", "work": "work"} {
+		if got := sessionOfPane(name); got != want {
+			t.Errorf("%s: got %s", name, got)
+		}
 	}
 }

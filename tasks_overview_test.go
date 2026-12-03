@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Deadlines are what this view is for, so they have to sort first.

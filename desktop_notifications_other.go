@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"runtime"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func platformInitializeDesktopNotifications(context.Context) error { return nil }

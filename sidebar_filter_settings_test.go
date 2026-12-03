@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
 	"strings"
 	"testing"
 )
@@ -10,7 +11,7 @@ import (
 // settings, so it survives a restart.
 func TestSidebarFilterSettingsRoundTrip(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	oldMouse, oldShell := applyRuntimeMouseCopy, applyRuntimeTerminalShell
 	applyRuntimeMouseCopy = func(context.Context, bool) {}
@@ -48,7 +49,7 @@ func TestSidebarFilterSettingsRoundTrip(t *testing.T) {
 // setting does not unfold it.
 func TestFavoritesCollapsedSettingsRoundTrip(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	oldMouse, oldShell := applyRuntimeMouseCopy, applyRuntimeTerminalShell
 	applyRuntimeMouseCopy = func(context.Context, bool) {}
@@ -80,7 +81,7 @@ func TestFavoritesCollapsedSettingsRoundTrip(t *testing.T) {
 // so settings saved before the option keep the cleaning, and remembered when on.
 func TestCopyKeepLayoutSettingRoundTrip(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	oldMouse, oldShell := applyRuntimeMouseCopy, applyRuntimeTerminalShell
 	applyRuntimeMouseCopy = func(context.Context, bool) {}
@@ -104,7 +105,7 @@ func TestCopyKeepLayoutSettingRoundTrip(t *testing.T) {
 // empty choice stays empty rather than falling back to them.
 func TestCopyCleanAgentsSettingRoundTrip(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	oldMouse, oldShell := applyRuntimeMouseCopy, applyRuntimeTerminalShell
 	applyRuntimeMouseCopy = func(context.Context, bool) {}

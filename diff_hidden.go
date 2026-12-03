@@ -3,7 +3,7 @@ package main
 import (
 	"sync"
 
-	"asmgr-desktop/diffhidden"
+	"github.com/izll/agent-session-manager-desktop/diffhidden"
 )
 
 // Files kept out of the diff view — by the view only. See package diffhidden:

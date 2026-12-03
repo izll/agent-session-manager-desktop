@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // loggingTmuxServer is a server of this test's own that writes down what it is asked.

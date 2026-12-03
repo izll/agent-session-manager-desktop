@@ -25,8 +25,8 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/remote/protocol"
-	"asmgr-desktop/tokenusage"
+	"github.com/izll/agent-session-manager-desktop/remote/protocol"
+	"github.com/izll/agent-session-manager-desktop/tokenusage"
 )
 
 // Build is stamped in at release time so a helper can be told apart from the

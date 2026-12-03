@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/remote"
-	"asmgr-desktop/remote/helperbin"
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/remote"
+	"github.com/izll/agent-session-manager-desktop/remote/helperbin"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Keeping one connection per server, shared by everything that needs it.

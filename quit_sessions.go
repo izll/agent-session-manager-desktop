@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Quitting, and the sessions running on this computer.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Frontend API for the session-template library: the list, editing it, and

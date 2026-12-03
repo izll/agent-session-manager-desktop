@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The binary is agy, not antigravity or av: the install script puts `agy` on

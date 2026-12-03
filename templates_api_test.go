@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Two templates with the same name are indistinguishable in the picker, so a

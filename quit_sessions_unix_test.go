@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Stopped on quit, a session comes back as it would after a reboot — even with the

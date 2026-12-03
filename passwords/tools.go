@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 const (

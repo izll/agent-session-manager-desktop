@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // From the app's side: a tab shown at the bottom of copy mode is live again.

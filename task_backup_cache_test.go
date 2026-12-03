@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestRestoreTaskBackupReloadsCachedManagersBeforeNextMutation(t *testing.T) {
@@ -26,7 +27,7 @@ func TestRestoreTaskBackupReloadsCachedManagersBeforeNextMutation(t *testing.T) 
 		taskManagerMu.Unlock()
 	}()
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	if _, err := app.CreateTask(instance.ID, "in backup", "", "medium", nil, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestCreateBackupReportsTaskSnapshotFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	err = app.CreateBackup("")
 	if err == nil || !strings.Contains(err.Error(), "task backup failed") {
 		t.Fatalf("CreateBackup error = %v, want explicit partial-backup error", err)

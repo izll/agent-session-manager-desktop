@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The Cursor entry pointed at `cursor`, which is the GUI editor: starting a

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The App half of moving tabs, end to end against a multiplexer of the test's

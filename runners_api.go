@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Frontend API for build-tool suggestions: what a tab's directory looks like

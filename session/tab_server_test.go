@@ -681,7 +681,7 @@ func TestNoMirrorIsSearchedForOnAServer(t *testing.T) {
 // makes, and the ones a remote attach makes on the server.
 func TestStoppingASessionRemovesItsViewsOnEveryMachine(t *testing.T) {
 	local := &scriptedExecutor{
-		answers:  map[string]string{"list-sessions": "asm_x\nasm_x_gui_0_123\nsomething_else\n"},
+		answers:  map[string]string{"list-sessions": "asm_x\nasm_x_gui_0_123\nasm_x_ide_0_456\nsomething_else\n"},
 		failWith: map[string]error{},
 	}
 	server := &scriptedExecutor{
@@ -715,6 +715,11 @@ func TestStoppingASessionRemovesItsViewsOnEveryMachine(t *testing.T) {
 	localKills := killedOn(local)
 	if !contains(localKills, "asm_x_gui_0_123") {
 		t.Errorf("the local mirror was left behind: %v", localKills)
+	}
+	// The IDE plugin's mirror too: a window still linked into it outlives the session,
+	// and its agent with it.
+	if !contains(localKills, "asm_x_ide_0_456") {
+		t.Errorf("the IDE's mirror was left behind: %v", localKills)
 	}
 
 	serverKills := killedOn(server)

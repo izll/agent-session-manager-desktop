@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"asmgr-desktop/whatsnew"
+	"github.com/izll/agent-session-manager-desktop/whatsnew"
 )
 
 // The binary carries the changelog of the tree it was built from.

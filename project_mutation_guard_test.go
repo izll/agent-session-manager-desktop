@@ -10,8 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/mcp"
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/mcp"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func guardedTestStorage(t *testing.T) *session.Storage {
@@ -34,7 +35,7 @@ func TestProjectMutatorsRefuseReadOnlyInstance(t *testing.T) {
 	if err := storage.AddInstance(inst); err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: false}
+	app := &App{storage: storage}
 
 	if err := app.RenameSession(inst.ID, "after", ""); err == nil || !strings.Contains(err.Error(), "read-only") {
 		t.Fatalf("RenameSession error = %v, want read-only refusal", err)
@@ -56,7 +57,7 @@ func TestProjectMutatorsRefuseReadOnlyInstance(t *testing.T) {
 }
 
 func TestProjectMutationsAreSerialized(t *testing.T) {
-	app := &App{projectLocked: true}
+	app := &App{projectGate: projectgate.Gate{Locked: true}}
 	releaseFirst, err := app.beginProjectMutation()
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +90,7 @@ func TestSelectProjectCancelsReadersBeforeWaitingForProjectWriteLock(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	releaseReader, err := app.beginProjectReadWithSideEffects()
 	if err != nil {
 		t.Fatal(err)
@@ -139,7 +140,7 @@ func TestProjectShutdownPreventsLateProjectSwitchAndMutation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	app.beginProjectShutdown()
 
 	switchDone := make(chan error, 1)
@@ -246,7 +247,7 @@ func TestSelectProjectAppliesTargetRuntimeSettingsAndProviderGate(t *testing.T) 
 		storage.UnlockProject()
 	})
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	if err := app.SelectProject(target.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +274,7 @@ func TestSetTabFontSizeRejectsStaleProjectTarget(t *testing.T) {
 	if err := storage.AddInstance(inst); err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	if err := app.SetTabFontSize(inst.ID, inst.GetMainWindowIndex(), 18, "old-project"); err == nil || !strings.Contains(err.Error(), "active project changed") {
 		t.Fatalf("stale project write error = %v, want active-project refusal", err)
@@ -310,7 +311,7 @@ func TestSetLastWindowIndexRejectsStaleProjectTarget(t *testing.T) {
 	if err := storage.AddInstance(inst); err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	if err := app.SetLastWindowIndex(inst.ID, 7, "old-project"); err == nil || !strings.Contains(err.Error(), "active project changed") {
 		t.Fatalf("stale project write error = %v, want active-project refusal", err)
@@ -340,7 +341,7 @@ func TestSessionMutationRejectsStaleProjectWithSameSessionID(t *testing.T) {
 	if err := storage.AddInstance(&session.Instance{ID: sharedID, Name: "project-b", Path: t.TempDir(), Status: session.StatusStopped}); err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	// This represents a click dispatched while A was visible but delivered
 	// after SelectProject made B active. IDs are not globally unique across
@@ -376,7 +377,7 @@ func TestTaskMasterProviderReadRejectsStaleProjectTarget(t *testing.T) {
 		taskMasterCache, taskMasterStarts = oldCache, oldStarts
 		taskMasterMu.Unlock()
 	})
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	status := app.TaskMasterStatus(inst.ID, "stale-project")
 	errorText, _ := status["error"].(string)
 	if !strings.Contains(errorText, "active project changed") {
@@ -394,7 +395,7 @@ func TestLegacyPTYRejectsActiveProjectMismatch(t *testing.T) {
 	stream := &closeCountingTerminalStream{}
 	app := NewApp()
 	app.storage = storage
-	app.projectLocked = true
+	app.projectGate.Locked = true
 	app.ptys["same-session-0"] = &ptySession{
 		ptmx: stream, session: &session.Instance{ID: "same-session"},
 		windowID: 0, projectID: "old-project",
@@ -437,7 +438,7 @@ func TestLegacyPTYDrainBlocksProjectSwitchUntilClosed(t *testing.T) {
 	stream := &blockingCloseTerminalStream{started: make(chan struct{}), release: make(chan struct{})}
 	app := NewApp()
 	app.storage = storage
-	app.projectLocked = true
+	app.projectGate.Locked = true
 	app.ptys["old-0"] = &ptySession{ptmx: stream, projectID: ""}
 
 	switched := make(chan error, 1)
@@ -473,7 +474,7 @@ func TestSelectProjectRejectsUnknownIDAndRestoresPreviousOwnership(t *testing.T)
 		t.Fatal(err)
 	}
 	t.Cleanup(storage.UnlockProject)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	if err := app.SelectProject("proj_unknown"); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Fatalf("unknown project switch error = %v, want not found", err)
@@ -481,7 +482,7 @@ func TestSelectProjectRejectsUnknownIDAndRestoresPreviousOwnership(t *testing.T)
 	if got := storage.GetActiveProjectID(); got != "" {
 		t.Fatalf("active project after rollback = %q, want default", got)
 	}
-	if !app.projectLocked {
+	if !app.projectGate.Locked {
 		t.Fatal("failed switch did not reacquire previous project ownership")
 	}
 }
@@ -510,12 +511,12 @@ func TestSelectProjectRollsBackWhenTargetDeletionHasStarted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	if err := app.SelectProject(project.ID); err == nil || !strings.Contains(err.Error(), "being deleted") {
 		t.Fatalf("switch during deletion error = %v", err)
 	}
-	if got := storage.GetActiveProjectID(); got != "" || !app.projectLocked {
-		t.Fatalf("failed switch did not restore default ownership: project=%q locked=%v", got, app.projectLocked)
+	if got := storage.GetActiveProjectID(); got != "" || !app.projectGate.Locked {
+		t.Fatalf("failed switch did not restore default ownership: project=%q locked=%v", got, app.projectGate.Locked)
 	}
 }
 
@@ -528,16 +529,16 @@ func TestTerminalAttachPinsProjectUntilRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	release, allowed := app.beginTerminalAttach("")
 	if !allowed || release == nil {
 		t.Fatal("project owner should be allowed to begin an attach")
 	}
 	switched := make(chan struct{})
 	go func() {
-		app.projectMu.Lock()
+		app.projectGate.Mu.Lock()
 		close(switched)
-		app.projectMu.Unlock()
+		app.projectGate.Mu.Unlock()
 	}()
 	select {
 	case <-switched:
@@ -554,15 +555,15 @@ func TestTerminalAttachPinsProjectUntilRelease(t *testing.T) {
 		t.Fatal("stale project identity unexpectedly allowed a terminal attach")
 	}
 
-	app.projectLocked = false
+	app.projectGate.Locked = false
 	if release, allowed := app.beginTerminalAttach(""); allowed || release != nil {
 		t.Fatal("read-only project unexpectedly allowed a terminal attach")
 	}
 }
 
 func TestOrphanCleanupPinsActiveProjectBeforeOwnershipCheck(t *testing.T) {
-	app := &App{projectLocked: false}
-	app.projectMu.Lock()
+	app := &App{}
+	app.projectGate.Mu.Lock()
 	done := make(chan struct{})
 	go func() {
 		app.cleanupOrphanedGUISessions(context.Background())
@@ -570,11 +571,11 @@ func TestOrphanCleanupPinsActiveProjectBeforeOwnershipCheck(t *testing.T) {
 	}()
 	select {
 	case <-done:
-		app.projectMu.Unlock()
+		app.projectGate.Mu.Unlock()
 		t.Fatal("orphan cleanup read project ownership without pinning the active project")
 	case <-time.After(30 * time.Millisecond):
 	}
-	app.projectMu.Unlock()
+	app.projectGate.Mu.Unlock()
 	select {
 	case <-done:
 	case <-time.After(time.Second):
@@ -589,7 +590,7 @@ func TestRestoreDeletedTaskUsesOriginalLocalIdentity(t *testing.T) {
 	if err := storage.AddInstance(inst); err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	due := time.Now().Add(time.Hour).UTC().Round(0)
 	snapshot := DeletedTaskSnapshot{
 		ID: "stable-task-id", Title: "title", Description: "description", Details: "details",

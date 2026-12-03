@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // A tab can keep other folders beside its own, to see their diff and files.

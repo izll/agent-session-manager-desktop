@@ -199,7 +199,7 @@
   import { WhatsNewOnLaunch, MarkWhatsNewSeen } from '../wailsjs/go/main/App';
   import { RunningTabCommands } from '../wailsjs/go/main/App';
   import type { main } from '../wailsjs/go/models';
-  import { activeProjectId, loadProjects, otherInstancePID, projects, refreshLockStatus } from './lib/stores/projects';
+  import { activeProjectId, followProjectSwitch, loadProjects, otherInstancePID, projects, refreshLockStatus } from './lib/stores/projects';
   import { appView, goBack, showTasksView, showUsageView } from './lib/stores/navigation';
   import { openTaskCount, watchOpenCount, refreshOpenCount } from './lib/stores/taskAlerts';
   import { projectTasksOpen, watchProjectOpenCount } from './lib/stores/projectTasks';
@@ -1107,6 +1107,15 @@
     // A close from outside the title bar (Alt+F4, the window manager): the backend
     // holds it until this has asked.
     EventsOn('app:quit-requested', () => { void handleQuit(); });
+    // The IDE opened another project, or changed this one's sessions: the window
+    // follows, as it would have had the change been made here.
+    EventsOn('project:switched', (switched: { projectId: string }) => {
+      if (!appMounted || !switched) return;
+      followProjectSwitch(switched.projectId).catch((e) => console.error('Failed to follow the project switch:', e));
+    });
+    EventsOn('sessions:changed', () => {
+      if (appMounted) void loadSessions();
+    });
     EventsOn('update:available', (info: { version: string; current: string }) => {
       if (!appMounted) return;
       availableUpdate = info?.version || '';
@@ -1198,6 +1207,8 @@
     window.removeEventListener('command:whats-new', openWhatsNew);
     stopSidebarPolling();
     EventsOff('update:available');
+    EventsOff('project:switched');
+    EventsOff('sessions:changed');
     EventsOff('dictation:state');
     EventsOff('dictation:error');
   });

@@ -1,9 +1,9 @@
 package main
 
 import (
-	"asmgr-desktop/dictation"
 	"encoding/json"
 	"fmt"
+	"github.com/izll/agent-session-manager-desktop/dictation"
 	"sync"
 )
 

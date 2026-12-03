@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/mcp"
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/mcp"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestTaskMasterCacheKeyCanonicalizesProjectAliases(t *testing.T) {
@@ -28,7 +29,7 @@ func TestStopTaskMasterRejectsSessionWithoutProjectPath(t *testing.T) {
 	if err := storage.AddInstance(instance); err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	key := taskMasterProjectPath("")
 	dummy := mcp.NewTaskMaster(key)
 	taskMasterMu.Lock()
@@ -72,7 +73,7 @@ func TestTaskMasterOptInBlocksNpx(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	inst, err := session.NewInstance("guard-test", tmp, false, session.AgentClaude, "")
 	if err != nil {
@@ -212,7 +213,7 @@ func TestStopAllTaskMastersCancelsInFlightExternalStart(t *testing.T) {
 		taskMasterMu.Unlock()
 	})
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	requestDone := make(chan struct{})
 	go func() {
 		defer close(requestDone)
@@ -288,7 +289,7 @@ func TestStopTaskMasterCancelsItsInFlightExternalStart(t *testing.T) {
 		taskMasterMu.Unlock()
 	})
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	requestDone := make(chan struct{})
 	go func() {
 		defer close(requestDone)

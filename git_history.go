@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Reading a repository's commit history, for browsing it in a dialog.

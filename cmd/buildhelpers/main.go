@@ -15,7 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"asmgr-desktop/remote/helperbin"
+	"github.com/izll/agent-session-manager-desktop/remote/helperbin"
 )
 
 func main() {

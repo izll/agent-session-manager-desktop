@@ -1,10 +1,11 @@
-package main
+package statusweep
 
 import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/view"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestAReadingStandsOnlyWhileTheScreenCannotHaveChanged(t *testing.T) {
@@ -37,25 +38,25 @@ func TestAReadingStandsOnlyWhileTheScreenCannotHaveChanged(t *testing.T) {
 
 // A busy tab stops being busy with no output, by its spinner standing still.
 func TestABusyTabIsAlwaysReadAgain(t *testing.T) {
-	var readings tabReadings
+	var readings TabReadings
 	states := map[int]session.TabState{1: {LastOutput: 900, Identity: "x"}}
 	key := tabReadingKey("s", 1)
 	at := time.Unix(995, 0)
-	readings.store(key, states, 1, at, session.ActivityBusy, true, TabStatusInfo{})
+	readings.store(key, states, 1, at, session.ActivityBusy, true, view.TabStatusInfo{})
 	if _, ok := readings.usable(key, states, 1, at.Add(time.Second)); ok {
 		t.Fatal("busy reading reused")
 	}
-	readings.store(key, states, 1, at, session.ActivityWaiting, true, TabStatusInfo{Name: "w"})
+	readings.store(key, states, 1, at, session.ActivityWaiting, true, view.TabStatusInfo{Name: "w"})
 	if read, ok := readings.usable(key, states, 1, at.Add(time.Second)); !ok || read.status.Name != "w" {
 		t.Fatalf("waiting reading: %+v, %v", read, ok)
 	}
 	// A failed reading says nothing about the screen, and forgets the good one too.
-	readings.store(key, states, 1, at, session.ActivityIdle, false, TabStatusInfo{})
+	readings.store(key, states, 1, at, session.ActivityIdle, false, view.TabStatusInfo{})
 	if _, ok := readings.usable(key, states, 1, at.Add(time.Second)); ok {
 		t.Fatal("failed reading reused")
 	}
 	// A listing that failed means not knowing.
-	readings.store(key, states, 1, at, session.ActivityIdle, true, TabStatusInfo{})
+	readings.store(key, states, 1, at, session.ActivityIdle, true, view.TabStatusInfo{})
 	if _, ok := readings.usable(key, nil, 1, at.Add(time.Second)); ok {
 		t.Fatal("reused without a listing")
 	}
@@ -65,7 +66,7 @@ func TestABusyTabIsAlwaysReadAgain(t *testing.T) {
 }
 
 func TestAConversationIsLookedUpWhenItCouldHaveChanged(t *testing.T) {
-	var readings tabReadings
+	var readings TabReadings
 	states := map[int]session.TabState{1: {LastOutput: 900, Identity: "x"}}
 	key := tabReadingKey("s", 1)
 	now := time.Unix(1000, 0)

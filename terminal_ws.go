@@ -14,14 +14,13 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/attach"
+	"github.com/izll/agent-session-manager-desktop/session"
 
 	"github.com/gorilla/websocket"
 )
@@ -77,7 +76,8 @@ func checkTerminalOrigin(r *http.Request) bool {
 // and a tab returning from the background replays the output it missed instead
 // of asking for a repaint it cannot get right.
 
-// mirrorWindowIndexes lists the window indexes present in a mirror session.
+// terminalTmuxCommand builds a local multiplexer command bounded by
+// session.TmuxCommandTimeout, so a wedged server cannot hold a handler forever.
 func terminalTmuxCommand(ctx context.Context, args ...string) (*exec.Cmd, context.CancelFunc) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -90,62 +90,6 @@ func terminalTmuxRun(ctx context.Context, args ...string) error {
 	cmd, cancel := terminalTmuxCommand(ctx, args...)
 	defer cancel()
 	return cmd.Run()
-}
-
-func terminalTmuxOutput(ctx context.Context, args ...string) ([]byte, error) {
-	cmd, cancel := terminalTmuxCommand(ctx, args...)
-	defer cancel()
-	return cmd.Output()
-}
-
-func mirrorWindowIndexes(ctx context.Context, sessionName string) []int {
-	out, err := terminalTmuxOutput(ctx, "list-windows", "-t", sessionName,
-		"-F", "#{window_index}")
-	if err != nil {
-		return nil
-	}
-	var idx []int
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if n, convErr := strconv.Atoi(strings.TrimSpace(line)); convErr == nil {
-			idx = append(idx, n)
-		}
-	}
-	return idx
-}
-
-// linkedWindowIndex reports where a window from the base session ended up in
-// the mirror.
-//
-// Matched on window_id, which a link preserves — the same window object appears
-// in both sessions — because the INDEX is not preserved: tmux honours the one
-// we asked for, psmux picks the next free one. Returns false when the id cannot
-// be established, so the caller can leave the mirror alone rather than guess.
-func linkedWindowIndex(ctx context.Context, mirror, base string, baseIdx int) (int, bool) {
-	wantOut, err := terminalTmuxOutput(ctx, "display-message", "-p", "-t",
-		fmt.Sprintf("%s:%d", base, baseIdx), "#{window_id}")
-	if err != nil {
-		return 0, false
-	}
-	want := strings.TrimSpace(string(wantOut))
-	if want == "" {
-		return 0, false
-	}
-
-	listOut, err := terminalTmuxOutput(ctx, "list-windows", "-t", mirror,
-		"-F", "#{window_index} #{window_id}")
-	if err != nil {
-		return 0, false
-	}
-	for _, line := range strings.Split(strings.TrimSpace(string(listOut)), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) != 2 || fields[1] != want {
-			continue
-		}
-		if n, convErr := strconv.Atoi(fields[0]); convErr == nil {
-			return n, true
-		}
-	}
-	return 0, false
 }
 
 // TerminalServer handles WebSocket connections for terminal I/O
@@ -698,7 +642,7 @@ func (ts *TerminalServer) Stop(ctx context.Context) error {
 }
 
 // CloseConnections drains every registered terminal without stopping the HTTP
-// listener. Project switching uses this while it holds App.projectMu: an old
+// listener. Project switching uses this while it holds App.projectGate.Mu: an old
 // project's PTY must be gone before that project's cross-process ownership is
 // released, but the same per-process WebSocket server is reused for the next
 // project.
@@ -982,27 +926,12 @@ func (ts *TerminalServer) handleTerminal(w http.ResponseWriter, r *http.Request)
 		}
 	}()
 
-	linkedName := fmt.Sprintf("%s_gui_%d_%d", tmuxSession, winIdx, time.Now().UnixMilli())
+	// An isolated single-window mirror session per connection; core/attach
+	// says why, and names it with the desktop's infix so that the desktop's
+	// cleanup reaps only its own mirrors.
+	plan := attach.PlanAttach(tmuxSession, winIdx, attach.DesktopInfix, time.Now())
+	linkedName := plan.Mirror
 
-	// Create an ISOLATED single-window mirror session.
-	//
-	// We used to create a GROUPED session (`new-session -t base`), which shares
-	// ALL of the base session's windows. That has a fatal flaw for multi-tab
-	// sessions: tmux pushes the BASE SESSION'S ACTIVE-WINDOW redraw to every
-	// grouped client, regardless of which window that client is actually
-	// viewing. So when one WebErp tab's agent worked in window 6, EVERY other
-	// WebErp mirror — including the one showing an idle window 0 that the user
-	// was typing in — received window 6's full redraw (~8 KB/s, measured via
-	// the [send] diag). That continuous off-screen redraw drove the xterm DOM
-	// renderer and made foreground typing stutter. asmgr-desktop (2 tabs) hurt
-	// less than WebErp (5 tabs) purely because it had fewer mirrors sharing the
-	// group — the exact asymmetry the user reported.
-	//
-	// Fix: instead of grouping, create an empty session and LINK only the one
-	// target window into it. The linked window is the SAME tmux window object
-	// (fully live/interactive — the agent's pane is unchanged), but this session
-	// contains ONLY that window, so no other window's activity can ever reach
-	// this mirror. Each tab is now truly isolated.
 	attachTarget := linkedName
 	if inst.ServerForWindow(winIdx) != "" {
 		// A tab on a server is attached directly, with no mirror.
@@ -1022,91 +951,14 @@ func (ts *TerminalServer) handleTerminal(w http.ResponseWriter, r *http.Request)
 		// one tab can reach another.
 		attachTarget = tmuxSession
 	} else {
-		// Empty placeholder session (its own throwaway window 0).
-		if err := terminalTmuxRun(handlerCtx, "new-session", "-d", "-s", linkedName, "-x", "221", "-y", "44"); err != nil {
-			log.Printf("Failed to create mirror session %s: %v, falling back to direct attach", linkedName, err)
-			attachTarget = tmuxSession
-		} else {
-			// The mirror is what the terminal actually attaches to, so the mouse
-			// has to be on here as well — session options are per session, and
-			// setting it on the base session does not reach this one.
-			//
-			// Without it the wheel does nothing at all in a pane: tmux's own
-			// WheelUpPane binding is present but never fires, and the pane keeps
-			// only the few thousand lines xterm holds. Seen on a machine whose
-			// global default is `mouse off`, where the base sessions were set
-			// explicitly and the mirrors inherited the default.
-			_ = terminalTmuxRun(handlerCtx, "set-option", "-t", linkedName, "mouse", "on")
-		}
+		attachTarget, winIdx = plan.BuildMirror(handlerCtx, attach.Local)
 	}
 
-	if attachTarget == linkedName {
-		// Link the target window from the base into this session at the same
-		// index (-k replaces our placeholder if it collides). Same window
-		// object → the agent keeps running; only THIS window is in the mirror.
-		linkErr := terminalTmuxRun(handlerCtx, "link-window", "-k",
-			"-s", fmt.Sprintf("%s:%d", tmuxSession, winIdx),
-			"-t", fmt.Sprintf("%s:%d", linkedName, winIdx))
-		if linkErr != nil {
-			// Link failed — clean up and fall back to grouped behaviour so the
-			// tab still works (just without the isolation win).
-			log.Printf("link-window failed for %s win %d: %v, falling back to grouped", tmuxSession, winIdx, linkErr)
-			_ = terminalTmuxRun(handlerCtx, "kill-session", "-t", linkedName)
-			_ = terminalTmuxRun(handlerCtx, "new-session", "-d", "-s", linkedName, "-t", tmuxSession)
-			// Same reason as above: a session created here needs the mouse too.
-			_ = terminalTmuxRun(handlerCtx, "set-option", "-t", linkedName, "mouse", "on")
-		} else {
-			// Leave the mirror holding exactly the linked window.
-			//
-			// -k is meant to replace a colliding window, and tmux does — so
-			// linking onto index 0 needed no cleanup there. psmux keeps both:
-			// it puts the linked window at the next free index and leaves its
-			// own placeholder active at 0, so attaching showed an empty shell
-			// instead of the agent.
-			//
-			// Rather than trust either behaviour, find where the linked window
-			// actually ended up and drop everything else. If it cannot be
-			// found, nothing is removed — an over-full mirror still works,
-			// while killing the wrong window would take the agent with it.
-			if linked, ok := linkedWindowIndex(handlerCtx, linkedName, tmuxSession, winIdx); ok {
-				for _, idx := range mirrorWindowIndexes(handlerCtx, linkedName) {
-					if idx != linked {
-						_ = terminalTmuxRun(handlerCtx, "kill-window", "-t", fmt.Sprintf("%s:%d", linkedName, idx))
-					}
-				}
-				winIdx = linked
-			}
-		}
+	// The options go where the session lives (attachSetupRun): sent locally
+	// for a tab on a server they would configure nothing.
+	for _, args := range attach.Options(attachTarget, winIdx) {
+		ts.attachSetupRun(handlerCtx, inst, winIdx, args...)
 	}
-
-	// Window sizing stays manual so one client's resize can't drag another's.
-	//
-	// Applies to a direct attach too, not just a mirror: without it psmux
-	// defaults to `window-size latest`, which resizes to whichever client
-	// connected most recently — so opening a second tab reshapes the first
-	// one's window underneath it, and that tab keeps drawing at a size that is
-	// no longer in force until something re-sends one.
-	//
-	// It is not a complete fix on psmux, which sizes per SESSION rather than
-	// per window (measured: a size from either of two clients applied to both
-	// windows, manual or not). The frontend therefore also re-announces the
-	// active tab's size on every switch; this option stops the churn, that
-	// keeps the visible tab correct.
-	ts.attachSetupRun(handlerCtx, inst, winIdx, "set-option", "-t", attachTarget, "window-size", "manual")
-	ts.attachSetupRun(handlerCtx, inst, winIdx, "set-window-option", "-t", attachTarget, "aggressive-resize", "off")
-
-	// Hide tmux status bar in the session (the desktop app has its own UI)
-	ts.attachSetupRun(handlerCtx, inst, winIdx, "set-option", "-t", attachTarget, "status", "off")
-
-	// Let focus reach the agent. Without it Claude Code prints a notice into its
-	// own UI — "tmux focus-events off · add 'set -g focus-events on' to
-	// ~/.tmux.conf and reattach" — which lands in the middle of its frame and
-	// reads as a rendering fault. Set globally because it is a server option;
-	// psmux accepts it, verified before relying on it.
-	ts.attachSetupRun(handlerCtx, inst, winIdx, "set-option", "-g", "focus-events", "on")
-
-	// Select the target window in the session
-	ts.attachSetupRun(handlerCtx, inst, winIdx, "select-window", "-t", fmt.Sprintf("%s:%d", attachTarget, winIdx))
 
 	// Attach to the session, by id rather than by name.
 	//
@@ -1150,24 +1002,10 @@ func (ts *TerminalServer) handleTerminal(w http.ResponseWriter, r *http.Request)
 	// from under it — measured: with tabs 0..3 open, the session reported its
 	// active window as 3, so input meant for tab 0 was addressed to tab 3's
 	// coordinates and simply vanished.
-	windowTarget := fmt.Sprintf("%s:%d", attachTarget, winIdx)
-	cmd := session.TmuxCommandContext(handlerCtx, "attach-session", "-t", windowTarget)
-	// Force a sane TERM. When the app is launched from a desktop menu / KRunner
-	// instead of a shell, it inherits TERM=dumb (or empty), and tmux refuses to
-	// attach with "open terminal failed: terminal does not support clear".
-	// xterm.js speaks xterm-256color, so pin that for the attach PTY.
-	cmd.Env = append(os.Environ(), "TERM=xterm-256color")
-	// Force a UTF-8 locale for the same reason.
-	//
-	// tmux decides whether to run in UTF-8 mode from LC_ALL/LC_CTYPE/LANG. A
-	// GUI launch inherits none of them — `launchctl getenv LANG` is empty on
-	// macOS, and a .desktop launch is no better — so tmux falls back to a
-	// non-UTF-8 mode and mangles every multi-byte character on its way to the
-	// client. The pane's own contents stay correct (verified with
-	// capture-pane: "Zoltán" arrives intact), which is what makes this look
-	// like a font or renderer fault: accented letters, box drawing and emoji
-	// come out as replacement blocks no matter which renderer draws them.
-	cmd.Env = append(cmd.Env, "LANG=en_US.UTF-8", "LC_ALL=en_US.UTF-8")
+	windowTarget := attach.WindowTarget(attachTarget, winIdx)
+	cmd := session.TmuxCommandContext(handlerCtx, attach.Args(windowTarget)...)
+	// TERM and a UTF-8 locale: a menu launch inherits neither (see attach.Env).
+	cmd.Env = attach.Env(os.Environ())
 
 	// A session that lives on a server is attached over its own SSH channel
 	// instead: there is no local process to give a pty to, and the stream the

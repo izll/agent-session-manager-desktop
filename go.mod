@@ -1,4 +1,4 @@
-module asmgr-desktop
+module github.com/izll/agent-session-manager-desktop
 
 go 1.25.0
 

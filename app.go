@@ -10,19 +10,24 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"asmgr-desktop/mcp"
-	"asmgr-desktop/mobile"
-	"asmgr-desktop/passwords"
-	"asmgr-desktop/remote"
-	"asmgr-desktop/session"
-	"asmgr-desktop/session/filters"
-	"asmgr-desktop/updater"
+	"github.com/izll/agent-session-manager-desktop/core/actions"
+	"github.com/izll/agent-session-manager-desktop/core/attach"
+	"github.com/izll/agent-session-manager-desktop/core/bootstrap"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/core/statusweep"
+	"github.com/izll/agent-session-manager-desktop/core/view"
+	"github.com/izll/agent-session-manager-desktop/mcp"
+	"github.com/izll/agent-session-manager-desktop/mobile"
+	"github.com/izll/agent-session-manager-desktop/passwords"
+	"github.com/izll/agent-session-manager-desktop/remote"
+	"github.com/izll/agent-session-manager-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session/filters"
+	"github.com/izll/agent-session-manager-desktop/updater"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -39,21 +44,20 @@ type App struct {
 	ptys              map[string]*ptySession
 	ptyMu             sync.RWMutex
 	ptyDrainDone      chan struct{}
-	projectMu         sync.RWMutex
-	projectMutationMu sync.Mutex
+	// projectGate pins the active project for each operation, and records
+	// whether this instance owns its lock (core/projectgate). A named field,
+	// not an embedding: the gate's exported methods would become Wails
+	// bindings.
+	projectGate projectgate.Gate
 	// terminalDirSaves paces how often the sidebar poll saves where the
 	// terminal tabs are. See terminalDirSaveInterval.
 	terminalDirSaves eventThrottle
 	// runningSaves paces the poll's record of what is running, and
 	// runningStops keeps it from undoing a stop made while a pass was out
 	// (interrupted_work.go).
-	runningSaves        eventThrottle
-	runningStops        runningStops
-	projectTransitionMu sync.Mutex
-	projectGateMu       sync.Mutex
-	projectSwitching    bool
-	projectShuttingDown bool
-	termServer          *TerminalServer
+	runningSaves eventThrottle
+	runningStops runningStops
+	termServer   *TerminalServer
 	// servers holds one live connection per remote machine, shared by every
 	// session that runs there.
 	servers *serverPool
@@ -91,12 +95,6 @@ type App struct {
 	tmuxWorkStop        context.CancelFunc
 	tmuxWorkWG          sync.WaitGroup
 	lastTypingSignal    int64 // unix nano timestamp of last typing signal
-	// projectLocked is true when THIS instance owns the active project's lock.
-	// otherInstancePID is the PID of the instance that owns it instead (0 if
-	// none). Terminal attaches are refused unless projectLocked, so a second
-	// GUI on the same project can't fight over its tmux sessions.
-	projectLocked    bool
-	otherInstancePID int
 	// deletedFiles holds files deleted from the file browser while the
 	// deletion can be undone (deleted_files.go).
 	deletedFiles        deletedFileHolds
@@ -104,7 +102,7 @@ type App struct {
 	passwordsMu         sync.Mutex
 	passwords           *passwords.Manager
 	cancelPasswordFetch context.CancelFunc
-	tabReadings         tabReadings
+	tabReadings         statusweep.TabReadings
 	background          backgroundJobs
 	// backgroundFailed replaces the event in tests.
 	backgroundFailed func(BackgroundCommandFailure)
@@ -114,6 +112,14 @@ type App struct {
 	mobileDevices    *mobile.Devices
 	mobilePort       int
 	duplicates       []DuplicateConversation
+	// mobileOff keeps the phone's page off whatever the settings say, as
+	// --serve --no-mobile asks.
+	mobileOff bool
+	// ide serves the IDE plugin (ide_api.go); nil when it could not start.
+	ide *ideService
+	// quitHeadless ends a headless run; nil with a window, which the IDE may
+	// not close.
+	quitHeadless func()
 }
 
 type eventThrottle struct {
@@ -158,73 +164,22 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 
-	// Repair PATH before anything shells out. A GUI launch on macOS inherits an
-	// empty PATH — launchctl reports none — so tmux and the agents are invisible
-	// to a Finder-started app while the same binary works from a terminal. This
-	// is also why the TUI never hit it: a terminal launch inherits a real PATH.
-	session.EnsureToolPath()
-
-	// Sessions that run on a server need their commands pointed there as soon
-	// as they are read from disk — before the sidebar polls them, before the
-	// terminal attaches. Installed here rather than called from each place
-	// that loads one, because every place that forgets is a session quietly
-	// managed against the wrong machine.
-	session.RouteInstance = func(inst *session.Instance) {
-		if err := a.routeSessionCommands(inst); err != nil {
-			log.Printf("[servers] session %s stays unreachable: %v", inst.Name, err)
-		}
-	}
-
-	// A Codex conversation continued through its background server runs without
-	// YOLO; the user is told and offered to stop the server.
-	session.SetCodexDaemonHeldHandler(func(notice session.CodexDaemonHeldNotice) {
-		emitEvent(ctx, codexDaemonHeldEvent, a.codexDaemonHeldPayload(notice))
+	// PATH, debug logging, the detection patterns, storage, the start size and
+	// clipboard forwarding: what a headless daemon needs as well, so it lives in
+	// core/bootstrap. What follows it here is the desktop's own.
+	storage, err := bootstrap.Init(bootstrap.Options{
+		// Verbose logs in a dev build, or in any build started with --debug /
+		// ASMGR_DEBUG=1 — so a user hitting a bug can produce a diagnostic log
+		// without installing a different binary.
+		Debug:         isDevMode || debugEnabled,
+		BeforeStorage: func() { a.beforeStorage(ctx) },
 	})
-
-	// Clear the "before" files left by external diffs. Done here rather than
-	// when each editor closes: we never learn when that is, and deleting one
-	// while its editor is still starting shows an empty pane.
-	go sweepDiffTempDirs()
-
-	// Refresh the activity-detection patterns in the background. Agents reword
-	// their prompts on their own schedule, and a changed phrase means the app
-	// stops noticing one waiting for an answer; this makes that fixable by
-	// editing a file rather than by shipping a release. Off the startup path
-	// because it reaches the network, and every failure leaves the patterns
-	// already in place.
-	go session.RefreshPatterns()
-
-	// Verbose logs in a dev build, or in any build started with --debug /
-	// ASMGR_DEBUG=1 — so a user hitting a bug can produce a diagnostic log
-	// without installing a different binary.
-	session.DebugLogging = isDevMode || debugEnabled
-	if debugEnabled {
-		log.Printf("[debug] verbose logging enabled (version %s)", Version)
-	}
-
-	// Clear what the last update could not delete while it was still running.
-	// Nothing holds those files open now, so this is the moment they can go.
-	updater.CleanStaleUpdateFiles()
-
-	// Initialize storage
-	storage, err := session.NewStorage()
 	if err != nil {
 		logStartupError(ctx, fmt.Sprintf("Failed to initialize storage: %v", err))
 		return
 	}
 	a.storage = storage
 	go purgeStaleDeletedFiles(storage.DeletedFilesDir(), time.Now())
-	// Before anything can start a session: reopening interrupted ones at
-	// start needs the size they ran at, and no terminal has one yet.
-	session.ConfigureStartSize(storage.StartSizePath())
-
-	// Apply the active project's process/tmux settings before anything can
-	// restart a pane or launch a provider. The same helper runs after every
-	// successful project switch; these settings are stored per project even
-	// though their live implementation is process/server-wide.
-	// Server-wide, so it also covers the mirror sessions the terminal server
-	// creates for attaching — those never go through session start-up.
-	session.ConfigureClipboardForwarding()
 
 	// Single-instance-per-project guard. Two GUIs on the same project attach
 	// to the same tmux sessions and rip each other's ptys out
@@ -232,22 +187,18 @@ func (a *App) startup(ctx context.Context) {
 	// claim the active project's lock; if another live instance holds it,
 	// record the holder's PID so the frontend can warn instead of stomping
 	// the tmux state. We DON'T abort startup — the UI is still usable for
-	// read-only browsing — but terminal attaches are gated on a.projectLocked.
-	if lockErr := a.storage.LockProjectForUse(a.storage.GetActiveProjectID()); lockErr != nil {
-		var locked *session.ErrProjectLocked
-		if errors.As(lockErr, &locked) {
-			a.otherInstancePID = locked.PID
-			log.Printf("[lock] project already open in pid %d — terminal attaches disabled to protect its tmux sessions", locked.PID)
-		} else {
-			log.Printf("[lock] could not acquire project lock: %v", lockErr)
-		}
-	} else {
-		a.projectLocked = true
+	// read-only browsing — but terminal attaches are gated on a.projectGate.Locked.
+	//
+	// A headless instance holding the project stood in for a window; this
+	// window takes over from it instead of opening read-only.
+	if !windowless(ctx) {
+		a.takeProjectFromHeadless(ctx)
 	}
+	bootstrap.ClaimProject(a.storage, &a.projectGate)
 
 	// After the lock, not before it.
 	//
-	// The mouse-copy half of this is gated on a.projectLocked — only the lock
+	// The mouse-copy half of this is gated on a.projectGate.Locked — only the lock
 	// owner may rewrite tmux key tables, which are server-wide and shared with
 	// whatever else is attached. Called before the claim, that gate was always
 	// shut, so the setting silently never applied at start-up: a binding left
@@ -324,6 +275,9 @@ func (a *App) startup(ctx context.Context) {
 	go a.watchBackgroundJobs(ctx)
 	// After the project lock above: only its owner may let a phone in.
 	a.startMobileIfEnabled()
+	// Before the sweep, which feeds it. With the window and without: whichever
+	// owns the project serves the IDE.
+	a.startIDEAPI(windowless(ctx))
 	// Resize/redraw maintenance is deliberately asynchronous so terminal resize
 	// events do not stall the UI. Give it an application-owned lifecycle: the
 	// workers touch tmux and retain project ownership, so shutdown must cancel
@@ -345,6 +299,40 @@ func (a *App) startup(ctx context.Context) {
 	filters.StartRemoteUpdater(ctx)
 
 	a.startAutoCheckForUpdate(ctx)
+}
+
+// beforeStorage is the desktop's part of start-up that has to precede the
+// first session read from disk. PATH is already repaired when it runs.
+func (a *App) beforeStorage(ctx context.Context) {
+	// Sessions that run on a server need their commands pointed there as soon
+	// as they are read from disk — before the sidebar polls them, before the
+	// terminal attaches. Installed here rather than called from each place
+	// that loads one, because every place that forgets is a session quietly
+	// managed against the wrong machine.
+	session.RouteInstance = func(inst *session.Instance) {
+		if err := a.routeSessionCommands(inst); err != nil {
+			log.Printf("[servers] session %s stays unreachable: %v", inst.Name, err)
+		}
+	}
+
+	// A Codex conversation continued through its background server runs without
+	// YOLO; the user is told and offered to stop the server.
+	session.SetCodexDaemonHeldHandler(func(notice session.CodexDaemonHeldNotice) {
+		emitEvent(ctx, codexDaemonHeldEvent, a.codexDaemonHeldPayload(notice))
+	})
+
+	// Clear the "before" files left by external diffs. Done here rather than
+	// when each editor closes: we never learn when that is, and deleting one
+	// while its editor is still starting shows an empty pane.
+	go sweepDiffTempDirs()
+
+	if debugEnabled {
+		log.Printf("[debug] verbose logging enabled (version %s)", Version)
+	}
+
+	// Clear what the last update could not delete while it was still running.
+	// Nothing holds those files open now, so this is the moment they can go.
+	updater.CleanStaleUpdateFiles()
 }
 
 func (a *App) startAutoCheckForUpdate(parent context.Context) {
@@ -449,6 +437,8 @@ func (a *App) IsDevMode() bool {
 // shutdown is called when the app is closing
 func (a *App) shutdown(ctx context.Context) {
 	a.stopMobile()
+	// First, like the phone: its calls go through everything torn down below.
+	a.stopIDEAPI()
 	// Installing the replacement executable is a transaction that must not be
 	// interrupted by our own process teardown. Close the gate before stopping
 	// other services so no new Wails update request can race this shutdown, and
@@ -509,12 +499,12 @@ func (a *App) shutdown(ctx context.Context) {
 	// itself wedged).
 	stopAllTaskMasters()
 
-	a.projectMu.Lock()
+	a.projectGate.Mu.Lock()
 	// Persist Codex-generated conversation IDs before releasing the project
 	// lock or cleaning up GUI mirrors. The base tmux sessions intentionally
 	// survive app shutdown, so this is what makes a later reboot resume the
 	// exact conversation.
-	if a.projectLocked {
+	if a.projectGate.Locked {
 		a.persistActiveProjectCodexResumeIDs("shutdown")
 		a.persistActiveProjectCursorResumeIDs("shutdown")
 		a.persistActiveProjectAntigravityResumeIDs("shutdown")
@@ -527,11 +517,11 @@ func (a *App) shutdown(ctx context.Context) {
 
 	// Release the project lock only if WE hold it — a second instance that
 	// failed to acquire it must not delete the real owner's lock file.
-	if a.projectLocked {
+	if a.projectGate.Locked {
 		a.storage.UnlockProject()
-		a.projectLocked = false
+		a.projectGate.Locked = false
 	}
-	a.projectMu.Unlock()
+	a.projectGate.Mu.Unlock()
 	if a.activityStats != nil {
 		if err := a.activityStats.Close(); err != nil {
 			log.Printf("[statistics] failed to flush: %v", err)
@@ -618,7 +608,7 @@ func drainTaskMasters(keepStartsBlocked bool) {
 }
 
 // projectSwitchDrainTaskMasters is a seam for verifying the project-switch
-// lock ordering. It must run before projectMu is taken for writing so it can
+// lock ordering. It must run before projectGate.Mu is taken for writing so it can
 // cancel provider calls that still own a project read lock.
 var projectSwitchDrainTaskMasters = func() {
 	drainTaskMasters(false)
@@ -688,13 +678,13 @@ func (a *App) cleanupOrphanedGUISessions(ctx context.Context) {
 	// Startup launches this sweep in a goroutine. Pin the active project for
 	// the whole scan so a simultaneous project switch cannot turn an ownership
 	// check for project A into a tmux cleanup based on project B's sessions.
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
 	// Only the project owner may sweep mirrors. A second instance's "running"
 	// set is built from ITS view of storage and would classify the owner's
 	// live mirrors as orphaned, killing them and dropping the owner's
 	// terminals. Non-owners created no mirrors, so there is nothing to reap.
-	if !a.projectLocked {
+	if !a.projectGate.Locked {
 		return
 	}
 
@@ -719,20 +709,11 @@ func (a *App) cleanupOrphanedGUISessions(ctx context.Context) {
 		}
 	}
 
-	for _, name := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if !strings.Contains(name, "_gui_") {
-			continue
-		}
-		// Extract base session name (everything before first _gui_)
-		// Session IDs are asm_<agent>_<name>_<timestamp>, and GUI sessions
-		// are <sessionID>_gui_<windowIdx>_<timestamp>, so first match is safe
-		idx := strings.Index(name, "_gui_")
-		if idx <= 0 {
-			continue
-		}
-		baseName := name[:idx]
-		if mine[baseName] && !running[baseName] {
-			_ = cleanupTmuxKill(ctx, name)
+	// Only the desktop's own mirrors: another front end's (attach.IDEInfix)
+	// are its to reap, even when their base session is ours.
+	for _, mirror := range attach.Mirrors(string(out), attach.DesktopInfix) {
+		if mine[mirror.Base] && !running[mirror.Base] {
+			_ = cleanupTmuxKill(ctx, mirror.Name)
 		}
 	}
 }
@@ -746,7 +727,7 @@ func (a *App) cleanupAllGUISessions(ctx context.Context) {
 	//     project's storage, so closing one project's window can't kill a
 	//     different project's live terminals (the _gui_ namespace is shared
 	//     across all projects on the machine).
-	if !a.projectLocked {
+	if !a.projectGate.Locked {
 		return
 	}
 
@@ -761,13 +742,9 @@ func (a *App) cleanupAllGUISessions(ctx context.Context) {
 		mine[inst.ID] = true
 	}
 
-	for _, name := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		idx := strings.Index(name, "_gui_")
-		if idx <= 0 {
-			continue
-		}
-		if mine[name[:idx]] {
-			_ = cleanupTmuxKill(ctx, name)
+	for _, mirror := range attach.Mirrors(string(out), attach.DesktopInfix) {
+		if mine[mirror.Base] {
+			_ = cleanupTmuxKill(ctx, mirror.Name)
 		}
 	}
 }
@@ -776,12 +753,10 @@ func (a *App) cleanupAllGUISessions(ctx context.Context) {
 // Project Management
 // ============================================================================
 
-// ProjectInfo represents project data for frontend
-type ProjectInfo struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	IsLocked bool   `json:"isLocked"`
-}
+// ProjectInfo represents project data for frontend. A defined type rather
+// than an alias, so the bindings keep calling it main.ProjectInfo (see
+// core/view).
+type ProjectInfo view.ProjectInfo
 
 // GetProjects returns all projects
 func (a *App) GetProjects() ([]ProjectInfo, error) {
@@ -807,8 +782,8 @@ func (a *App) GetProjects() ([]ProjectInfo, error) {
 // already open elsewhere, the switch still happens (so the user can view it)
 // but this instance stays unlocked and terminal attaches remain disabled.
 func (a *App) SelectProject(id string) error {
-	a.projectTransitionMu.Lock()
-	defer a.projectTransitionMu.Unlock()
+	a.projectGate.TransitionMu.Lock()
+	defer a.projectGate.TransitionMu.Unlock()
 	if err := a.beginProjectSwitch(); err != nil {
 		return err
 	}
@@ -825,8 +800,8 @@ func (a *App) SelectProject(id string) error {
 	// provider call from entering after this drain.
 	projectSwitchDrainTaskMasters()
 
-	a.projectMu.Lock()
-	defer a.projectMu.Unlock()
+	a.projectGate.Mu.Lock()
+	defer a.projectGate.Mu.Unlock()
 	// Serving follows owning: off in a project another window owns, and as this
 	// project's setting says in one this window does. Deferred after the lock, so it
 	// runs while that is still held, on every way out.
@@ -834,7 +809,7 @@ func (a *App) SelectProject(id string) error {
 	// Once the active project changes, its running sessions are no longer part
 	// of sidebar polling. Capture their Codex IDs while we still own that
 	// project's lock and before switching storage to the new project.
-	if a.projectLocked {
+	if a.projectGate.Locked {
 		a.persistActiveProjectCodexResumeIDs("project switch")
 		a.persistActiveProjectCursorResumeIDs("project switch")
 		a.persistActiveProjectAntigravityResumeIDs("project switch")
@@ -850,7 +825,7 @@ func (a *App) SelectProject(id string) error {
 	// otherwise another application instance can claim the old project while
 	// this process still has a live PTY attached to it. The frontend normally
 	// detaches first, but backend ownership must not depend on event timing.
-	if a.termServer != nil && a.projectLocked {
+	if a.termServer != nil && a.projectGate.Locked {
 		drainCtx, cancel := context.WithTimeout(a.lifecycleContext(), 2*session.TmuxCommandTimeout+2*time.Second)
 		drainErr := a.termServer.CloseConnections(drainCtx)
 		cancel()
@@ -862,14 +837,14 @@ func (a *App) SelectProject(id string) error {
 	// Close the attach/mutation gate before changing the Storage's active
 	// project. Otherwise a connection can observe the old true value but load a
 	// session from the newly selected, possibly foreign-owned project.
-	a.projectLocked = false
-	a.otherInstancePID = 0
+	a.projectGate.Locked = false
+	a.projectGate.OtherInstancePID = 0
 	lockErr := a.storage.LockProjectForUse(id)
 	var locked *session.ErrProjectLocked
 	if lockErr != nil && !errors.As(lockErr, &locked) {
 		_ = a.storage.SetActiveProject(oldID)
 		if oldLockErr := a.storage.LockProjectForUse(oldID); oldLockErr == nil {
-			a.projectLocked = true
+			a.projectGate.Locked = true
 		}
 		return lockErr
 	}
@@ -877,14 +852,14 @@ func (a *App) SelectProject(id string) error {
 		a.storage.UnlockProject()
 		_ = a.storage.SetActiveProject(oldID)
 		if oldLockErr := a.storage.LockProjectForUse(oldID); oldLockErr == nil {
-			a.projectLocked = true
+			a.projectGate.Locked = true
 		}
 		return err
 	}
 	if lockErr == nil {
-		a.projectLocked = true
+		a.projectGate.Locked = true
 	} else {
-		a.otherInstancePID = locked.PID
+		a.projectGate.OtherInstancePID = locked.PID
 		log.Printf("[lock] switched to project %q which is open in pid %d — terminal attaches disabled", id, locked.PID)
 	}
 	// Opaque history entry IDs and portable-import snapshots are scoped to the
@@ -921,7 +896,7 @@ func (a *App) applyActiveProjectRuntimeSettings() {
 	// forbidden from attaching terminals; applying the viewed project's value
 	// here would nevertheless rewrite the real owner's live terminal behavior.
 	// Only the project lock owner may mutate that shared runtime state.
-	if a.projectLocked {
+	if a.projectGate.Locked {
 		applyCtx, cancel := context.WithTimeout(ctx, session.TmuxCommandTimeout)
 		applyRuntimeMouseCopy(applyCtx, settings.TerminalCopyMode == "select")
 		cancel()
@@ -1018,106 +993,59 @@ type LockStatusInfo struct {
 
 // GetLockStatus reports whether this instance owns the active project's lock.
 func (a *App) GetLockStatus() LockStatusInfo {
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
-	return LockStatusInfo{Locked: a.projectLocked, OtherInstancePID: a.otherInstancePID}
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
+	return LockStatusInfo{Locked: a.projectGate.Locked, OtherInstancePID: a.projectGate.OtherInstancePID}
 }
+
+// The project gate's entry points. Kept as App methods because every
+// operation calls them, and because they hand the gate this app's storage.
 
 func (a *App) beginProjectMutation() (func(), error) {
-	// Project mutations are serialised as well as pinned to one active project.
-	// The Storage mutex protects individual calls, but many App operations do a
-	// load/change/save sequence or a tmux side effect followed by persistence.
-	// Letting two such operations overlap loses fields from the older snapshot.
-	a.projectMutationMu.Lock()
-	if err := a.lockProjectOperationRead(); err != nil {
-		a.projectMutationMu.Unlock()
-		return nil, err
-	}
-	if !a.projectLocked {
-		a.projectMu.RUnlock()
-		a.projectMutationMu.Unlock()
-		return nil, fmt.Errorf("project is read-only in this application instance")
-	}
-	return func() {
-		a.projectMu.RUnlock()
-		a.projectMutationMu.Unlock()
-	}, nil
+	return a.projectGate.BeginMutation()
 }
 
-// lockProjectOperationRead closes the small gap between checking the switch
-// intent and acquiring projectMu. Holding projectGateMu through RLock means a
-// switch either observes this operation as an existing reader and cancels it,
-// or announces its intent first and the operation is refused.
-func (a *App) lockProjectOperationRead() error {
-	a.projectGateMu.Lock()
-	if a.projectShuttingDown {
-		a.projectGateMu.Unlock()
-		return fmt.Errorf("application is shutting down")
-	}
-	if a.projectSwitching {
-		a.projectGateMu.Unlock()
-		return fmt.Errorf("project switch in progress")
-	}
-	a.projectMu.RLock()
-	a.projectGateMu.Unlock()
-	return nil
-}
+func (a *App) beginProjectSwitch() error { return a.projectGate.BeginSwitch() }
 
-func (a *App) beginProjectSwitch() error {
-	a.projectGateMu.Lock()
-	defer a.projectGateMu.Unlock()
-	if a.projectShuttingDown {
-		return fmt.Errorf("application is shutting down")
-	}
-	if a.projectSwitching {
-		return fmt.Errorf("project switch already in progress")
-	}
-	a.projectSwitching = true
-	return nil
-}
+func (a *App) endProjectSwitch() { a.projectGate.EndSwitch() }
 
-func (a *App) endProjectSwitch() {
-	a.projectGateMu.Lock()
-	a.projectSwitching = false
-	a.projectGateMu.Unlock()
-}
+func (a *App) beginProjectShutdown() { a.projectGate.BeginShutdown() }
 
-func (a *App) beginProjectShutdown() {
-	a.projectTransitionMu.Lock()
-	a.projectGateMu.Lock()
-	a.projectShuttingDown = true
-	a.projectGateMu.Unlock()
-}
+func (a *App) endProjectShutdown() { a.projectGate.EndShutdown() }
 
-func (a *App) endProjectShutdown() {
-	a.projectTransitionMu.Unlock()
-}
-
-// beginExpectedProjectMutation additionally pins a frontend-captured project
-// identity. This is needed by delayed UI writes: session IDs are not globally
-// unique, so a debounce started in one project must not land in another one
-// after SelectProject changes the Storage target.
 func (a *App) beginExpectedProjectMutation(expectedProjectID string) (func(), error) {
-	done, err := a.beginProjectMutation()
-	if err != nil {
-		return nil, err
+	return a.projectGate.BeginExpectedMutation(expectedProjectID, a.activeProject)
+}
+
+// actionDeps is what core/actions changes sessions through: this app's storage
+// and gate, and its own record of deliberate stops.
+func (a *App) actionDeps() actions.Deps {
+	return actions.Deps{
+		Storage:        a.storage,
+		Begin:          a.beginExpectedProjectMutation,
+		SessionStopped: a.forgetStoppedSession,
 	}
-	if activeProjectID := a.storage.GetActiveProjectID(); activeProjectID != expectedProjectID {
-		done()
-		return nil, fmt.Errorf("active project changed: expected %q, got %q", expectedProjectID, activeProjectID)
-	}
-	return done, nil
 }
 
 func (a *App) beginTerminalAttach(expectedProjectID string) (func(), bool) {
-	if err := a.lockProjectOperationRead(); err != nil {
-		return nil, false
+	return a.projectGate.BeginTerminalAttach(expectedProjectID, a.activeProject)
+}
+
+func (a *App) beginProjectReadWithSideEffects() (func(), error) {
+	return a.projectGate.BeginReadWithSideEffects()
+}
+
+func (a *App) beginExpectedProjectReadWithSideEffects(expectedProjectID string) (func(), error) {
+	return a.projectGate.BeginExpectedReadWithSideEffects(expectedProjectID, a.activeProject)
+}
+
+// activeProject is the gate's view of storage. Read at call time, under the
+// gate's lock: storage is only set once startup has run.
+func (a *App) activeProject() (string, bool) {
+	if a.storage == nil {
+		return "", false
 	}
-	if !a.projectLocked || a.storage == nil || a.storage.GetActiveProjectID() != expectedProjectID {
-		a.projectMu.RUnlock()
-		return nil, false
-	}
-	return a.projectMu.RUnlock, true
+	return a.storage.GetActiveProjectID(), true
 }
 
 func (a *App) startTmuxMaintenance(parent context.Context) {
@@ -1158,29 +1086,6 @@ func (a *App) stopTmuxMaintenance() {
 	a.tmuxWorkWG.Wait()
 	a.tmuxWorkCtx = nil
 	a.tmuxWorkStop = nil
-}
-
-func (a *App) beginProjectReadWithSideEffects() (func(), error) {
-	if err := a.lockProjectOperationRead(); err != nil {
-		return nil, err
-	}
-	if !a.projectLocked {
-		a.projectMu.RUnlock()
-		return nil, fmt.Errorf("project is read-only in this application instance")
-	}
-	return a.projectMu.RUnlock, nil
-}
-
-func (a *App) beginExpectedProjectReadWithSideEffects(expectedProjectID string) (func(), error) {
-	done, err := a.beginProjectReadWithSideEffects()
-	if err != nil {
-		return nil, err
-	}
-	if activeProjectID := a.storage.GetActiveProjectID(); activeProjectID != expectedProjectID {
-		done()
-		return nil, fmt.Errorf("active project changed: expected %q, got %q", expectedProjectID, activeProjectID)
-	}
-	return done, nil
 }
 
 // CreateProject creates a new project
@@ -1285,59 +1190,10 @@ func (a *App) ImportSessions(sourceProjectID string, sessionIDs []string, expect
 // Session Management
 // ============================================================================
 
-// SessionInfo represents session data for frontend
-type SessionInfo struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	Path            string `json:"path"`
-	DiffDir         string `json:"diffDir"` // Folder the diff shows instead of Path; empty when none
-	Status          string `json:"status"`
-	Agent           string `json:"agent"`
-	Color           string `json:"color"`
-	BgColor         string `json:"bgColor"`
-	FullRowColor    bool   `json:"fullRowColor"`
-	GroupID         string `json:"groupId"`
-	AutoYes         bool   `json:"autoYes"`
-	HideStatusLine  bool   `json:"hideStatusLine"`
-	GitHubCounts    string `json:"githubCounts"`
-	Notes           string `json:"notes"`
-	MainTabNotes    string `json:"mainTabNotes"`
-	Favorite        bool   `json:"favorite"`
-	ResumeSessionID string `json:"resumeSessionId"`
-	// ServerID names the machine this session runs on; empty is this computer.
-	ServerID string `json:"serverId,omitempty"`
-	// ServerName is the display name, so the sidebar can mark a session
-	// without looking every server up itself.
-	ServerName string `json:"serverName,omitempty"`
-	// TabServerNames maps a tab's window index to the display name of the
-	// machine it runs on, for the tabs that run somewhere other than the
-	// session itself. Kept beside the tabs rather than inside FollowedWindow,
-	// which is stored on disk and must not carry a name that can change.
-	TabServerNames    map[int]string           `json:"tabServerNames,omitempty"`
-	FollowedWindows   []session.FollowedWindow `json:"followedWindows"`
-	MainWindowStopped bool                     `json:"mainWindowStopped"`
-	// UpdatedAt is when this session last did anything, for the activity
-	// ordering in the sidebar. RFC3339, empty when never recorded.
-	UpdatedAt          string `json:"updatedAt,omitempty"`
-	TabOrder           []int  `json:"tabOrder"`
-	ExtraArgs          string `json:"extraArgs"`
-	TabTextColor       string `json:"tabTextColor"`
-	TabBackgroundColor string `json:"tabBackgroundColor"`
-	TerminalTheme      string `json:"terminalTheme"`
-	TerminalFontSize   int    `json:"terminalFontSize"`
-	HideViewBar        int    `json:"hideViewBar"`
-	HideStatusBar      int    `json:"hideStatusBar"`
-	// ViewOrder is the main window's own view bar order; empty follows the
-	// global one.
-	ViewOrder []string `json:"viewOrder"`
-	// The main window isn't always index 0, so the frontend needs it to map a
-	// tab back to the session-level palette.
-	MainWindowIndex int `json:"mainWindowIndex"`
-	LastWindowIndex int `json:"lastWindowIndex"`
-	// IsGitRepo drives whether the diff tab is offered at all — outside a
-	// repository it could only ever report "not a git repository".
-	IsGitRepo bool `json:"isGitRepo"`
-}
+// SessionInfo represents session data for frontend. A defined type rather
+// than an alias, so the bindings keep calling it main.SessionInfo (see
+// core/view).
+type SessionInfo view.SessionInfo
 
 // GetSessions returns all sessions
 func (a *App) GetSessions() ([]SessionInfo, error) {
@@ -1371,77 +1227,10 @@ func (a *App) GetProjectGitSummaries(projectID string) ([]ProjectGitSummary, err
 	return collectProjectGitSummaries(a.ctx, instances), nil
 }
 
-// tabServerNames names the machines this session's tabs run on.
-//
-// Only the tabs that sit somewhere other than the session itself: a name on
-// every tab of a local session would be noise, and the session already carries
-// its own.
-func (a *App) tabServerNames(inst *session.Instance) map[int]string {
-	var names map[int]string
-	for _, window := range inst.FollowedWindows {
-		if window.ServerID == "" || window.ServerID == inst.ServerID {
-			continue
-		}
-		if names == nil {
-			names = make(map[int]string, 2)
-		}
-		names[window.Index] = a.serverDisplayName(window.ServerID)
-	}
-	return names
-}
-
+// instanceToSessionInfo describes a session for the frontend, naming its
+// servers from this app's storage.
 func (a *App) instanceToSessionInfo(inst *session.Instance) SessionInfo {
-	mainStopped := inst.MainWindowStopped
-	// Auto-detect dead main pane from tmux (handles pre-existing sessions)
-	//
-	// Skipped for a session on a server: this is a probe per session on a path
-	// the session list walks in full, and the answer only corrects state for
-	// sessions that predate the app's own bookkeeping. Paying a round trip per
-	// remote session for it made an ordinary list refresh wait on the network.
-	// A remote session's parked main window is reported by the poller instead.
-	if inst.Status == session.StatusRunning && !mainStopped && inst.ServerID == "" {
-		if inst.IsMainWindowDead() {
-			mainStopped = true
-			inst.MainWindowStopped = true
-		}
-	}
-	return SessionInfo{
-		ID:                 inst.ID,
-		Name:               inst.Name,
-		Path:               inst.Path,
-		DiffDir:            inst.DiffDir,
-		Status:             string(inst.Status),
-		Agent:              string(inst.Agent),
-		Color:              inst.Color,
-		BgColor:            inst.BgColor,
-		FullRowColor:       inst.FullRowColor,
-		GroupID:            inst.GroupID,
-		AutoYes:            inst.AutoYes,
-		HideStatusLine:     inst.HideStatusLine,
-		GitHubCounts:       inst.GitHubCounts,
-		Notes:              inst.Notes,
-		MainTabNotes:       inst.MainTabNotes,
-		Favorite:           inst.Favorite,
-		ResumeSessionID:    inst.ResumeSessionID,
-		ServerID:           inst.ServerID,
-		ServerName:         a.serverDisplayName(inst.ServerID),
-		TabServerNames:     a.tabServerNames(inst),
-		FollowedWindows:    inst.FollowedWindows,
-		MainWindowStopped:  mainStopped,
-		UpdatedAt:          formatSessionTimestamp(lastActivityTime(inst)),
-		TabOrder:           inst.GetTabOrder(),
-		ExtraArgs:          inst.ExtraArgs,
-		TabTextColor:       inst.TabTextColor,
-		TabBackgroundColor: inst.TabBackgroundColor,
-		TerminalTheme:      inst.TerminalTheme,
-		TerminalFontSize:   inst.TerminalFontSize,
-		HideViewBar:        inst.HideViewBar,
-		HideStatusBar:      inst.HideStatusBar,
-		ViewOrder:          inst.ViewOrder,
-		MainWindowIndex:    inst.GetMainWindowIndex(),
-		LastWindowIndex:    inst.LastWindowIndex,
-		IsGitRepo:          inst.IsGitRepo(),
-	}
+	return SessionInfo(view.InstanceToSessionInfo(inst, view.ServerNamerFunc(a.serverDisplayName)))
 }
 
 // CreateSession creates a new session
@@ -1469,111 +1258,25 @@ func (a *App) CreateSessionOnServer(name, path string, agent string, autoYes boo
 // be given the same project without editing the same files.
 func (a *App) CreateSessionWithWorktree(name, path string, agent string, autoYes bool,
 	extraArgs, expectedProjectID, serverID string, worktree bool) (*SessionInfo, error) {
-	done, err := a.beginExpectedProjectMutation(expectedProjectID)
+	inst, err := actions.CreateSession(a.actionDeps(), actions.NewSession{
+		Name:      name,
+		Path:      path,
+		Agent:     session.AgentType(agent),
+		AutoYes:   autoYes,
+		ExtraArgs: extraArgs,
+		ServerID:  serverID,
+		Worktree:  worktree,
+	}, expectedProjectID)
 	if err != nil {
-		return nil, err
-	}
-	defer done()
-	inst, err := session.NewInstance(name, path, autoYes, session.AgentType(agent), extraArgs)
-	if err != nil {
-		return nil, err
-	}
-	// Refuse before storing anything. The session is created first and started
-	// second, so an agent that is not installed used to leave a session in the
-	// sidebar that had never run and never could — the error appeared, and the
-	// dead entry stayed behind next to it.
-	//
-	// Both halves of what a session needs are checked: the multiplexer it runs
-	// in, and the agent it runs. Only the agent was, so a missing multiplexer
-	// still produced that dead entry — and on Windows, where the multiplexer is
-	// a separate download rather than something most machines already have,
-	// that is the likelier one to be missing.
-	inst.ServerID = serverID
-	if serverID == "" {
-		if err := session.CheckMultiplexer(); err != nil {
-			return nil, err
-		}
-		if err := session.CheckAgentCommand(inst); err != nil {
-			return nil, err
-		}
-	} else {
-		// Both checks belong to the machine the session will run on, and both
-		// were made against it by the connection test — which is also where a
-		// missing multiplexer can be fixed. Repeating them here would ask this
-		// computer about a server's software.
-		if _, err := a.storage.FindServer(serverID); err != nil {
-			return nil, err
-		}
-	}
-	// The worktree is made before the session is stored, so a failure leaves
-	// nothing behind: no half-made session in the sidebar, no directory the
-	// user did not ask for.
-	if worktree {
-		if err := a.giveSessionItsOwnWorktree(inst, path); err != nil {
-			return nil, err
-		}
-	}
-
-	if err := a.storage.AddInstance(inst); err != nil {
-		if inst.WorktreeDir != "" {
-			// Storing failed, so the session will not exist — and neither
-			// should the checkout made for it.
-			_ = inst.RemoveWorktree(inst.WorktreeRepoRoot, inst.WorktreeDir,
-				inst.WorktreeBranch, true)
-		}
 		return nil, err
 	}
 	info := a.instanceToSessionInfo(inst)
 	return &info, nil
 }
 
-// giveSessionItsOwnWorktree points a session at a fresh checkout of its
-// repository, on a branch of its own.
-func (a *App) giveSessionItsOwnWorktree(inst *session.Instance, path string) error {
-	repoRoot := inst.RepoRootOf(path)
-	if repoRoot == "" {
-		return fmt.Errorf("error.worktreeNeedsRepo")
-	}
-
-	plan, err := inst.CreateWorktree(session.PlanWorktree(repoRoot, inst.Name))
-	if err != nil {
-		return err
-	}
-
-	// The session works in the worktree: its path is what the multiplexer
-	// opens, what the agent is started in, and what the diff reads.
-	inst.Path = plan.Dir
-	inst.WorktreeDir = plan.Dir
-	inst.WorktreeBranch = plan.Branch
-	inst.WorktreeRepoRoot = plan.RepoRoot
-	return nil
-}
-
 // StartSession starts a session
 func (a *App) StartSession(id, expectedProjectID string) error {
-	done, err := a.beginExpectedProjectMutation(expectedProjectID)
-	if err != nil {
-		return err
-	}
-	defer done()
-	inst, err := a.storage.GetInstance(id)
-	if err != nil {
-		return err
-	}
-
-	// StartSession is called for NEW sessions (no resume).
-	// Clear any saved ResumeSessionID so it doesn't accidentally resume.
-	// StartWithResume("") will generate a fresh --session-id if supported.
-	log.Printf("[StartSession] id=%s agent=%s starting a fresh conversation", id, inst.Agent)
-	inst.ResumeSessionID = ""
-
-	if err := inst.Start(); err != nil {
-		return err
-	}
-	return persistOrRollbackExternalMutation(
-		func() error { return a.storage.UpdateInstance(inst) },
-		func() error { return inst.Stop() },
-	)
+	return actions.StartSession(a.actionDeps(), id, expectedProjectID)
 }
 
 // StartSessionWithResume starts a session with resume.
@@ -1628,21 +1331,7 @@ func resolveResumeID(agent session.AgentType, requested, stored string, exists f
 
 // StopSession stops a session
 func (a *App) StopSession(id, expectedProjectID string) error {
-	done, err := a.beginExpectedProjectMutation(expectedProjectID)
-	if err != nil {
-		return err
-	}
-	defer done()
-	inst, err := a.storage.GetInstance(id)
-	if err != nil {
-		return err
-	}
-	if err := inst.Stop(); err != nil {
-		return err
-	}
-	// Stopped on purpose, so not something a restart should bring back.
-	a.forgetStoppedSession(expectedProjectID, id)
-	return a.storage.UpdateInstance(inst)
+	return actions.StopSession(a.actionDeps(), id, expectedProjectID)
 }
 
 // RestartTab restarts a stopped tab (dead pane) in a session
@@ -1826,8 +1515,8 @@ type BackupInfo struct {
 }
 
 func (a *App) GetTrashItems() ([]TrashItemInfo, error) {
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
 	items, err := a.storage.ListTrash()
 	if err != nil {
 		return nil, err
@@ -2085,8 +1774,8 @@ func (a *App) EmptyTrash(expectedProjectID string) error {
 }
 
 func (a *App) GetBackups() ([]BackupInfo, error) {
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
 	items, err := a.storage.ListBackups()
 	if err != nil {
 		return nil, err
@@ -2143,8 +1832,8 @@ func (a *App) backupTaskFiles() error {
 
 // GetTaskBackups lists the task snapshots, newest first.
 func (a *App) GetTaskBackups() ([]BackupInfo, error) {
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
 	items, err := a.storage.ListTaskBackups()
 	if err != nil {
 		return nil, err
@@ -2198,17 +1887,7 @@ func (a *App) RestoreBackup(id, expectedProjectID string) error {
 
 // RenameSession renames a session
 func (a *App) RenameSession(id, name, expectedProjectID string) error {
-	done, err := a.beginExpectedProjectMutation(expectedProjectID)
-	if err != nil {
-		return err
-	}
-	defer done()
-	inst, err := a.storage.GetInstance(id)
-	if err != nil {
-		return err
-	}
-	inst.Name = name
-	return a.storage.UpdateInstance(inst)
+	return actions.RenameSession(a.actionDeps(), id, name, expectedProjectID)
 }
 
 // ToggleFavorite toggles favorite status
@@ -2400,81 +2079,7 @@ func getClaudeSessionIDFromTmux(tmuxSession string) string {
 // getClaudeSessionIDFromTmuxWindow extracts the --resume or --session-id from the Claude process
 // running in the given tmux session window by reading /proc/PID/cmdline.
 func getClaudeSessionIDFromTmuxWindow(tmuxSession string, windowIdx int) string {
-	return getClaudeSessionIDFromTmuxWindowContext(context.Background(), tmuxSession, windowIdx)
-}
-
-// getClaudeSessionIDFromTmuxWindowContext bounds the external process probes
-// and lets the preview poller stop before project and terminal teardown.
-func getClaudeSessionIDFromTmuxWindowContext(ctx context.Context, tmuxSession string, windowIdx int) string {
-	// Get the PID of the process in the tmux pane
-	target := fmt.Sprintf("%s:%d", tmuxSession, windowIdx)
-	commandCtx, cancel := context.WithTimeout(ctx, session.TmuxCommandTimeout)
-	livePID, alive := session.LivePanePIDContext(commandCtx, target)
-	cancel()
-	if !alive {
-		return ""
-	}
-	panePID := strconv.Itoa(livePID)
-
-	// Look at the pane's own process first, then its children.
-	//
-	// The pane process is USUALLY the agent itself: a tab runs the agent
-	// directly, so tmux reports its pid, and the children are the MCP servers it
-	// spawned. Checking only children — which this did — therefore inspected
-	// every MCP server and never the agent. It went unnoticed because the id it
-	// was looking for is one we put on the command line ourselves at launch, so
-	// the value was already known; what it could never see was the user moving
-	// the tab to a different conversation.
-	//
-	// Children still matter: a tab whose command is a shell wrapper has the
-	// agent one level down.
-	pids := []string{panePID}
-	commandCtx, cancel = context.WithTimeout(ctx, session.TmuxCommandTimeout)
-	childOut, childErr := session.CommandContext(commandCtx, "pgrep", "-P", panePID).Output()
-	cancel()
-	if childErr == nil {
-		pids = append(pids, strings.Fields(string(childOut))...)
-	}
-	candidatePIDs := pids
-
-	// Ask Claude which conversation it is on, before falling back to reading the
-	// arguments it was started with.
-	//
-	// Those arguments are fixed at launch. Running /resume inside a session
-	// switches the same process to another conversation without restarting it,
-	// so from then on argv names the conversation the user moved AWAY from —
-	// which is what got resumed on restart, or nothing at all when the session
-	// was started from the picker with no id on the command line.
-	if id := session.ClaudeSessionIDForPIDs(candidatePIDs); id != "" {
-		return id
-	}
-
-	// Check each child process for --resume or --session-id flag
-	for _, pidStr := range candidatePIDs {
-		cmdline, err := os.ReadFile(fmt.Sprintf("/proc/%s/cmdline", pidStr))
-		if err != nil {
-			continue
-		}
-		// cmdline is null-separated
-		args := strings.Split(string(cmdline), "\x00")
-		for i, arg := range args {
-			if (arg == "--resume" || arg == "--session-id") && i+1 < len(args) && args[i+1] != "" {
-				candidate := args[i+1]
-				// This value comes from the argv of a process running INSIDE
-				// the agent's pane — it is not trusted input. Reject anything
-				// that isn't a safe ID shape so a hostile agent can't smuggle
-				// shell metacharacters into a later respawn-pane command.
-				if !session.IsSafeResumeID(candidate) {
-					log.Printf("[getClaudeSessionIDFromTmux] PID %s %s value rejected (unsafe shape)", pidStr, arg)
-					continue
-				}
-				log.Printf("[getClaudeSessionIDFromTmux] found a session ID from PID %s (flag %s)", pidStr, arg)
-				return candidate
-			}
-		}
-	}
-
-	return ""
+	return statusweep.ClaudeConversationID(context.Background(), tmuxSession, windowIdx)
 }
 
 // SetSessionColor sets session colors
@@ -2752,15 +2357,9 @@ func (a *App) ForkToNewSession(id, name, sessionID, expectedProjectID string) (*
 // Groups
 // ============================================================================
 
-// GroupInfo represents group data for frontend
-type GroupInfo struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Collapsed    bool   `json:"collapsed"`
-	Color        string `json:"color"`
-	BgColor      string `json:"bgColor"`
-	FullRowColor bool   `json:"fullRowColor"`
-}
+// GroupInfo represents group data for frontend. A defined type rather than an
+// alias, so the bindings keep calling it main.GroupInfo (see core/view).
+type GroupInfo view.GroupInfo
 
 // GetGroups returns all groups
 func (a *App) GetGroups() ([]GroupInfo, error) {
@@ -2771,14 +2370,7 @@ func (a *App) GetGroups() ([]GroupInfo, error) {
 
 	result := make([]GroupInfo, len(groups))
 	for i, g := range groups {
-		result[i] = GroupInfo{
-			ID:           g.ID,
-			Name:         g.Name,
-			Collapsed:    g.Collapsed,
-			Color:        g.Color,
-			BgColor:      g.BgColor,
-			FullRowColor: g.FullRowColor,
-		}
+		result[i] = GroupInfo(view.GroupInfoOf(g))
 	}
 	return result, nil
 }
@@ -2893,124 +2485,54 @@ func (a *App) CreateTabResuming(sessionID string, serverID string, isAgent bool,
 // typed. Both the checkout and the branch are made on the machine the tab will
 // run on, not on this computer.
 func (a *App) CreateTabWithWorktree(sessionID string, serverID string, isAgent bool, agent string, name string, extraArgs string, workDir string, resumeID string, worktree bool, branch string, expectedProjectID string) (int, error) {
-	// Connect BEFORE taking the mutation lock.
+	req := actions.NewTab{
+		SessionID: sessionID,
+		ServerID:  serverID,
+		IsAgent:   isAgent,
+		Agent:     session.AgentType(agent),
+		Name:      name,
+		ExtraArgs: extraArgs,
+		WorkDir:   workDir,
+		ResumeID:  resumeID,
+		Worktree:  worktree,
+		Branch:    branch,
+	}
+	// Connect BEFORE the action takes the mutation lock.
 	//
 	// The lock is exclusive and every mutating method in the app goes through
 	// it, while a dial can take the dial timeout plus the helper install — so
 	// building the connection under it froze everything else for minutes.
 	// Nothing about connecting needs the lock: it touches no session state.
-	var tabConnection *serverConnection
 	if serverID != "" {
-		connection, connErr := a.connectionFor(serverID)
+		tabConnection, connErr := a.connectionFor(serverID)
 		if connErr != nil {
 			return -1, connErr
 		}
-		tabConnection = connection
-	}
-
-	done, err := a.beginExpectedProjectMutation(expectedProjectID)
-	if err != nil {
-		return -1, err
-	}
-	defer done()
-	inst, err := a.storage.GetInstance(sessionID)
-	if err != nil {
-		return -1, err
-	}
-
-	// Route the tab now that the session is known. The connection is already
-	// open, so this is a map write.
-	if tabConnection != nil && serverID != inst.ServerID {
-		session.SetTabExecutor(inst.ID, serverID, tabConnection.executor)
-	}
-
-	newIdx := -1
-	if isAgent {
-		agentType := session.AgentType(agent)
-		idx, err := inst.NewAgentTab(session.NewTabRequest{
-			ServerID:       serverID,
-			Name:           name,
-			Agent:          agentType,
-			ExtraArgs:      extraArgs,
-			WorkDir:        workDir,
-			ResumeID:       resumeID,
-			Worktree:       worktree,
-			WorktreeBranch: branch,
-		})
-		if err != nil {
-			return -1, err
+		// Once the session is known: the connection is already open, so this
+		// is a map write.
+		req.Route = func(inst *session.Instance) {
+			if serverID != inst.ServerID {
+				session.SetTabExecutor(inst.ID, serverID, tabConnection.executor)
+			}
 		}
-		newIdx = idx
-	} else {
-		idx, err := inst.NewWindowWithNameOn(serverID, name, workDir)
-		if err != nil {
-			return -1, err
-		}
-		newIdx = idx
 	}
-	if err := persistOrRollbackExternalMutation(
-		func() error { return a.storage.UpdateInstance(inst) },
-		func() error { return inst.DeleteWindow(newIdx) },
-	); err != nil {
-		return -1, err
-	}
-	return newIdx, nil
+	return actions.CreateTab(a.actionDeps(), req, expectedProjectID)
 }
 
 // CloseTab closes a tab
 func (a *App) CloseTab(sessionID string, windowIdx int, expectedProjectID string) error {
-	done, err := a.beginExpectedProjectMutation(expectedProjectID)
-	if err != nil {
-		return err
-	}
-	defer done()
-	return a.storage.TrashTab(sessionID, windowIdx)
+	return actions.CloseTab(a.actionDeps(), sessionID, windowIdx, expectedProjectID)
 }
 
 // RenameTab renames a tab
 func (a *App) RenameTab(sessionID string, windowIdx int, name, expectedProjectID string) error {
-	// Logged at every exit, because a tab name that goes missing leaves nothing
-	// behind to look at: the name lives in tmux and in the store, and if the two
-	// ever disagree there is no way afterwards to tell which step failed. A
-	// renamed tab reverting to its default has been reported and could not be
-	// traced for exactly this reason.
-	done, err := a.beginExpectedProjectMutation(expectedProjectID)
-	if err != nil {
-		log.Printf("[RenameTab] refused session=%s win=%d name=%q: %v", sessionID, windowIdx, name, err)
-		return err
-	}
-	defer done()
-	inst, err := a.storage.GetInstance(sessionID)
-	if err != nil {
-		log.Printf("[RenameTab] session not found session=%s win=%d name=%q: %v", sessionID, windowIdx, name, err)
-		return err
-	}
-	oldName, err := inst.RenameWindow(windowIdx, name)
-	if err != nil {
-		log.Printf("[RenameTab] tmux rename failed session=%s win=%d name=%q: %v", sessionID, windowIdx, name, err)
-		return err
-	}
-	if err := persistOrRollbackExternalMutation(
-		func() error { return a.storage.UpdateInstance(inst) },
-		func() error {
-			_, rollbackErr := inst.RenameWindow(windowIdx, oldName)
-			return rollbackErr
-		},
-	); err != nil {
-		log.Printf("[RenameTab] not persisted, rolled back session=%s win=%d %q→%q: %v",
-			sessionID, windowIdx, oldName, name, err)
-		return err
-	}
-	log.Printf("[RenameTab] session=%s win=%d %q→%q (main=%v)",
-		sessionID, windowIdx, oldName, name, windowIdx == inst.GetMainWindowIndex())
-	return nil
+	return actions.RenameTab(a.actionDeps(), sessionID, windowIdx, name, expectedProjectID)
 }
 
+// persistOrRollbackExternalMutation is actions.PersistOrRollback under the name
+// the app's own mutations — forks, restarts — have always used.
 func persistOrRollbackExternalMutation(persist, rollback func() error) error {
-	if err := persist(); err != nil {
-		return errors.Join(err, rollback())
-	}
-	return nil
+	return actions.PersistOrRollback(persist, rollback)
 }
 
 // ReorderTab reorders a tab within a session's display order.
@@ -3261,139 +2783,32 @@ func (a *App) GetLastLine(id string) (string, error) {
 	return inst.GetLastLine(), nil
 }
 
-// TabStatusInfo contains per-tab status information for multi-agent sessions
-type TabStatusInfo struct {
-	WindowIdx   int    `json:"windowIdx"`
-	Agent       string `json:"agent"`
-	Name        string `json:"name"`
-	Activity    string `json:"activity"`
-	StatusLine  string `json:"statusLine"`
-	SpinnerText string `json:"spinnerText"`
-	// Yolo: live bypass-permissions (real YOLO) state read from the pane status
-	// bar, so the sidebar follows a Shift+Tab toggle inside Claude, not just the
-	// stored launch flag. "auto mode" is NOT yolo and reports false here.
-	Yolo bool `json:"yolo"`
-	// YoloNotInEffect: YOLO was asked for this tab, but the agent's own record
-	// says it is not in effect — Codex's background server ignores the flag.
-	// Shown as a warning badge rather than no badge, which would read as "not
-	// asked for".
-	YoloNotInEffect bool `json:"yoloNotInEffect,omitempty"`
-	// Unreachable says this tab's machine did not answer for it.
-	//
-	// Separate from "no activity": a tab on a server that cannot be reached is
-	// not idle, and showing it as idle claims to know something about work
-	// that is running out of sight. The pane says so instead of picking one of
-	// the idle placeholders.
-	Unreachable bool `json:"unreachable,omitempty"`
-	// Missing says this tab's server answered but holds no window for it.
-	//
-	// Not an error: the server's multiplexer keeps running on its own, and
-	// after this computer restarts a session the tab is simply waiting to be
-	// started, which recreates its window there. Without this the pane could
-	// only say that attaching failed.
-	Missing bool `json:"missing,omitempty"`
-	// HideStatusLine: per-tab user preference — the session list omits this
-	// tab's status line row when set.
-	HideStatusLine bool `json:"hideStatusLine"`
-	// RunCommand is the build or server command this tab is the home of,
-	// empty for every other tab. Its presence is what gives the tab a ▶/■
-	// control, so an agent or plain terminal tab is untouched.
-	RunCommand string `json:"runCommand,omitempty"`
-	// RunState is how that command is doing: "running", "stopped" (it
-	// finished or was never started) or "failed" (it exited non-zero).
-	// Empty when the tab is not a runner.
-	RunState string `json:"runState,omitempty"`
-	// Update: the agent's own notice that a newer version is waiting, read
-	// from the same capture as Activity. A blocking one also makes Activity
-	// "waiting".
-	Update *session.UpdateNotice `json:"update,omitempty"`
-}
+// TabStatusInfo contains per-tab status information for multi-agent sessions.
+// A defined type rather than an alias, so the bindings keep calling it
+// main.TabStatusInfo (see core/view).
+type TabStatusInfo view.TabStatusInfo
 
-// runStateFor says how a runner tab's command is doing.
+// TabAvailability says a tab cannot be shown right now, and why. A defined
+// type rather than an alias, so the bindings keep calling it
+// main.TabAvailability (see core/view).
+type TabAvailability view.TabAvailability
+
+// SidebarUpdate contains combined activity and status line data: one sweep,
+// as core/view's SidebarUpdate describes it field by field.
 //
-// Three answers, and the third is the reason this exists: a command that
-// exited non-zero looks exactly like one that finished, and the tab bar
-// should not report a failed build as simply done. A pane stopped by a
-// signal — which is what ■ does — reports no status and counts as stopped,
-// not failed: the user asked for it.
-func runStateFor(runCommand string, stopped bool, pane session.WindowInfo) string {
-	if runCommand == "" {
-		return ""
-	}
-	if stopped {
-		return "stopped"
-	}
-	// No listing for this index: its window is gone, which is the same
-	// position as never started.
-	if pane.Index == 0 && pane.Name == "" {
-		return "stopped"
-	}
-	if !pane.Dead {
-		return "running"
-	}
-	if pane.ExitStatus > 0 {
-		return "failed"
-	}
-	return "stopped"
-}
-
-// tabWindowMissing reports a tab on a server whose server answered but has no
-// live window for it.
-//
-// Read from the activity check the poll has already made, which fails for
-// exactly that — so no extra round trip per tab per poll. That check also
-// fails on a passing capture error, which the pane only consults once an
-// attach has failed, so a stray reading there costs nothing.
-func tabWindowMissing(inst *session.Instance, windowIdx int, activityValid bool) bool {
-	if activityValid || inst.ServerForWindow(windowIdx) == "" {
-		return false
-	}
-	return inst.WindowReachable(windowIdx)
-}
-
-// TabAvailability says a tab cannot be shown right now, and why.
-type TabAvailability struct {
-	WindowIdx   int  `json:"windowIdx"`
-	Unreachable bool `json:"unreachable,omitempty"`
-	Missing     bool `json:"missing,omitempty"`
-}
-
-// SidebarUpdate contains combined activity and status line data
+// Declared here rather than over the view type, unlike its tab types: Wails
+// has to see its tab fields as main.TabStatusInfo and main.TabAvailability,
+// and a defined type over view.SidebarUpdate would keep view's.
 type SidebarUpdate struct {
-	ProjectID    string                     `json:"projectId"`
-	Activities   map[string]string          `json:"activities"`
-	StatusLines  map[string]string          `json:"statusLines"`
-	SpinnerTexts map[string]string          `json:"spinnerTexts"`
-	TabStatuses  map[string][]TabStatusInfo `json:"tabStatuses"`
-	// TabAvailability lists, per session, the tabs that are unreachable or
-	// missing on their server — every such tab, whatever it runs.
-	//
-	// Kept apart from TabStatuses, which carries only agent tabs and only for
-	// sessions with more than one: the pane of a terminal tab, or of the one
-	// agent tab a session has, read its unreachable and missing marks from
-	// there and so never saw them.
-	TabAvailability map[string][]TabAvailability `json:"tabAvailability"`
-	// LastActive carries the activity-ordering timestamps, because the session
-	// list itself is only reloaded on events (startup, dialogs). Without this
-	// the sidebar showed a live activity dot on a session that the ordering
-	// still placed by its startup-time snapshot.
-	LastActive map[string]string `json:"lastActive"`
-	// ConversationsChanged: a tab was found on another conversation than the one
-	// recorded, as after /resume, and the record was updated. The session list holds
-	// the recorded one, so it has to be loaded again to show it.
-	ConversationsChanged bool `json:"conversationsChanged,omitempty"`
-	observations         []activityObservation
+	ProjectID            string                       `json:"projectId"`
+	Activities           map[string]string            `json:"activities"`
+	StatusLines          map[string]string            `json:"statusLines"`
+	SpinnerTexts         map[string]string            `json:"spinnerTexts"`
+	TabStatuses          map[string][]TabStatusInfo   `json:"tabStatuses"`
+	TabAvailability      map[string][]TabAvailability `json:"tabAvailability"`
+	LastActive           map[string]string            `json:"lastActive"`
+	ConversationsChanged bool                         `json:"conversationsChanged,omitempty"`
 }
-
-// sidebarSweepBudget is how long one pass over every session may take.
-//
-// Above the emitter's tick so an ordinary pass is never cut short, and far
-// below the point where a wedged server would make the sidebar look frozen.
-const sidebarSweepBudget = 5 * time.Second
-
-// maxConcurrentSidebarSessions caps the fan-out, matching the cap the storage
-// layer already applies to its own status refresh.
-const maxConcurrentSidebarSessions = 16
 
 // GetSidebarUpdates returns activity and status line data in one call (single LoadAll)
 //
@@ -3442,454 +2857,59 @@ func (a *App) lastSidebarSnapshot() (SidebarUpdate, bool) {
 // are. A restart loses at most this much of a cd.
 const terminalDirSaveInterval = 30 * time.Second
 
+// statusSweeper is the sweep over this app's project, built per call over the
+// state that outlives it: the gate, the tab readings and the paces of what it
+// saves. Per call because an App made bare, as tests do, has to sweep too.
+func (a *App) statusSweeper() *statusweep.Sweeper {
+	return &statusweep.Sweeper{
+		Storage:         a.storage,
+		Gate:            &a.projectGate,
+		Readings:        &a.tabReadings,
+		Recorder:        statusweep.RecorderFunc(a.recordRunningFromPoll),
+		TerminalDirsDue: a.terminalDirSaves.allow,
+		// Every tab, for the IDE, which lists terminals too. The sidebar is
+		// sent the pass as it always was (statusweep.ForSidebar): one sweep
+		// serves both.
+		AllTabs: true,
+	}
+}
+
+// getSidebarUpdates runs one sweep now, for a caller that cannot wait for the
+// next tick.
 func (a *App) getSidebarUpdates(ctx context.Context) SidebarUpdate {
-	// Before the load, whose status reads are what the record of running
-	// sessions is built from: a stop after this moment wins over them.
-	passStart := time.Now()
-	a.projectMu.RLock()
-	mayPersist := a.projectLocked
-	defer a.projectMu.RUnlock()
+	return sidebarUpdateOf(statusweep.ForSidebar(a.statusSweeper().Sweep(ctx).SidebarUpdate))
+}
 
-	result := SidebarUpdate{
-		Activities:      make(map[string]string),
-		StatusLines:     make(map[string]string),
-		SpinnerTexts:    make(map[string]string),
-		TabStatuses:     make(map[string][]TabStatusInfo),
-		TabAvailability: make(map[string][]TabAvailability),
-		LastActive:      make(map[string]string),
+// sidebarUpdateOf restates a sweep in this package's types, which the
+// bindings name; the per-tab lists are copied element by element because a
+// slice of one defined type does not convert to a slice of another.
+func sidebarUpdateOf(u view.SidebarUpdate) SidebarUpdate {
+	tabs := make(map[string][]TabStatusInfo, len(u.TabStatuses))
+	for id, list := range u.TabStatuses {
+		converted := make([]TabStatusInfo, len(list))
+		for i, tab := range list {
+			converted[i] = TabStatusInfo(tab)
+		}
+		tabs[id] = converted
 	}
-
-	projectID, instances, _, err := a.storage.LoadAllWithProjectSnapshotContext(ctx)
-	if err != nil {
-		return result
+	availability := make(map[string][]TabAvailability, len(u.TabAvailability))
+	for id, list := range u.TabAvailability {
+		converted := make([]TabAvailability, len(list))
+		for i, tab := range list {
+			converted[i] = TabAvailability(tab)
+		}
+		availability[id] = converted
 	}
-	result.ProjectID = projectID
-
-	session.SnapshotLocalWindows(ctx, instances)
-
-	// Phase 1: auto-detect + persist session IDs (sequential; touches storage).
-	// Phase 2 (below) runs the tmux capture + detection in parallel across
-	// sessions so total wall time scales with max-per-session work rather
-	// than sum-per-session work.
-	type detectJob struct {
-		inst   *session.Instance
-		states map[int]session.TabState
+	return SidebarUpdate{
+		ProjectID:            u.ProjectID,
+		Activities:           u.Activities,
+		StatusLines:          u.StatusLines,
+		SpinnerTexts:         u.SpinnerTexts,
+		TabStatuses:          tabs,
+		TabAvailability:      availability,
+		LastActive:           u.LastActive,
+		ConversationsChanged: u.ConversationsChanged,
 	}
-	var jobs []detectJob
-
-	// Where the terminal tabs are, saved while the sessions run. Stopping a
-	// session saves it too, but a machine that shuts down or restarts never
-	// stops anything, and the terminals came back where they had last been
-	// stopped. Not on every tick: one query per terminal tab, for a value that
-	// changes only when someone runs cd.
-	saveTerminalDirs := a.terminalDirSaves.allow(time.Now())
-
-	terminalDirs := map[string]map[int]string{}
-	for _, inst := range instances {
-		if ctx.Err() != nil {
-			return result
-		}
-		if inst.Status != session.StatusRunning {
-			continue
-		}
-
-		// Auto-detect and persist Claude session ID from running process
-		// so that resume works correctly after app/machine restart
-		needSave := false
-		if mayPersist && inst.NeedsCodexResumeCapture() {
-			if _, err := a.storage.CaptureCodexResumeIDsForProjectContext(ctx, projectID, inst.ID); err != nil {
-				log.Printf("[SidebarPoll] failed to capture Codex session IDs for session=%s: %v", inst.ID, err)
-			}
-		}
-		// Cursor is read the same way and for the same reason: its chat id is
-		// never on the command line, so the only place it exists is the store
-		// the running process holds open.
-		if mayPersist && inst.NeedsCursorResumeCapture() {
-			if _, err := a.storage.CaptureCursorResumeIDsForProjectContext(ctx, projectID, inst.ID); err != nil {
-				log.Printf("[SidebarPoll] failed to capture Cursor chat IDs for session=%s: %v", inst.ID, err)
-			}
-		}
-		// Antigravity the same way: the presence lock is the only live record
-		// of which conversation a pane is on.
-		if mayPersist && inst.NeedsAntigravityResumeCapture() {
-			if _, err := a.storage.CaptureAntigravityResumeIDsForProjectContext(ctx, projectID, inst.ID); err != nil {
-				log.Printf("[SidebarPoll] failed to capture Antigravity conversation IDs for session=%s: %v", inst.ID, err)
-			}
-		}
-		states := inst.TabStatesContext(ctx)
-		// Detected on every poll, not only while nothing is recorded: /resume
-		// inside a session moves it to another conversation, and stopping at the
-		// first answer left us pointing at the one the user had left behind.
-		// Detection reads Claude's own record of what each process is on, so a
-		// value that disagrees is the stale one; finding nothing changes nothing.
-		if inst.Agent == session.AgentClaude && a.tabReadings.conversationCheckDue(tabReadingKey(inst.ID, 0), states, 0, time.Now()) {
-			if sid := getClaudeSessionIDFromTmuxWindowContext(ctx, inst.TmuxSessionName(), 0); sid != "" && sid != inst.ResumeSessionID {
-				log.Printf("[SidebarPoll] refreshed conversation ID for session=%s", inst.ID)
-				inst.ResumeSessionID = sid
-				needSave = true
-			}
-		}
-
-		// Auto-detect Claude session ID for followed windows (tabs)
-		for idx := range inst.FollowedWindows {
-			fw := &inst.FollowedWindows[idx]
-			// Only for tabs on this computer.
-			//
-			// The lookup asks the local multiplexer for a pane pid and then
-			// reads that process's command line. For a tab on a server the
-			// index belongs to another machine's multiplexer, and tmux answers
-			// for whatever pane it does have — so the LOCAL session's
-			// conversation id was written onto every remote tab, which then
-			// tried to resume a conversation that does not exist there and
-			// came up with "no conversation found".
-			if fw.Agent == session.AgentClaude && fw.RunsOn(inst.ServerID) == "" &&
-				a.tabReadings.conversationCheckDue(tabReadingKey(inst.ID, fw.Index), states, fw.Index, time.Now()) {
-				if sid := getClaudeSessionIDFromTmuxWindowContext(ctx, inst.TmuxSessionName(), fw.Index); sid != "" && sid != fw.ResumeSessionID {
-					log.Printf("[SidebarPoll] refreshed Claude conversation ID for tab=%s/%d", inst.ID, fw.Index)
-					fw.ResumeSessionID = sid
-					needSave = true
-				}
-			}
-		}
-
-		// Auto-detect Gemini session ID from filesystem
-		// Gemini creates session files at ~/.gemini/tmp/<hash>/chats/session-*.json on startup
-		// Collect already-assigned Gemini IDs to avoid giving the same ID to multiple tabs
-		var geminiExcludeIDs []string
-		if inst.Agent == session.AgentGemini && inst.ResumeSessionID != "" {
-			geminiExcludeIDs = append(geminiExcludeIDs, inst.ResumeSessionID)
-		}
-		for _, fw := range inst.FollowedWindows {
-			if fw.Agent == session.AgentGemini && fw.ResumeSessionID != "" {
-				geminiExcludeIDs = append(geminiExcludeIDs, fw.ResumeSessionID)
-			}
-		}
-
-		if inst.ResumeSessionID == "" && inst.Agent == session.AgentGemini {
-			if sid := session.DetectGeminiSessionID(inst.Path, geminiExcludeIDs...); sid != "" {
-				inst.ResumeSessionID = sid
-				geminiExcludeIDs = append(geminiExcludeIDs, sid)
-				needSave = true
-				log.Printf("[SidebarPoll] auto-detected Gemini conversation ID for session=%s", inst.ID)
-			}
-		}
-
-		// Auto-detect Gemini session ID for followed windows (tabs)
-		for idx := range inst.FollowedWindows {
-			fw := &inst.FollowedWindows[idx]
-			if fw.ResumeSessionID == "" && fw.Agent == session.AgentGemini {
-				if sid := session.DetectGeminiSessionID(inst.Path, geminiExcludeIDs...); sid != "" {
-					fw.ResumeSessionID = sid
-					geminiExcludeIDs = append(geminiExcludeIDs, sid)
-					needSave = true
-					log.Printf("[SidebarPoll] auto-detected Gemini conversation ID for tab=%s/%d", inst.ID, fw.Index)
-				}
-			}
-		}
-
-		if mayPersist && needSave {
-			if err := a.storage.MergeResumeSessionIDsForProject(projectID, inst); err != nil {
-				log.Printf("[SidebarPoll] failed to save auto-detected session IDs for session=%s: %v", inst.ID, err)
-			} else {
-				result.ConversationsChanged = true
-			}
-		}
-
-		if mayPersist && saveTerminalDirs {
-			if dirs := inst.TerminalDirsNow(ctx); len(dirs) > 0 {
-				terminalDirs[inst.ID] = dirs
-			}
-		}
-
-		jobs = append(jobs, detectJob{inst: inst, states: states})
-	}
-	if mayPersist && len(terminalDirs) > 0 {
-		if err := a.storage.RecordTerminalDirsForProject(projectID, terminalDirs); err != nil {
-			log.Printf("[SidebarPoll] failed to save terminal directories: %v", err)
-		}
-	}
-
-	// What is running, and in which tabs, for the next launch after a reboot
-	// (interrupted_work.go). Only by the instance that owns the project.
-	if mayPersist {
-		a.recordRunningFromPoll(ctx, projectID, instances, passStart)
-	}
-
-	// Phase 2: run detection in parallel. isSpinnerAnimating() sleeps 60ms
-	// between two tmux captures to decide if a spinner is still rotating —
-	// that sleep serialised across many agents was the wall-time cost that
-	// made 1s ticks infeasible. Doing it per-session concurrently keeps
-	// total time roughly at the slowest single session.
-	type sessionResult struct {
-		terminalOutput time.Time
-		instID         string
-		activity       string
-		statusLine     string
-		spinnerText    string
-		agentTabs      []TabStatusInfo
-		unavailable    []TabAvailability
-		observations   []activityObservation
-	}
-	resultsCh := make(chan sessionResult, len(jobs))
-
-	// A deadline per session, and a cap on how many run at once.
-	//
-	// Without the deadline one session on a slow server withheld the entire
-	// tick — the results channel is drained after every goroutine finishes —
-	// so the sidebar stopped updating for local sessions too. Without the cap,
-	// every session on an unreachable server held a goroutine and a pending
-	// helper request for the full command timeout, on every tick of every
-	// poller.
-	//
-	// A session that misses the deadline simply contributes nothing this pass
-	// and is picked up by the next one; its last known state stays on screen.
-	sweepCtx, cancelSweep := context.WithTimeout(ctx, sidebarSweepBudget)
-	defer cancelSweep()
-	slots := make(chan struct{}, maxConcurrentSidebarSessions)
-
-	var wg sync.WaitGroup
-	for _, job := range jobs {
-		wg.Add(1)
-		go func(inst *session.Instance, states map[int]session.TabState) {
-			defer wg.Done()
-			select {
-			case slots <- struct{}{}:
-				defer func() { <-slots }()
-			case <-sweepCtx.Done():
-				return
-			}
-
-			ctx := sweepCtx
-
-			mainAgent := inst.Agent
-			if mainAgent == "" {
-				mainAgent = session.AgentClaude
-			}
-			mainWindowIdx := inst.GetMainWindowIndex()
-
-			type windowInfo struct {
-				idx      int
-				agent    session.AgentType
-				name     string
-				hideLine bool
-				// runCommand is set only for a runner tab, and stopped says
-				// its window was parked rather than left running.
-				runCommand string
-				stopped    bool
-			}
-			windows := []windowInfo{{idx: mainWindowIdx, agent: mainAgent, name: inst.Name, hideLine: inst.HideStatusLine}}
-			// An old store can hold two records for one index. They are one
-			// pane, with one reading; listing both gave the UI two tabs under
-			// one key, which a keyed list refuses by throwing.
-			listed := map[int]bool{mainWindowIdx: true}
-			for _, fw := range inst.FollowedWindows {
-				// A stopped tab has nothing to report — except a runner,
-				// whose whole point is that it can be started again. Leaving
-				// it out took its ▶ away the moment it was stopped.
-				if listed[fw.Index] || (fw.Stopped && fw.RunCommand == "") {
-					continue
-				}
-				listed[fw.Index] = true
-				name := fw.Name
-				if name == "" {
-					name = string(fw.Agent)
-				}
-				windows = append(windows, windowInfo{
-					idx: fw.Index, agent: fw.Agent, name: name,
-					hideLine: fw.HideStatusLine, runCommand: fw.RunCommand, stopped: fw.Stopped,
-				})
-			}
-
-			// One listing for the whole session, and only when a runner tab
-			// is present: it is a tmux round trip per machine, and nothing
-			// else in this loop needs it.
-			paneState := map[int]session.WindowInfo{}
-			for _, w := range windows {
-				if w.runCommand == "" {
-					continue
-				}
-				for _, listed := range inst.GetWindowList() {
-					paneState[listed.Index] = listed
-				}
-				break
-			}
-
-			var tabStatuses []TabStatusInfo
-			validActivityWindows := make(map[int]bool)
-			highestActivity := session.ActivityIdle
-			bestWindowIdx := 0
-
-			for wi, w := range windows {
-				readingKey := tabReadingKey(inst.ID, w.idx)
-				readAt := time.Now()
-				// Not a runner, whose run state comes from elsewhere.
-				if w.runCommand == "" {
-					if read, ok := a.tabReadings.usable(readingKey, states, w.idx, readAt); ok {
-						validActivityWindows[w.idx] = true
-						status := read.status
-						status.Agent = string(w.agent)
-						status.Name = w.name
-						status.HideStatusLine = w.hideLine
-						tabStatuses = append(tabStatuses, status)
-						if read.activity == session.ActivityWaiting {
-							highestActivity = session.ActivityWaiting
-							bestWindowIdx = wi
-						}
-						continue
-					}
-				}
-				reading := inst.ReadTabContext(ctx, w.idx)
-				activity, activityValid := reading.Activity, reading.Valid
-				validActivityWindows[w.idx] = activityValid
-				info := inst.GetStatusInfoForWindowContext(ctx, w.idx, w.agent)
-
-				actStr := "idle"
-				switch activity {
-				case session.ActivityBusy:
-					actStr = "busy"
-				case session.ActivityWaiting:
-					actStr = "waiting"
-				}
-
-				line := session.StripANSI(info.StatusLine)
-				line = strings.ReplaceAll(line, "\n", " ")
-				line = strings.ReplaceAll(line, "\r", "")
-				line = strings.TrimSpace(line)
-				if len(line) > 100 {
-					line = line[:97] + "..."
-				}
-
-				yolo := inst.DetectYoloStateForWindowContext(ctx, w.idx)
-				tabStatuses = append(tabStatuses, TabStatusInfo{
-					RunCommand:      w.runCommand,
-					RunState:        runStateFor(w.runCommand, w.stopped, paneState[w.idx]),
-					WindowIdx:       w.idx,
-					Agent:           string(w.agent),
-					Name:            w.name,
-					Activity:        actStr,
-					StatusLine:      line,
-					SpinnerText:     info.SpinnerText,
-					Yolo:            yolo.On,
-					YoloNotInEffect: yolo.NotInEffect,
-					Unreachable:     !inst.WindowReachable(w.idx),
-					Missing:         tabWindowMissing(inst, w.idx, activityValid),
-					HideStatusLine:  w.hideLine,
-					Update:          reading.Update,
-				})
-				a.tabReadings.store(readingKey, states, w.idx, readAt, activity, activityValid, tabStatuses[len(tabStatuses)-1])
-
-				if activity == session.ActivityWaiting {
-					highestActivity = session.ActivityWaiting
-					bestWindowIdx = wi
-				} else if activity == session.ActivityBusy && highestActivity != session.ActivityWaiting {
-					highestActivity = session.ActivityBusy
-					bestWindowIdx = wi
-				}
-			}
-
-			activityStr := "idle"
-			switch highestActivity {
-			case session.ActivityBusy:
-				activityStr = "busy"
-			case session.ActivityWaiting:
-				activityStr = "waiting"
-			}
-
-			sr := sessionResult{instID: inst.ID, activity: activityStr}
-			sr.terminalOutput = inst.LastTerminalOutputFrom(states, time.Now())
-			if len(tabStatuses) > 0 {
-				best := tabStatuses[bestWindowIdx]
-				sr.statusLine = best.StatusLine
-				sr.spinnerText = best.SpinnerText
-			}
-			for _, ts := range tabStatuses {
-				if ts.Unreachable || ts.Missing {
-					sr.unavailable = append(sr.unavailable, TabAvailability{
-						WindowIdx: ts.WindowIdx, Unreachable: ts.Unreachable, Missing: ts.Missing,
-					})
-				}
-				if ts.Agent != string(session.AgentTerminal) {
-					sr.agentTabs = append(sr.agentTabs, ts)
-					if validActivityWindows[ts.WindowIdx] {
-						sr.observations = append(sr.observations, activityObservation{
-							SessionID:   inst.ID,
-							SessionName: inst.Name,
-							WindowIdx:   ts.WindowIdx,
-							TabName:     ts.Name,
-							Agent:       ts.Agent,
-							Activity:    ts.Activity,
-						})
-					}
-				}
-			}
-			resultsCh <- sr
-		}(job.inst, job.states)
-	}
-	wg.Wait()
-	close(resultsCh)
-
-	// When an agent was last seen working, for the sidebar's activity ordering.
-	//
-	// "waiting" counts as activity — a session holding a permission prompt is
-	// very much where the work is, and often the one to go back to.
-	//
-	// One timestamp for the whole tick, so every session seen working in it
-	// carries the same time. This alone does not keep their order stable —
-	// the stamp is sent to the second, and a session that misses a busy
-	// reading in one tick still falls a second behind — which is why the
-	// sidebar treats everything active within the last minute as working now
-	// and orders those by name (utils/activityOrder.ts).
-	activeNow := make(map[string]time.Time)
-	lastOutput := make(map[string]time.Time)
-	tickTime := time.Now()
-	for sr := range resultsCh {
-		result.Activities[sr.instID] = sr.activity
-		if sr.activity == "busy" || sr.activity == "waiting" {
-			activeNow[sr.instID] = tickTime
-		} else if !sr.terminalOutput.IsZero() {
-			lastOutput[sr.instID] = sr.terminalOutput
-		}
-		if sr.statusLine != "" {
-			result.StatusLines[sr.instID] = sr.statusLine
-		}
-		if sr.spinnerText != "" {
-			result.SpinnerTexts[sr.instID] = sr.spinnerText
-		}
-		if len(sr.unavailable) > 0 {
-			result.TabAvailability[sr.instID] = sr.unavailable
-		}
-		if len(sr.agentTabs) > 1 {
-			result.TabStatuses[sr.instID] = sr.agentTabs
-		}
-		result.observations = append(result.observations, sr.observations...)
-	}
-
-	addNewTerminalOutput(activeNow, lastOutput, instances)
-
-	// Persist the activity marks. The instances above were loaded fresh from
-	// disk for this tick and are discarded with it, so setting the field on
-	// them would be forgotten a second later — it has to go back to storage.
-	if mayPersist && len(activeNow) > 0 {
-		if err := a.storage.RecordActivityForProject(projectID, activeNow); err != nil {
-			log.Printf("[SidebarPoll] failed to record session activity times: %v", err)
-		}
-	}
-
-	// Send every session's ordering time, not just the ones active right now.
-	// The session list is reloaded only on events, so this poll is what keeps
-	// the activity ordering current; a session left out would keep whatever
-	// time it was loaded with.
-	for _, inst := range instances {
-		at := lastActivityTime(inst)
-		if seen, ok := activeNow[inst.ID]; ok && seen.After(at) {
-			at = seen
-		}
-		if stamp := formatSessionTimestamp(at); stamp != "" {
-			result.LastActive[inst.ID] = stamp
-		}
-	}
-
-	return result
 }
 
 // GetActivities returns activity status for all running sessions
@@ -3902,49 +2922,38 @@ func (a *App) GetStatusLines() map[string]string {
 	return a.GetSidebarUpdates().StatusLines
 }
 
-// startPreviewPolling runs a background goroutine that polls sidebar updates
-// and emits events to the frontend. This avoids blocking the JS main thread.
+// startPreviewPolling sweeps the sessions in the background and emits each
+// pass to the frontend. This avoids blocking the JS main thread.
 func (a *App) startPreviewPolling(ctx context.Context) {
 	const typingCooldown = 1500 * time.Millisecond
 
-	// 1s tick feels "live" in the sidebar. GetSidebarUpdates parallelises
-	// per-session capture/detect work, so 1Hz scales even with many running
-	// agents.
-	ticker := time.NewTicker(1 * time.Second)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ticker.C:
-			// Skip polling while user is actively typing
-			lastTyping := atomic.LoadInt64(&a.lastTypingSignal)
-			if lastTyping > 0 && time.Since(time.Unix(0, lastTyping)) < typingCooldown {
-				continue
-			}
-
-			data := a.getSidebarUpdates(ctx)
-			// Every other reader is served from this, so one sweep covers the
-			// activity timer, the status-line timer and the attention watcher
-			// as well.
-			a.rememberSidebarSnapshot(data)
-			// Drop a completed snapshot if the user switched projects while
-			// tmux captures were running. The snapshot itself carries the ID
-			// captured atomically with its instance list, so A→B→A is safe.
-			if data.ProjectID != a.storage.GetActiveProjectID() {
-				continue
-			}
-			if a.activityStats != nil {
-				a.activityStats.Observe(data.ProjectID, time.Now(), data.observations)
-			}
-			if isDevMode {
-				log.Printf("[SidebarEmit] activities=%v", data.Activities)
-			}
-			emitEvent(a.ctx, "sidebar:update", data)
-
-		case <-ctx.Done():
+	sweeper := a.statusSweeper()
+	// Skip polling while user is actively typing
+	sweeper.Paused = func() bool {
+		lastTyping := atomic.LoadInt64(&a.lastTypingSignal)
+		return lastTyping > 0 && time.Since(time.Unix(0, lastTyping)) < typingCooldown
+	}
+	sweeper.Run(ctx, func(pass statusweep.Update) {
+		a.observeForIDE(pass.SidebarUpdate)
+		data := sidebarUpdateOf(statusweep.ForSidebar(pass.SidebarUpdate))
+		// Every other reader is served from this, so one sweep covers the
+		// activity timer, the status-line timer and the attention watcher
+		// as well.
+		a.rememberSidebarSnapshot(data)
+		// Drop a completed snapshot if the user switched projects while
+		// tmux captures were running. The snapshot itself carries the ID
+		// captured atomically with its instance list, so A→B→A is safe.
+		if data.ProjectID != a.storage.GetActiveProjectID() {
 			return
 		}
-	}
+		if a.activityStats != nil {
+			a.activityStats.Observe(data.ProjectID, time.Now(), pass.Observations)
+		}
+		if isDevMode {
+			log.Printf("[SidebarEmit] activities=%v", data.Activities)
+		}
+		emitEvent(a.ctx, "sidebar:update", data)
+	})
 }
 
 // GetTerminalWSPort returns the WebSocket terminal server port
@@ -4796,8 +3805,8 @@ const historyKindNote = "note"
 
 // InitHistorySearch initializes history search index
 func (a *App) InitHistorySearch() error {
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
 	a.historyMu.Lock()
 	defer a.historyMu.Unlock()
 	return a.initHistorySearchLocked()
@@ -4820,8 +3829,8 @@ func (a *App) initHistorySearchLocked() error {
 
 // GlobalSearch searches history
 func (a *App) GlobalSearch(query string) ([]HistoryEntryInfo, error) {
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
 	if len(query) > 1024 {
 		return nil, fmt.Errorf("search query is too long")
 	}
@@ -4899,8 +3908,8 @@ func noteEntryInfo(n session.NoteMatch) HistoryEntryInfo {
 
 // GetHistoryPreview loads conversation preview
 func (a *App) GetHistoryPreview(entryID string) (string, error) {
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
 	if session.IsNoteResultID(entryID) {
 		// Read now, not from the search: the note may have been edited since.
 		sources, err := a.storage.LoadNoteSources()
@@ -7497,41 +6506,6 @@ func (a *App) TaskMasterRemoveDependency(sessionID, taskID, dependsOnID, expecte
 	}
 
 	return tm.RemoveDependency(taskID, dependsOnID)
-}
-
-// formatSessionTimestamp renders a session's last-activity time for the
-// frontend, or "" when it has none — a zero time formatted would read as the
-// year 1, and sort as the oldest thing on the list.
-func formatSessionTimestamp(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return t.Format(time.RFC3339)
-}
-
-// addNewTerminalOutput counts a terminal tab's output as the session's activity. Only
-// when it is newer than what is known: most ticks nothing has been printed, and a time
-// in this map means a write to the file.
-func addNewTerminalOutput(active, lastOutput map[string]time.Time, instances []*session.Instance) {
-	for _, inst := range instances {
-		if at, ok := lastOutput[inst.ID]; ok && at.After(inst.LastActiveAt) {
-			active[inst.ID] = at
-		}
-	}
-}
-
-// lastActivityTime is what the sidebar's activity ordering sorts on: when an
-// agent here was last seen working or a terminal tab last printed, falling back to when the session was last
-// started or stopped.
-//
-// The fallback matters for a session that has not run since the app started —
-// nothing has observed it working, and without it every such session would
-// collapse into one undated group at the bottom.
-func lastActivityTime(inst *session.Instance) time.Time {
-	if inst.LastActiveAt.After(inst.UpdatedAt) {
-		return inst.LastActiveAt
-	}
-	return inst.UpdatedAt
 }
 
 // defaultCopyCleanAgents wrap their own output at the pane's width, with real

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Manager surface for Claude Code background agents (`claude --bg` /

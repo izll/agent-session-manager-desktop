@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/remote"
-	"asmgr-desktop/remote/protocol"
-	"asmgr-desktop/session"
-	"asmgr-desktop/tokenusage"
-	"asmgr-desktop/tokenusage/store"
+	"github.com/izll/agent-session-manager-desktop/remote"
+	"github.com/izll/agent-session-manager-desktop/remote/protocol"
+	"github.com/izll/agent-session-manager-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/tokenusage"
+	"github.com/izll/agent-session-manager-desktop/tokenusage/store"
 )
 
 // How many tokens each session used, on this computer and on the servers the

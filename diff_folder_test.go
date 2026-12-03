@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // A session in a folder that holds several repositories: the folder itself is

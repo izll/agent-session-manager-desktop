@@ -14,8 +14,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"asmgr-desktop/remote"
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/remote"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Frontend API for the remote servers sessions can run on.

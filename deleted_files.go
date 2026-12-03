@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Files deleted from the file browser, held while the deletion can be undone.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Every agent that runs a command of its own needs somewhere to send the user

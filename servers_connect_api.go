@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"asmgr-desktop/remote"
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/remote"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Frontend API for connecting to a server: the test, and accepting a host key.

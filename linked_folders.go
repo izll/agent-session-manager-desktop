@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Folders linked to a tab: kept beside its own, so their diff and files can be seen

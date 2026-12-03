@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
 	"testing"
 )
 
@@ -10,7 +11,7 @@ import (
 // empty background (the dark one the notes always had) and automatic text.
 func TestNotesColorsSettingsRoundTrip(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	oldMouse, oldShell := applyRuntimeMouseCopy, applyRuntimeTerminalShell
 	applyRuntimeMouseCopy = func(context.Context, bool) {}

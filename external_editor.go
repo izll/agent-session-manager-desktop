@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The editors looked for when the setting is empty, in the order they are

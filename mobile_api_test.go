@@ -12,7 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func freePort(t *testing.T) int {
@@ -55,7 +56,7 @@ func TestMobileAccessStartsAndStops(t *testing.T) {
 
 func TestMobileAccessNeedsTheProjectLock(t *testing.T) {
 	app := passwordTestApp(t)
-	app.projectLocked = false
+	app.projectGate.Locked = false
 	port := freePort(t)
 	if _, err := app.SetMobileAccess(true, port); err == nil {
 		t.Fatal("started without owning the project")
@@ -72,7 +73,7 @@ func TestMobileSettingSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.stopMobile()
-	restarted := &App{storage: app.storage, projectLocked: true, servers: newServerPool()}
+	restarted := &App{storage: app.storage, projectGate: projectgate.Gate{Locked: true}, servers: newServerPool()}
 	t.Cleanup(restarted.stopMobile)
 	restarted.startMobileIfEnabled()
 	if !reachable(port) {
@@ -202,8 +203,8 @@ func TestANonOwnerWindowChangesNothing(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	app.projectLocked = false
-	app.otherInstancePID = 4242
+	app.projectGate.Locked = false
+	app.projectGate.OtherInstancePID = 4242
 	if _, err := app.SetMobileAccess(false, 9760); err == nil || !strings.Contains(err.Error(), "4242") {
 		t.Fatalf("err = %v", err)
 	}
@@ -221,12 +222,12 @@ func TestServingFollowsTheProjectOwnership(t *testing.T) {
 	if _, err := app.SetMobileAccess(true, port); err != nil {
 		t.Fatal(err)
 	}
-	app.projectLocked = false
+	app.projectGate.Locked = false
 	app.reconcileMobileWithProject()
 	if reachable(port) || app.GetMobileStatus().Running {
 		t.Fatal("still serving a project it no longer owns")
 	}
-	app.projectLocked = true
+	app.projectGate.Locked = true
 	app.reconcileMobileWithProject()
 	if !reachable(port) {
 		t.Fatal("not serving again")

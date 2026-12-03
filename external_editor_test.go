@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The path from the UI is handed to an editor rather than read here, so the

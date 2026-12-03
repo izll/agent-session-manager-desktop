@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Which commits have not been pushed.

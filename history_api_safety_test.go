@@ -4,7 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestHistoryPreviewUsesIndexedOpaqueIdentity(t *testing.T) {
@@ -25,7 +26,7 @@ func TestHistoryIndexIsInvalidatedAndRequestsArePinnedAcrossProjectSwitch(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: true, historyIndex: session.NewHistoryIndex()}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}, historyIndex: session.NewHistoryIndex()}
 	if err := app.SelectProject(other.ID); err != nil {
 		t.Fatal(err)
 	}

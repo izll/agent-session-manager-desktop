@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package statusweep
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestClaudePaneProbeHonorsCancellation(t *testing.T) {
@@ -24,7 +24,7 @@ func TestClaudePaneProbeHonorsCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	if got := getClaudeSessionIDFromTmuxWindowContext(ctx, "asm-test", 0); got != "" {
+	if got := ClaudeConversationID(ctx, "asm-test", 0); got != "" {
 		t.Fatalf("cancelled probe returned %q", got)
 	}
 	if elapsed := time.Since(started); elapsed > time.Second {

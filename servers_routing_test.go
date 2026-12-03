@@ -91,10 +91,11 @@ func TestCreatingARemoteTabConnectsBeforeTakingTheLock(t *testing.T) {
 	text := strings.ReplaceAll(string(source), "\r\n", "\n")
 
 	// CreateTabWithWorktree holds the body; the others are wrappers that pass
-	// no conversation to resume and no worktree.
+	// no conversation to resume and no worktree. The lock is taken inside
+	// actions.CreateTab, so the dial has to come before that call.
 	body := functionBody(t, text, "func (a *App) CreateTabWithWorktree(")
 	dialAt := strings.Index(body, "a.connectionFor(")
-	lockAt := strings.Index(body, "a.beginExpectedProjectMutation(")
+	lockAt := strings.Index(body, "actions.CreateTab(")
 
 	if dialAt < 0 || lockAt < 0 {
 		t.Fatal("CreateTabWithWorktree no longer connects or no longer locks; rewrite this test")
@@ -102,26 +103,6 @@ func TestCreatingARemoteTabConnectsBeforeTakingTheLock(t *testing.T) {
 	if dialAt > lockAt {
 		t.Error("CreateTabWithWorktree dials after taking the mutation lock; " +
 			"every other mutating method in the app will wait on the server")
-	}
-}
-
-// The sidebar sweep is what the pollers share. One session on a slow server
-// must not withhold the whole tick, and an unreachable server must not collect
-// one goroutine per session per tick.
-func TestTheSidebarSweepIsBoundedAndCapped(t *testing.T) {
-	source, err := os.ReadFile("app.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := strings.ReplaceAll(string(source), "\r\n", "\n")
-
-	body := functionBody(t, text, "func (a *App) getSidebarUpdates(")
-	if !strings.Contains(body, "sidebarSweepBudget") {
-		t.Error("the sidebar sweep has no overall deadline; one slow session " +
-			"withholds the tick from every other session")
-	}
-	if !strings.Contains(body, "maxConcurrentSidebarSessions") {
-		t.Error("the sidebar sweep has no concurrency cap")
 	}
 }
 

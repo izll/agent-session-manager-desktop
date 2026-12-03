@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Reading a repository's pull requests and issues.

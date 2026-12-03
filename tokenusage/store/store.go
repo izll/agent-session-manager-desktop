@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"asmgr-desktop/tokenusage"
+	"github.com/izll/agent-session-manager-desktop/tokenusage"
 
 	_ "modernc.org/sqlite"
 )

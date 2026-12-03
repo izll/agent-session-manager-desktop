@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // codexDaemonHeldEvent tells the frontend a Codex conversation was continued

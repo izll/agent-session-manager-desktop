@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Dictation is not typing: what comes back is often close but not right, and a

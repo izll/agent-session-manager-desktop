@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The file browser's quick-open needs a flat list of every file under the

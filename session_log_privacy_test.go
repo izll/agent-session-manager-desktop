@@ -10,6 +10,8 @@ import (
 func TestSessionLaunchLogsDoNotContainCommandsOrConversationIDs(t *testing.T) {
 	files := []string{
 		"app.go",
+		filepath.Join("core", "statusweep", "sweep.go"),
+		filepath.Join("core", "statusweep", "conversation.go"),
 		filepath.Join("session", "instance.go"),
 		filepath.Join("session", "codex_resume_detect.go"),
 	}

@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"github.com/izll/agent-session-manager-desktop/core/attach"
 	"log"
 	"os"
 	"path/filepath"
@@ -12,7 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/tabmodel"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // One Claude conversation open in two places at once.
@@ -43,50 +44,6 @@ type DuplicateTab struct {
 	WindowIdx int    `json:"windowIdx"`
 	// Place is this tab's own entry in Places, so a tab can name the others.
 	Place int `json:"place"`
-}
-
-type claudeProcess struct {
-	pid            int
-	conversationID string
-}
-
-// liveClaudeProcesses reads the session records whose process is still the one that
-// wrote them. A record outlives its process, and the number can be handed to another
-// one since: where the system says when a process started, that has to match too.
-func liveClaudeProcesses(dir string, alive func(pid int, procStart string) bool) []claudeProcess {
-	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
-	var live []claudeProcess
-	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			continue
-		}
-		var record struct {
-			PID       int    `json:"pid"`
-			SessionID string `json:"sessionId"`
-			ProcStart string `json:"procStart"`
-		}
-		if json.Unmarshal(data, &record) != nil || record.PID <= 0 || record.SessionID == "" {
-			continue
-		}
-		if alive(record.PID, record.ProcStart) {
-			live = append(live, claudeProcess{record.PID, record.SessionID})
-		}
-	}
-	return live
-}
-
-// processStillOriginal checks a pid, and on Linux its start time against the record's.
-func processStillOriginal(pid int, procStart string) bool {
-	stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return runtime.GOOS != "linux" && session.ProcessAlive(pid)
-	}
-	if procStart == "" {
-		return true
-	}
-	fields := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:]))
-	return len(fields) > 19 && fields[19] == procStart
 }
 
 // paneAt names a tab for a process: the pane it runs in, found by walking up from it.
@@ -123,28 +80,12 @@ func parsePaneListing(output string) map[int]paneAt {
 		if err != nil || indexErr != nil {
 			continue
 		}
-		if current, seen := panes[pid]; seen && !strings.Contains(current.session, "_gui_") {
+		if current, seen := panes[pid]; seen && sessionOfPane(current.session) == current.session {
 			continue
 		}
 		panes[pid] = paneAt{session: fields[1], windowIdx: windowIdx, name: fields[3]}
 	}
 	return panes
-}
-
-func parseParents(output string) map[int]int {
-	parent := map[int]int{}
-	for _, line := range strings.Split(output, "\n") {
-		fields := strings.Fields(line)
-		if len(fields) != 2 {
-			continue
-		}
-		pid, err1 := strconv.Atoi(fields[0])
-		ppid, err2 := strconv.Atoi(fields[1])
-		if err1 == nil && err2 == nil {
-			parent[pid] = ppid
-		}
-	}
-	return parent
 }
 
 // tabPlace is how a pane is shown, and which of the open project's tabs it is, if any.
@@ -155,10 +96,10 @@ type tabPlace struct {
 
 // findDuplicateConversations groups the live processes by conversation and keeps those
 // open more than once, each place named as the user knows it.
-func findDuplicateConversations(processes []claudeProcess, places map[int]*paneAt, describe func(paneAt) tabPlace, outside string) []DuplicateConversation {
+func findDuplicateConversations(processes []tabmodel.ClaudeProcess, places map[int]*paneAt, describe func(paneAt) tabPlace, outside string) []DuplicateConversation {
 	byConversation := map[string][]int{}
 	for _, process := range processes {
-		byConversation[process.conversationID] = append(byConversation[process.conversationID], process.pid)
+		byConversation[process.ConversationID] = append(byConversation[process.ConversationID], process.PID)
 	}
 	var duplicates []DuplicateConversation
 	for id, pids := range byConversation {
@@ -247,15 +188,15 @@ func (a *App) GetDuplicateConversations() []DuplicateConversation {
 }
 
 func (a *App) duplicateConversationsNow(ctx context.Context, dir string) []DuplicateConversation {
-	processes := liveClaudeProcesses(dir, processStillOriginal)
+	processes := tabmodel.LiveClaudeProcesses(dir, tabmodel.ProcessStillOriginal)
 	counts := map[string]int{}
 	var pids []int
 	for _, process := range processes {
-		counts[process.conversationID]++
+		counts[process.ConversationID]++
 	}
 	for _, process := range processes {
-		if counts[process.conversationID] > 1 {
-			pids = append(pids, process.pid)
+		if counts[process.ConversationID] > 1 {
+			pids = append(pids, process.PID)
 		}
 	}
 	if len(pids) == 0 {
@@ -266,14 +207,11 @@ func (a *App) duplicateConversationsNow(ctx context.Context, dir string) []Dupli
 	listing, _ := session.TmuxCommandContext(commandCtx, "list-panes", "-a", "-F",
 		"#{pane_pid}\t#{session_name}\t#{window_index}\t#{window_name}").Output()
 	table, _ := session.CommandContext(commandCtx, "ps", "-A", "-o", "pid=,ppid=").Output()
-	places := placesOf(pids, parsePaneListing(string(listing)), parseParents(string(table)))
+	places := placesOf(pids, parsePaneListing(string(listing)), tabmodel.ParseParents(string(table)))
 	sessions := a.sessionsByTmuxName()
 	// With the window number: one session can have several tabs of the same name.
 	return findDuplicateConversations(processes, places, func(pane paneAt) tabPlace {
-		base := pane.session
-		if at := strings.Index(base, "_gui_"); at > 0 {
-			base = base[:at]
-		}
+		base := sessionOfPane(pane.session)
 		if inst, ok := sessions[base]; ok {
 			return tabPlace{name: inst.Name + " › " + pane.name + " #" + strconv.Itoa(pane.windowIdx), sessionID: inst.ID}
 		}
@@ -323,4 +261,15 @@ func (a *App) notifyDuplicateConversations(ctx context.Context, duplicates []Dup
 			log.Printf("[notify] desktop notification failed: %v", err)
 		}
 	}()
+}
+
+// sessionOfPane names the session a pane belongs to: a mirror's — the desktop app's or
+// the IDE plugin's — is the session it mirrors.
+func sessionOfPane(name string) string {
+	for _, infix := range []string{attach.DesktopInfix, attach.IDEInfix} {
+		if base, ok := attach.MirrorBase(name, infix); ok {
+			return base
+		}
+	}
+	return name
 }

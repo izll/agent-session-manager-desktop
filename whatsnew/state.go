@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"asmgr-desktop/updater"
+	"github.com/izll/agent-session-manager-desktop/updater"
 )
 
 // SeenFile holds the version whose notes were last shown. It lives beside the

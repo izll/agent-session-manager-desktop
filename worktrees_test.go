@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestParseWorktreeList(t *testing.T) {

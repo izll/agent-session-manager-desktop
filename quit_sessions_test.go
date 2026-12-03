@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
 	"slices"
 	"testing"
 )
@@ -36,7 +37,7 @@ func TestEveryCloseIsHeldUntilAnswered(t *testing.T) {
 
 func TestQuitStopsSessionsSettingRoundTrip(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	oldMouse, oldShell := applyRuntimeMouseCopy, applyRuntimeTerminalShell
 	applyRuntimeMouseCopy = func(context.Context, bool) {}
 	applyRuntimeTerminalShell = func(string) {}

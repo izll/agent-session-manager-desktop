@@ -1,10 +1,10 @@
-package main
+package statusweep
 
 import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestOnlyNewerTerminalOutputCountsAsActivity(t *testing.T) {

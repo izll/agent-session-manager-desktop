@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"strconv"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // detachFromTerminal needs no terminal work on Windows: git already runs with

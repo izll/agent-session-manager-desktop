@@ -1,4 +1,4 @@
-package main
+package statusweep
 
 import (
 	"strings"
@@ -17,11 +17,11 @@ import (
 // so nothing looked broken. What it could not do is notice the user moving the
 // tab to a different conversation — which is the whole reason detection exists.
 func TestClaudeDetectionInspectsThePaneProcess(t *testing.T) {
-	src := readTextFile(t, "app.go")
+	src := readSource(t, "conversation.go")
 
-	start := strings.Index(src, "func getClaudeSessionIDFromTmuxWindowContext(")
+	start := strings.Index(src, "func ClaudeConversationID(")
 	if start < 0 {
-		t.Fatal("getClaudeSessionIDFromTmuxWindowContext not found; if it was renamed, update this test")
+		t.Fatal("ClaudeConversationID not found; if it was renamed, update this test")
 	}
 	body := src[start : start+strings.Index(src[start:], "\n}\n")]
 

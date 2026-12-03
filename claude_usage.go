@@ -79,7 +79,7 @@ func fetchClaudeUsage() *ClaudeUsageInfo {
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("anthropic-beta", "oauth-2025-04-20")
-	req.Header.Set("User-Agent", "asmgr-desktop/"+Version)
+	req.Header.Set("User-Agent", "github.com/izll/agent-session-manager-desktop/"+Version)
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)

@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // projectTasksApp is an App over a throwaway config dir, with one session and
@@ -28,7 +29,7 @@ func projectTasksApp(t *testing.T) (*App, *session.Storage, *session.Instance) {
 		taskManagerCache = oldCache
 		taskManagerMu.Unlock()
 	})
-	return &App{storage: storage, projectLocked: true}, storage, instance
+	return &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}, storage, instance
 }
 
 func projectTasksOnDisk(t *testing.T, storage *session.Storage) []session.Task {
@@ -177,7 +178,7 @@ func TestProjectTaskWritesHonourTheProjectGuard(t *testing.T) {
 		}
 	}
 
-	app.projectLocked = false
+	app.projectGate.Locked = false
 	for name, call := range map[string]func() error{
 		"SetProjectNotePages": func() error { return app.SetProjectNotePages(onePage("x"), "") },
 		"MoveTaskToSession": func() error {

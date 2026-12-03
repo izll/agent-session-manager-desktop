@@ -3,7 +3,7 @@ package main
 import (
 	"sync"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // UsageRings is what the sidebar draws beside the search box.

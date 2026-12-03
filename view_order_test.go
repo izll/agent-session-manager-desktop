@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestATabKeepsAViewOrderOfItsOwnUntilReset(t *testing.T) {

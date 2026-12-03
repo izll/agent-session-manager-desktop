@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // A ring that is switched off must cost nothing. The Claude figure is a live

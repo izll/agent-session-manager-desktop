@@ -4,7 +4,7 @@ import (
 	"sort"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // TaskOverviewItem is one task in the all-projects view, carrying the context

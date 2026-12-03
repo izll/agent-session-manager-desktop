@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"asmgr-desktop/passwords"
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/passwords"
+	"github.com/izll/agent-session-manager-desktop/session"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )

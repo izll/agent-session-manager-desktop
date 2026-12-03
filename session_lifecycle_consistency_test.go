@@ -1,11 +1,10 @@
 package main
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestResolveResumeIDValidatesStoredFallback(t *testing.T) {
@@ -46,7 +45,6 @@ func TestForkCreationPathsRollbackExternalProcessesOnPersistenceFailure(t *testi
 func TestStartPathsRollbackExternalProcessesOnPersistenceFailure(t *testing.T) {
 	text := readTextFile(t, "app.go")
 	for _, marker := range []string{
-		"func (a *App) StartSession(",
 		"func (a *App) StartSessionWithResume(",
 		"func (a *App) RestartTab(",
 		"func (a *App) RestartTabWithResume(",
@@ -66,38 +64,5 @@ func TestStartPathsRollbackExternalProcessesOnPersistenceFailure(t *testing.T) {
 		if strings.Contains(marker, "RestartTab") && !strings.Contains(body, "RestopWindow(windowIdx)") {
 			t.Fatalf("%s must restore a dead pane without killing its tmux session", marker)
 		}
-	}
-}
-
-func TestExternalMutationPersistenceFailureRunsRollbackAndJoinsErrors(t *testing.T) {
-	persistErr := errors.New("save failed")
-	rollbackErr := errors.New("tmux rollback failed")
-	rolledBack := false
-
-	err := persistOrRollbackExternalMutation(
-		func() error { return persistErr },
-		func() error {
-			rolledBack = true
-			return rollbackErr
-		},
-	)
-	if !rolledBack {
-		t.Fatal("external mutation was not rolled back after persistence failed")
-	}
-	if !errors.Is(err, persistErr) || !errors.Is(err, rollbackErr) {
-		t.Fatalf("joined error = %v, want persistence and rollback failures", err)
-	}
-}
-
-func TestExternalMutationSuccessDoesNotRollback(t *testing.T) {
-	rolledBack := false
-	if err := persistOrRollbackExternalMutation(
-		func() error { return nil },
-		func() error { rolledBack = true; return nil },
-	); err != nil {
-		t.Fatal(err)
-	}
-	if rolledBack {
-		t.Fatal("successful persistence unexpectedly rolled back the tmux mutation")
 	}
 }

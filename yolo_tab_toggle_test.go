@@ -6,7 +6,8 @@ import (
 	"runtime"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // A YOLO click on a tab turns off whatever makes the tab YOLO, and turns on
@@ -59,7 +60,7 @@ func yoloTestApp(t *testing.T, sessionAutoYes, tabAutoYes bool) (*App, *session.
 	if err := storage.AddInstance(inst); err != nil {
 		t.Fatal(err)
 	}
-	return &App{storage: storage, projectLocked: true}, storage
+	return &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}, storage
 }
 
 func storedYolo(t *testing.T, storage *session.Storage) (sessionAutoYes, tabAutoYes bool) {

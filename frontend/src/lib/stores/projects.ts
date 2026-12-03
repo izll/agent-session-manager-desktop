@@ -57,7 +57,8 @@ export async function loadProjects() {
   }
 }
 
-async function selectProjectNow(id: string) {
+// switchBackend false follows a switch the backend has already made.
+async function selectProjectNow(id: string, switchBackend = true) {
   const previousProjectId = get(activeProjectId);
   let previousSessionId: string | null = null;
   let previousWindowIdx = 0;
@@ -80,7 +81,7 @@ async function selectProjectNow(id: string) {
     // Project-scoped terminal mirrors must not remain connected after the
     // backend changes its active project.
     window.dispatchEvent(new CustomEvent('terminal:destroy-all'));
-    await App.SelectProject(id);
+    if (switchBackend) await App.SelectProject(id);
     activeProjectId.set(id);
     // Reload sessions for new project
     const { loadSessions, sessions, groups } = sessionStore;
@@ -138,6 +139,17 @@ export function selectProject(id: string): Promise<boolean> {
       selection.then(() => resolve(true), reject);
     }, () => resolve(false));
   });
+}
+
+// Brings the window to a project the backend switched to without it, as the IDE
+// does when it opens one. Queued behind the window's own switches; no prompt for
+// unsaved changes, which the switch has already left behind in their project.
+export function followProjectSwitch(id: string): Promise<void> {
+  const follow = projectSelectionQueue
+    .catch(() => {})
+    .then(() => (id === get(activeProjectId) ? undefined : selectProjectNow(id, false)));
+  projectSelectionQueue = follow;
+  return follow;
 }
 
 export async function createProject(name: string) {

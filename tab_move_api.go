@@ -6,7 +6,7 @@ import (
 	"log"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Moving tabs between the sessions of the active project: one tab into

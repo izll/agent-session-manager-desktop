@@ -7,7 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/actions"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Picking up where a restart left off.
@@ -99,11 +100,7 @@ func (s *runningStops) since(sessionID, tabID string, t time.Time) bool {
 // forgetStoppedSession takes a session the user stopped out of the record.
 func (a *App) forgetStoppedSession(projectID, sessionID string) {
 	a.runningStops.note(sessionID, "", time.Now())
-	if err := a.storage.UpdateRunningSnapshot(projectID, func(snapshot *session.RunningSnapshot) bool {
-		return snapshot.Forget(sessionID)
-	}); err != nil {
-		log.Printf("[running] could not forget stopped session %s: %v", sessionID, err)
-	}
+	actions.ForgetStopped(a.storage, projectID, sessionID)
 }
 
 // forgetStoppedTab takes a tab the user stopped out of its session's record.

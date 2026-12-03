@@ -5,7 +5,7 @@ import (
 	"log"
 	"sync"
 
-	"asmgr-desktop/whatsnew"
+	"github.com/izll/agent-session-manager-desktop/whatsnew"
 )
 
 // The release notes travel inside the binary, so the "what's new" dialog

@@ -11,7 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The checkpoint tests run against real repositories: what matters is what
@@ -443,7 +444,7 @@ func checkpointTestApp(t *testing.T, inst *session.Instance) *App {
 	if err := storage.AddInstance(inst); err != nil {
 		t.Fatal(err)
 	}
-	return &App{storage: storage, projectLocked: true}
+	return &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 }
 
 func TestCheckpointAPIRejectsRootsOutsideTheTab(t *testing.T) {

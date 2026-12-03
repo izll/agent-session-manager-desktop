@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/tokenusage"
+	"github.com/izll/agent-session-manager-desktop/tokenusage"
 )
 
 const conversationA = "aaaaaaaa-0000-0000-0000-000000000001"

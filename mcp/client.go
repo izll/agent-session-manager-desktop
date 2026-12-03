@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // JSONRPCRequest represents a JSON-RPC 2.0 request

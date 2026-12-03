@@ -11,7 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // fakeProbe answers for sessions without a multiplexer: which tabs are live,
@@ -198,7 +199,7 @@ func TestStopSessionTakesItOutOfTheRecord(t *testing.T) {
 	}
 	seedRunning(t, storage, map[string]session.RunningRecord{"s1": {Tabs: []string{session.MainTabID}}})
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	if err := app.StopSession("s1", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +313,7 @@ func TestGetInterruptedWorkHonoursTheSetting(t *testing.T) {
 			}
 			seedRunning(t, storage, map[string]session.RunningRecord{"s1": {Tabs: []string{session.MainTabID}, Multiplexer: "10 100"}})
 
-			app := &App{storage: storage, projectLocked: true}
+			app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 			work, err := app.GetInterruptedWork()
 			if err != nil {
 				t.Fatal(err)
@@ -337,7 +338,7 @@ func TestGetInterruptedWorkOffersNothingWithoutARecordOrTheLock(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	work, err := app.GetInterruptedWork()
 	if err != nil || len(work.Sessions) != 0 {
 		t.Fatalf("first launch offered %+v (%v)", work, err)
@@ -357,7 +358,7 @@ func TestDismissInterruptedWorkForgetsOnlyThoseSessions(t *testing.T) {
 		"a": {Tabs: []string{session.MainTabID}},
 		"b": {Tabs: []string{session.MainTabID}},
 	})
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	if err := app.DismissInterruptedWork([]string{"a"}, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -417,7 +418,7 @@ func TestReopenInterruptedSessionsDropsTheFailedOnes(t *testing.T) {
 	failingTmux(t)
 	storage := testRunningStorage(t)
 	seedRunning(t, storage, map[string]session.RunningRecord{"missing": {Tabs: []string{session.MainTabID}}})
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	results, err := app.ReopenInterruptedSessions([]string{"missing", "unrecorded"}, "")
 	if err != nil {
@@ -438,7 +439,7 @@ func TestReopenInterruptedSessionsDropsTheFailedOnes(t *testing.T) {
 
 func TestRestartReopenSettingRoundTrips(t *testing.T) {
 	storage := testRunningStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	info, err := app.GetSettings()
 	if err != nil {

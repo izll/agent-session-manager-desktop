@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // probeExecutor records what was asked of a server and answers success, so a
@@ -195,8 +195,9 @@ func TestTheLocalProbeAsksAboutTheWindowToo(t *testing.T) {
 	body := functionBody(t, readSourceFile(t, "terminal_ws_remote.go"),
 		"func (ts *TerminalServer) sessionAliveProbe")
 
+	// attach.Alive asks about the window; its own test checks that.
 	local := body[:strings.Index(body, "inst.ExecutorOn(serverID)")]
-	if !strings.Contains(local, "%s:%d") {
+	if !strings.Contains(local, "attach.Alive(ctx, attach.Local, tmuxSession, winIdx)") {
 		t.Error("the local branch asks only whether the session exists, so a tab " +
 			"whose window is gone attaches and the multiplexer prints its own error")
 	}

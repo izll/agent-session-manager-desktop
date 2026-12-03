@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func deleteFileTestApp(t *testing.T) (*App, *session.Instance) {
@@ -18,7 +19,7 @@ func deleteFileTestApp(t *testing.T) (*App, *session.Instance) {
 	if err := storage.AddInstance(inst); err != nil {
 		t.Fatal(err)
 	}
-	return &App{storage: storage, projectLocked: true}, inst
+	return &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}, inst
 }
 
 func TestDeleteSessionFileUndo(t *testing.T) {

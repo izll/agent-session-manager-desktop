@@ -1,4 +1,4 @@
-package main
+package statusweep
 
 import (
 	"hash/fnv"
@@ -6,7 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/view"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // What the sidebar knows about a tab, kept between sweeps.
@@ -39,10 +40,13 @@ type tabReading struct {
 	state    session.TabState
 	readAt   time.Time
 	activity session.SessionActivity
-	status   TabStatusInfo
+	status   view.TabStatusInfo
 }
 
-type tabReadings struct {
+// TabReadings keeps the last reading of every tab between sweeps. The zero
+// value is empty and ready; one must outlive the passes it serves, or every
+// tab is read in full every time.
+type TabReadings struct {
 	mu      sync.Mutex
 	entries map[string]tabReading
 	checked map[string]tabReading
@@ -70,7 +74,7 @@ func stillGood(read tabReading, state session.TabState, limit time.Duration, now
 }
 
 // usable returns the last reading of a tab if it can stand in for a new one.
-func (r *tabReadings) usable(key string, states map[int]session.TabState, windowIdx int, now time.Time) (tabReading, bool) {
+func (r *TabReadings) usable(key string, states map[int]session.TabState, windowIdx int, now time.Time) (tabReading, bool) {
 	state, known := states[windowIdx]
 	if !known {
 		return tabReading{}, false
@@ -86,7 +90,7 @@ func (r *tabReadings) usable(key string, states map[int]session.TabState, window
 
 // store keeps a reading. readAt is from before the reading began, and only a reading
 // that worked is kept: one that failed says nothing about the screen.
-func (r *tabReadings) store(key string, states map[int]session.TabState, windowIdx int, readAt time.Time, activity session.SessionActivity, valid bool, status TabStatusInfo) {
+func (r *TabReadings) store(key string, states map[int]session.TabState, windowIdx int, readAt time.Time, activity session.SessionActivity, valid bool, status view.TabStatusInfo) {
 	state, known := states[windowIdx]
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -102,7 +106,7 @@ func (r *tabReadings) store(key string, states map[int]session.TabState, windowI
 
 // conversationCheckDue says whether to look up which conversation a tab is on. Going to
 // another one inside the agent, as /resume does, draws on its screen.
-func (r *tabReadings) conversationCheckDue(key string, states map[int]session.TabState, windowIdx int, now time.Time) bool {
+func (r *TabReadings) conversationCheckDue(key string, states map[int]session.TabState, windowIdx int, now time.Time) bool {
 	state, known := states[windowIdx]
 	r.mu.Lock()
 	defer r.mu.Unlock()

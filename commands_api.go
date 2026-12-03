@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Frontend API for the saved-command library: the list, editing it, and

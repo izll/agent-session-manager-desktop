@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // isolatedTmuxServer points the app at a tmux server of this test's own.

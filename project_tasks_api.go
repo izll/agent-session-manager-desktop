@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // ProjectTasksScope addresses the active project's own task list in the task

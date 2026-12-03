@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"asmgr-desktop/remote/protocol"
+	"github.com/izll/agent-session-manager-desktop/remote/protocol"
 )
 
 // Talking to the helper once it is installed.

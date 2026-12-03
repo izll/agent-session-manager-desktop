@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestResumeSessionDisplayNameHandlesShortAndEmptyIDs(t *testing.T) {

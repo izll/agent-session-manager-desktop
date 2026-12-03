@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 
 	"github.com/google/uuid"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -144,8 +144,8 @@ func (a *App) readSessionFileAt(path string) (*PortableFileInfo, error) {
 	// Bind the validated bytes to the current project. Without this pin a stale
 	// import dialog opened in project A could finish after a switch and import
 	// its snapshot into project B.
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
 	projectID := a.storage.GetActiveProjectID()
 
 	f, err := os.Open(path)

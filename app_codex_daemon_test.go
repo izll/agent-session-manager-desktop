@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The notice reaches the frontend flat, with the window and the project: its

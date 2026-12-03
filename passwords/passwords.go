@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 
 	"github.com/google/uuid"
 	"github.com/zalando/go-keyring"

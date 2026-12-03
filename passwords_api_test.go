@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 
 	"github.com/zalando/go-keyring"
 )
@@ -17,7 +18,7 @@ import (
 func passwordTestApp(t *testing.T) *App {
 	t.Helper()
 	keyring.MockInit()
-	return &App{storage: guardedTestStorage(t), projectLocked: true, servers: newServerPool()}
+	return &App{storage: guardedTestStorage(t), projectGate: projectgate.Gate{Locked: true}, servers: newServerPool()}
 }
 
 // The whole point of the design: nothing the interface can call returns a secret.

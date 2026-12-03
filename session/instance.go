@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session/filters"
 	"github.com/google/uuid"
+	"github.com/izll/agent-session-manager-desktop/session/filters"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -2122,13 +2122,17 @@ func (i *Instance) killViewSessionsOn(ctx context.Context, serverID, sessionName
 		return
 	}
 	localPrefix := sessionName + "_gui_"
+	// The IDE plugin's mirrors (core/attach.IDEInfix; this package cannot import it).
+	// kill-session closes only the windows linked into no other session, so a tab open
+	// in the IDE would outlive the stop, its agent running on.
+	idePrefix := sessionName + "_ide_"
 	remotePrefix := remoteViewPrefix(sessionName)
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		name := strings.TrimSpace(line)
 		if name == "" {
 			continue
 		}
-		if strings.HasPrefix(name, localPrefix) || strings.HasPrefix(name, remotePrefix) {
+		if strings.HasPrefix(name, localPrefix) || strings.HasPrefix(name, idePrefix) || strings.HasPrefix(name, remotePrefix) {
 			_ = executor.Run(ctx, "kill-session", "-t", name)
 		}
 	}

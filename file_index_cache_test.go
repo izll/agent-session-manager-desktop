@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // clearFileIndexCache drops every entry so one test cannot see another's.

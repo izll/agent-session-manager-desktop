@@ -1,10 +1,10 @@
-package main
+package view
 
 import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The sidebar's activity ordering asks "where was I". UpdatedAt cannot answer
@@ -20,7 +20,7 @@ func TestActivityOrderPrefersObservedWork(t *testing.T) {
 	workedAllDay := &session.Instance{UpdatedAt: morning, LastActiveAt: busyAt}
 	startedLater := &session.Instance{UpdatedAt: recent}
 
-	if !lastActivityTime(workedAllDay).After(lastActivityTime(startedLater)) {
+	if !LastActivityTime(workedAllDay).After(LastActivityTime(startedLater)) {
 		t.Fatal("a session busy until 14:50 sorted below one merely started at 14:41")
 	}
 }
@@ -31,7 +31,7 @@ func TestActivityOrderPrefersObservedWork(t *testing.T) {
 func TestActivityOrderFallsBackToStartStop(t *testing.T) {
 	started := time.Date(2026, 9, 4, 10, 0, 0, 0, time.UTC)
 	inst := &session.Instance{UpdatedAt: started}
-	if got := lastActivityTime(inst); !got.Equal(started) {
+	if got := LastActivityTime(inst); !got.Equal(started) {
 		t.Fatalf("no fallback for an unobserved session: got %v want %v", got, started)
 	}
 }
@@ -43,7 +43,7 @@ func TestActivityOrderTakesTheLaterOfTheTwo(t *testing.T) {
 	oldWork := time.Date(2026, 9, 4, 9, 0, 0, 0, time.UTC)
 	restarted := time.Date(2026, 9, 4, 15, 0, 0, 0, time.UTC)
 	inst := &session.Instance{UpdatedAt: restarted, LastActiveAt: oldWork}
-	if got := lastActivityTime(inst); !got.Equal(restarted) {
+	if got := LastActivityTime(inst); !got.Equal(restarted) {
 		t.Fatalf("a restart older than the last observed work: got %v want %v", got, restarted)
 	}
 }
@@ -51,7 +51,40 @@ func TestActivityOrderTakesTheLaterOfTheTwo(t *testing.T) {
 // A never-recorded time must not be formatted: the zero time reads as year 1,
 // which sorts as the oldest thing on the list instead of as "unknown".
 func TestUnrecordedTimeIsSentAsEmpty(t *testing.T) {
-	if got := formatSessionTimestamp(time.Time{}); got != "" {
+	if got := FormatSessionTimestamp(time.Time{}); got != "" {
 		t.Fatalf("the zero time was sent as %q", got)
+	}
+}
+
+// A tab names its machine only when that machine differs from the session's
+// own; a local session's local tabs carry no names at all.
+func TestTabServerNamesOnlyForTabsElsewhere(t *testing.T) {
+	namer := ServerNamerFunc(func(id string) string { return "name-of-" + id })
+	inst := &session.Instance{ServerID: "a", FollowedWindows: []session.FollowedWindow{
+		{Index: 1, ServerID: ""},
+		{Index: 2, ServerID: "a"},
+		{Index: 3, ServerID: "b"},
+	}}
+	got := TabServerNames(inst, namer)
+	if len(got) != 1 || got[3] != "name-of-b" {
+		t.Fatalf("got %v, want only tab 3 named", got)
+	}
+	if names := TabServerNames(&session.Instance{}, namer); names != nil {
+		t.Fatalf("a session without tabs elsewhere got %v", names)
+	}
+}
+
+// The namer decides the session's own server name too, so a local session gets
+// whatever it says for "" — the desktop app says nothing.
+func TestSessionInfoNamesTheServerThroughTheNamer(t *testing.T) {
+	var asked []string
+	namer := ServerNamerFunc(func(id string) string { asked = append(asked, id); return "srv:" + id })
+	inst := &session.Instance{ID: "s", Name: "n", Path: t.TempDir(), ServerID: "x", Status: session.StatusStopped}
+	info := InstanceToSessionInfo(inst, namer)
+	if info.ID != "s" || info.ServerName != "srv:x" || info.Status != string(session.StatusStopped) {
+		t.Fatalf("info = %+v", info)
+	}
+	if len(asked) != 1 || asked[0] != "x" {
+		t.Fatalf("namer asked for %v", asked)
 	}
 }

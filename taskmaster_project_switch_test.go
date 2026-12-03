@@ -4,8 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/mcp"
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/mcp"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestSelectProjectDrainsTaskMasterProvidersAndReopensGate(t *testing.T) {
@@ -80,7 +81,7 @@ func TestSelectProjectDrainsTaskMasterProvidersAndReopensGate(t *testing.T) {
 		tabWorkingDirMu.Unlock()
 	})
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	if err := app.SelectProject(project.ID); err != nil {
 		t.Fatal(err)
 	}

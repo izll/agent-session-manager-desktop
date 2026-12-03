@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // The quick-jump list's own API, rather than a field on the settings save.

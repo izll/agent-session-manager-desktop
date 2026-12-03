@@ -1,9 +1,9 @@
-package main
+package statusweep
 
 import (
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // What the tab bar shows for a runner tab, and — the point of the three-way
@@ -45,8 +45,8 @@ func TestRunStateForDistinguishesFailureFromFinishing(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := runStateFor(c.command, c.stopped, c.pane); got != c.want {
-				t.Errorf("runStateFor(%q, %v, %+v) = %q, want %q",
+			if got := runState(c.command, c.stopped, c.pane); got != c.want {
+				t.Errorf("runState(%q, %v, %+v) = %q, want %q",
 					c.command, c.stopped, c.pane, got, c.want)
 			}
 		})

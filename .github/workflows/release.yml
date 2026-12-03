@@ -314,7 +314,7 @@ jobs:
           fi
           export PATH="$PATH:$(go env GOPATH)/bin"
           wails build -platform darwin/arm64 -clean \
-            -ldflags "-X main.Version=$VERSION -X asmgr-desktop/updater.ExpectedMacTeamID=$APPLE_TEAM_ID"
+            -ldflags "-X main.Version=$VERSION -X github.com/izll/agent-session-manager-desktop/updater.ExpectedMacTeamID=$APPLE_TEAM_ID"
 
       # Native build tags can change the Go surface seen by Wails. Validate the
       # bridge produced by this platform's build instead of relying only on the

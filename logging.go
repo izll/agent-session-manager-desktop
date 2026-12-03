@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"asmgr-desktop/dictation"
+	"github.com/izll/agent-session-manager-desktop/dictation"
 )
 
 // setupLogging wires the standard logger so that:

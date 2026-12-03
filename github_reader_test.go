@@ -13,7 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestParseGitHubRepo(t *testing.T) {
@@ -319,7 +320,7 @@ func TestOpenCountsFailureIsNotKept(t *testing.T) {
 // Where the two buttons are, and whether they count.
 func TestGitHubSettingsRoundTrip(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	oldMouse, oldShell := applyRuntimeMouseCopy, applyRuntimeTerminalShell
 	applyRuntimeMouseCopy = func(context.Context, bool) {}
 	applyRuntimeTerminalShell = func(string) {}

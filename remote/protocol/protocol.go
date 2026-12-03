@@ -12,7 +12,7 @@ package protocol
 import (
 	"encoding/json"
 
-	"asmgr-desktop/tokenusage"
+	"github.com/izll/agent-session-manager-desktop/tokenusage"
 )
 
 // Version is what the two ends must agree on.

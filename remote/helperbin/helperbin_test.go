@@ -12,7 +12,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"asmgr-desktop/remote/protocol"
+	"github.com/izll/agent-session-manager-desktop/remote/protocol"
 )
 
 func compress(t *testing.T, data []byte) []byte {

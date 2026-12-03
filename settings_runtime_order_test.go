@@ -1,8 +1,9 @@
 package main
 
 import (
-	"asmgr-desktop/session"
 	"context"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +14,7 @@ import (
 
 func TestSaveSettingsAppliesRuntimeOnlyAfterDurableCommit(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	settings := SettingsInfo{
 		TerminalCopyMode:  "select",
 		TerminalShell:     "new-shell",
@@ -104,7 +105,7 @@ func TestReadOnlyProjectDoesNotRewriteSharedTmuxBindings(t *testing.T) {
 	if err := storage.SaveSettings(&session.Settings{TerminalCopyMode: "select"}); err != nil {
 		t.Fatal(err)
 	}
-	app := &App{storage: storage, projectLocked: false}
+	app := &App{storage: storage}
 
 	oldMouse, oldShell := applyRuntimeMouseCopy, applyRuntimeTerminalShell
 	taskMasterMu.Lock()
@@ -129,7 +130,7 @@ func TestReadOnlyProjectDoesNotRewriteSharedTmuxBindings(t *testing.T) {
 // Start-up applies the runtime settings after claiming the project lock.
 //
 // The mouse-copy half of applyActiveProjectRuntimeSettings is gated on
-// a.projectLocked: tmux key tables are server-wide, so only the lock owner may
+// a.projectGate.Locked: tmux key tables are server-wide, so only the lock owner may
 // rewrite them. Called before the claim, that gate is always shut and the
 // setting silently never applies — a binding left by an earlier run stays in
 // force, and a fresh install keeps copy-on-select on for someone who never
@@ -146,7 +147,7 @@ func TestStartupAppliesRuntimeSettingsAfterClaimingTheLock(t *testing.T) {
 		startup = startup[:end]
 	}
 
-	claim := strings.Index(startup, "a.projectLocked = true")
+	claim := strings.Index(startup, "bootstrap.ClaimProject(a.storage, &a.projectGate)")
 	apply := strings.Index(startup, "a.applyActiveProjectRuntimeSettings()")
 
 	if claim < 0 {

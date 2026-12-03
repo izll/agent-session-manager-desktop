@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"asmgr-desktop/tokenusage"
+	"github.com/izll/agent-session-manager-desktop/tokenusage"
 )
 
 // Source is where a machine's logs are read: this computer's files, or a server

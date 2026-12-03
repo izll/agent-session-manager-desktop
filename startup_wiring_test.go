@@ -14,7 +14,9 @@ import (
 // with passing tests either side of the gap.
 //
 // Reading the source is crude, but it checks the one thing a unit test of
-// EnsureToolPath cannot: that somebody calls it.
+// EnsureToolPath cannot: that somebody calls it. The call itself is in
+// core/bootstrap.Init, whose own test pins it there; this pins that startup
+// runs Init.
 func TestStartupCallsEnsureToolPath(t *testing.T) {
 	src, err := os.ReadFile("app.go")
 	if err != nil {
@@ -26,7 +28,7 @@ func TestStartupCallsEnsureToolPath(t *testing.T) {
 	if body == nil {
 		t.Fatal("could not find startup() in app.go")
 	}
-	if !regexp.MustCompile(`session\.EnsureToolPath\(\)`).Match(body) {
-		t.Fatal("startup() does not call session.EnsureToolPath(); a GUI launch on macOS will not find tmux or the agents")
+	if !regexp.MustCompile(`bootstrap\.Init\(`).Match(body) {
+		t.Fatal("startup() does not run bootstrap.Init, which repairs PATH; a GUI launch on macOS will not find tmux or the agents")
 	}
 }

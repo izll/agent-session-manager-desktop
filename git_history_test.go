@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestGitWailsAPIsRejectPathsOutsideSessionSnapshot(t *testing.T) {

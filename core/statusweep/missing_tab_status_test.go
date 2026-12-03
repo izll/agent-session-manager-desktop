@@ -1,11 +1,11 @@
-package main
+package statusweep
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 type refusingExecutor struct{}

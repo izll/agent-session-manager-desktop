@@ -1,6 +1,6 @@
 package main
 
-import "asmgr-desktop/session"
+import "github.com/izll/agent-session-manager-desktop/session"
 
 // A tab's pane in tmux copy mode shows a still picture while its agent goes on
 // working. The terminal asks about the tab it shows, to say so and to offer a way out.

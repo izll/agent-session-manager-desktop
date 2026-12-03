@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"asmgr-desktop/mobile"
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/mobile"
+	"github.com/izll/agent-session-manager-desktop/session"
 
 	"github.com/skip2/go-qrcode"
 )
@@ -82,9 +82,9 @@ func (a *App) SetMobileAccess(enabled bool, port int) (MobileStatus, error) {
 // mobileOwnerCheck refuses a window that does not own the project, naming the one
 // that does.
 func (a *App) mobileOwnerCheck() error {
-	a.projectMu.RLock()
-	owner, pid := a.projectLocked, a.otherInstancePID
-	a.projectMu.RUnlock()
+	a.projectGate.Mu.RLock()
+	owner, pid := a.projectGate.Locked, a.projectGate.OtherInstancePID
+	a.projectGate.Mu.RUnlock()
 	if owner {
 		return nil
 	}
@@ -139,9 +139,9 @@ func (a *App) startMobileServer(port int) error {
 }
 
 // reconcileMobileWithProject serves or stops as owning the project and its setting
-// say. Called with projectMu held, or before anything else can take it.
+// say. Called with projectGate.Mu held, or before anything else can take it.
 func (a *App) reconcileMobileWithProject() {
-	if !a.projectLocked {
+	if !a.projectGate.Locked || a.mobileOff {
 		a.stopMobile()
 		return
 	}
@@ -161,9 +161,9 @@ func (a *App) reconcileMobileWithProject() {
 
 // startMobileIfEnabled brings back what was on when the app was last closed.
 func (a *App) startMobileIfEnabled() {
-	a.projectMu.RLock()
-	defer a.projectMu.RUnlock()
-	if a.projectLocked {
+	a.projectGate.Mu.RLock()
+	defer a.projectGate.Mu.RUnlock()
+	if a.projectGate.Locked {
 		a.reconcileMobileWithProject()
 	}
 }

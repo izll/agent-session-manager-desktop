@@ -1,8 +1,9 @@
 package main
 
 import (
-	"asmgr-desktop/session"
 	"context"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 	"testing"
 )
 
@@ -11,7 +12,7 @@ import (
 // read back, and it takes effect on the next start without a restart.
 func TestCodexDaemonSettingDefaultsOffAndApplies(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	oldMouse, oldShell := applyRuntimeMouseCopy, applyRuntimeTerminalShell
 	applyRuntimeMouseCopy = func(context.Context, bool) {}

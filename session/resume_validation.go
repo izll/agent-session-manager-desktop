@@ -18,7 +18,7 @@ import (
 //
 // This matters because a resume ID is not always typed by the user — it is
 // also harvested from /proc/<pid>/cmdline of the process running inside an
-// agent's tmux pane (getClaudeSessionIDFromTmux*). A compromised/hostile
+// agent's tmux pane (statusweep.ClaudeConversationID). A compromised/hostile
 // agent could spawn a child with a crafted --session-id, and that string
 // would later be concatenated into a `tmux respawn-pane ... <cmd>` shell
 // string. Rejecting anything that isn't this safe shape closes that

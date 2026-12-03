@@ -6,12 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestExportSessionsRejectsStaleProjectBeforeOpeningDialog(t *testing.T) {
 	storage := guardedTestStorage(t)
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 
 	if _, err := app.ExportSessions(nil, "stale-project"); err == nil || !strings.Contains(err.Error(), "active project changed") {
 		t.Fatalf("stale export error = %v, want active-project refusal", err)
@@ -39,7 +40,7 @@ func TestPortableImportUsesValidatedServerSnapshotToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	app := &App{storage: storage, projectLocked: true}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}}
 	info, err := app.readSessionFileAt(path)
 	if err != nil {
 		t.Fatal(err)

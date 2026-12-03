@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Getting a phone to the app, step by step: Tailscale installed, logged in, mobile

@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/izll/agent-session-manager-desktop/core/statusweep"
 )
 
 const (
@@ -25,14 +27,8 @@ const (
 	activityStatsMaxRecords = 100000
 )
 
-type activityObservation struct {
-	SessionID   string
-	SessionName string
-	WindowIdx   int
-	TabName     string
-	Agent       string
-	Activity    string
-}
+// activityObservation is what one agent tab was doing in a sidebar sweep.
+type activityObservation = statusweep.Observation
 
 type activityStatsRecord struct {
 	Date            string `json:"date"`

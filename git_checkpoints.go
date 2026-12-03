@@ -18,7 +18,7 @@ import (
 	"time"
 	"unicode"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Checkpoints: a snapshot of a working tree, taken before an agent is let

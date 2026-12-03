@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/remote/protocol"
-	"asmgr-desktop/tokenusage"
+	"github.com/izll/agent-session-manager-desktop/remote/protocol"
+	"github.com/izll/agent-session-manager-desktop/tokenusage"
 )
 
 // The helper runs commands through a login shell, because that is the only way

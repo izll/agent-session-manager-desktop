@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Saved commands run "in the background" have no tab. The app keeps track of them

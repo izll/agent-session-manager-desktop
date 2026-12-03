@@ -3,7 +3,7 @@ package whatsnew
 import (
 	"sort"
 
-	"asmgr-desktop/updater"
+	"github.com/izll/agent-session-manager-desktop/updater"
 )
 
 // Launch says what the app should do about release notes as it starts.

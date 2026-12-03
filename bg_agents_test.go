@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func TestBoundedBackgroundAgentOutputKeepsNewestLogTail(t *testing.T) {
@@ -35,7 +36,7 @@ func TestStopBackgroundAgentTimesOutHungCLI(t *testing.T) {
 	backgroundAgentCommand = func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
 		return session.CommandContext(ctx, "sh", "-c", "sleep 30")
 	}
-	app := &App{storage: guardedTestStorage(t), projectLocked: true}
+	app := &App{storage: guardedTestStorage(t), projectGate: projectgate.Gate{Locked: true}}
 
 	started := time.Now()
 	err := app.StopBackgroundAgent("abcdef", "")

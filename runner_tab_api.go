@@ -5,7 +5,7 @@ import (
 	"log"
 	"strings"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 // Frontend API for runner tabs: a tab that is the home of one build or

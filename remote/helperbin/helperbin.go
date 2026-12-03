@@ -18,7 +18,7 @@ import (
 	"io"
 	"io/fs"
 
-	"asmgr-desktop/remote/protocol"
+	"github.com/izll/agent-session-manager-desktop/remote/protocol"
 )
 
 // Architectures are the servers a release can set up.

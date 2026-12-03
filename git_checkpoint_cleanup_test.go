@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/session"
 )
 
 func checkpointIDs(checkpoints []Checkpoint) []string {

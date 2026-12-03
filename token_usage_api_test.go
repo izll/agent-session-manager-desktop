@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"asmgr-desktop/session"
-	"asmgr-desktop/tokenusage"
-	"asmgr-desktop/tokenusage/store"
+	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/session"
+	"github.com/izll/agent-session-manager-desktop/tokenusage"
+	"github.com/izll/agent-session-manager-desktop/tokenusage/store"
 )
 
 const usageConversation = "aaaaaaaa-0000-0000-0000-000000000001"
@@ -28,7 +29,7 @@ func tokenUsageTestApp(t *testing.T) (*App, string) {
 	}
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
-	app := &App{storage: storage, projectLocked: true, servers: newServerPool()}
+	app := &App{storage: storage, projectGate: projectgate.Gate{Locked: true}, servers: newServerPool()}
 	t.Cleanup(app.stopTokenUsage)
 	return app, home
 }
@@ -768,8 +769,8 @@ func TestAContinuationStaysWithTheTabItLeft(t *testing.T) {
 	file.Close()
 
 	childPath := filepath.Join(home, ".claude", "projects", "-work", child+".jsonl")
-	line := (`{"type":"agent-name","agentName":"legacy-form"}`+"\n"+
-		`{"type":"assistant","sessionKind":"bg","requestId":"r9","timestamp":"2026-10-21T10:00:00Z","cwd":"/work/erp","message":{"id":"m9","model":"m","usage":{"input_tokens":1,"output_tokens":5}}}`+"\n")
+	line := (`{"type":"agent-name","agentName":"legacy-form"}` + "\n" +
+		`{"type":"assistant","sessionKind":"bg","requestId":"r9","timestamp":"2026-10-21T10:00:00Z","cwd":"/work/erp","message":{"id":"m9","model":"m","usage":{"input_tokens":1,"output_tokens":5}}}` + "\n")
 	if err := os.WriteFile(childPath, []byte(line), 0o644); err != nil {
 		t.Fatal(err)
 	}

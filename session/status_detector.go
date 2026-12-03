@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"asmgr-desktop/session/filters"
+	"github.com/izll/agent-session-manager-desktop/session/filters"
 )
 
 // busyGracePeriod is the duration to keep reporting Busy after the last

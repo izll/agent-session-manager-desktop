@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"asmgr-desktop/remote/protocol"
+	"github.com/izll/agent-session-manager-desktop/remote/protocol"
 )
 
 // The version line is what the installer reads to decide whether to upload two

@@ -143,7 +143,7 @@ func (a *App) ListOnlineSchemes() ([]OnlineSchemeInfo, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "asmgr-desktop/"+Version)
+	req.Header.Set("User-Agent", "github.com/izll/agent-session-manager-desktop/"+Version)
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -209,7 +209,7 @@ func (a *App) FetchOnlineSchemes(files []string) ([]ImportedScheme, error) {
 		if err != nil {
 			continue
 		}
-		req.Header.Set("User-Agent", "asmgr-desktop/"+Version)
+		req.Header.Set("User-Agent", "github.com/izll/agent-session-manager-desktop/"+Version)
 		resp, err := client.Do(req)
 		if err != nil {
 			continue

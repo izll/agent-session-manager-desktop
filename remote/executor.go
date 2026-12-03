@@ -1,9 +1,9 @@
 package remote
 
 import (
-	"asmgr-desktop/remote/protocol"
 	"context"
 	"fmt"
+	"github.com/izll/agent-session-manager-desktop/remote/protocol"
 	"strings"
 )
 

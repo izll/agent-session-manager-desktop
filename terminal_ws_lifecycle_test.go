@@ -77,9 +77,15 @@ func TestMirrorCleanupUsesHandlerLifecycleContext(t *testing.T) {
 		t.Fatal("mirror cleanup can outlive TerminalServer.Stop through context.Background")
 	}
 
+	// Three exits release the mirror here; the fourth, the grouped fallback,
+	// is in core/attach's BuildMirror, which runs under the handlerCtx it is
+	// given (TestBuildMirrorKeepsOnlyTheLinkedWindow there checks).
 	current := `terminalTmuxRun(handlerCtx, "kill-session", "-t", linkedName)`
-	if got := strings.Count(string(source), current); got < 4 {
-		t.Fatalf("handler-scoped mirror cleanup count = %d, want at least 4", got)
+	if got := strings.Count(string(source), current); got < 3 {
+		t.Fatalf("handler-scoped mirror cleanup count = %d, want at least 3", got)
+	}
+	if !strings.Contains(string(source), "plan.BuildMirror(handlerCtx, attach.Local)") {
+		t.Fatal("the mirror is no longer built under the handler's context")
 	}
 }
 
