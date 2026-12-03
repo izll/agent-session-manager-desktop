@@ -91,7 +91,7 @@ for (let at = 0; at < block.from; at++) {
 const returnToLine = Math.max(1, blockLine);
 
 // Apply the revert for real.
-const patch = buildBlockPatch('f.txt', null, lines.map((l) => ({
+const patch = buildBlockPatch('f.txt', lines.map((l) => ({
   type: l.type,
   text: ['add', 'remove', 'context'].includes(l.type) ? l.text.slice(1) : l.text,
 })), oldStart, newStart, block.from, block.to);

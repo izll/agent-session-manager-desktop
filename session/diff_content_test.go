@@ -50,7 +50,7 @@ func TestTheSidesOfAChange(t *testing.T) {
 	}
 }
 
-// The window's list misses these two; the plugin is promised them.
+// What the window shows and the plugin is promised.
 func TestUncommittedChangesHaveTheDeletedAndTheRenamed(t *testing.T) {
 	repo := newDiffRepo(t)
 	writeFile(t, repo, "gone.txt", "was here\n")
@@ -64,7 +64,7 @@ func TestUncommittedChangesHaveTheDeletedAndTheRenamed(t *testing.T) {
 	if err := os.Rename(filepath.Join(repo, "old.txt"), filepath.Join(repo, "new.txt")); err != nil {
 		t.Fatal(err)
 	}
-	files, err := (&Instance{Path: repo}).UncommittedChanges()
+	files, err := (&Instance{Path: repo}).GetFullDiffFileList()
 	got := map[string]string{}
 	for _, f := range files {
 		got[f.Path] = f.Status + " " + f.OldPath

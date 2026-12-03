@@ -958,7 +958,6 @@
     const { oldStart, newStart } = parseHunkHeader(hunk.header);
     const patch = buildBlockPatch(
       selectedFile.path,
-      selectedFile.oldPath || null,
       // parseDiff keeps each line's leading +/-/space; the patch builder adds
       // its own marker, so the original has to come off or every line would
       // carry two.

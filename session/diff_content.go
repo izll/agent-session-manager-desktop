@@ -26,23 +26,6 @@ type DiffSides struct {
 	Binary                    bool
 }
 
-// UncommittedChanges lists the files that differ from HEAD, the deleted and renamed
-// ones included.
-//
-// GetFullDiffFileList, which the window shows, has neither: it compares with the
-// private index, and the "add -N ." that puts new files into that index takes deleted
-// ones out of it. Naming HEAD compares with what was committed instead. A repository
-// without a commit has no HEAD to name, and nothing to delete or rename either.
-func (i *Instance) UncommittedChanges() ([]DiffFileSummary, error) {
-	head, cancel := GitCommandTimed("-C", i.gitDir(), "rev-parse", "--verify", "--quiet", "HEAD")
-	defer cancel()
-	out, err := head.Output()
-	if err != nil {
-		return i.diffFileSummaries("")
-	}
-	return i.diffFileSummaries(strings.TrimSpace(string(out)))
-}
-
 // UncommittedSides reads both sides of one file of the uncommitted diff. rel is as
 // that diff names files, so the instance has to be rooted (BrowseRoot) where git's
 // own paths start: the top of the work tree.
@@ -167,7 +150,7 @@ func (i *Instance) committedSide(rel string) (content []byte, exists bool, err e
 
 // renamedSide reads the file rel was before it was renamed, if it was.
 func (i *Instance) renamedSide(rel string) (content []byte, exists bool, err error) {
-	files, err := i.UncommittedChanges()
+	files, err := i.GetFullDiffFileList()
 	if err != nil {
 		return nil, false, err
 	}

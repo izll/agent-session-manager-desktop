@@ -87,7 +87,7 @@ const numbered = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).joi
   const runs = blocks(hunk.lines);
   assert.equal(runs.length, 2, 'the file should hold two separate changes');
 
-  const patch = buildBlockPatch('f.txt', null, hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
+  const patch = buildBlockPatch('f.txt', hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
   assert.ok(patch, 'a block with changes must produce a patch');
 
   // The real test: git accepts it.
@@ -109,7 +109,7 @@ const numbered = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).joi
 
   const hunk = wholeFileHunk(repo);
   const runs = blocks(hunk.lines);
-  const patch = buildBlockPatch('f.txt', null, hunk.lines, hunk.oldStart, hunk.newStart, runs[1].from, runs[1].to);
+  const patch = buildBlockPatch('f.txt', hunk.lines, hunk.oldStart, hunk.newStart, runs[1].from, runs[1].to);
   execFileSync('git', ['-C', repo, 'apply', '--reverse', '-'], { input: patch });
 
   const after = readFileSync(join(repo, 'f.txt'), 'utf8');
@@ -125,7 +125,7 @@ const numbered = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).joi
 
   const hunk = wholeFileHunk(repo);
   const runs = blocks(hunk.lines);
-  const patch = buildBlockPatch('f.txt', null, hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
+  const patch = buildBlockPatch('f.txt', hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
   execFileSync('git', ['-C', repo, 'apply', '--reverse', '-'], { input: patch });
 
   assert.equal(readFileSync(join(repo, 'f.txt'), 'utf8'), numbered(10), 'the insertion should be gone');
@@ -138,7 +138,7 @@ const numbered = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).joi
 
   const hunk = wholeFileHunk(repo);
   const runs = blocks(hunk.lines);
-  const patch = buildBlockPatch('f.txt', null, hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
+  const patch = buildBlockPatch('f.txt', hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
   execFileSync('git', ['-C', repo, 'apply', '--reverse', '-'], { input: patch });
 
   assert.equal(readFileSync(join(repo, 'f.txt'), 'utf8'), numbered(10), 'the deleted lines should be back');
@@ -151,7 +151,7 @@ const numbered = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).joi
 
   const hunk = wholeFileHunk(repo);
   const runs = blocks(hunk.lines);
-  const patch = buildBlockPatch('f.txt', null, hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
+  const patch = buildBlockPatch('f.txt', hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
   execFileSync('git', ['-C', repo, 'apply', '--reverse', '-'], { input: patch });
 
   assert.equal(readFileSync(join(repo, 'f.txt'), 'utf8'), numbered(10), 'a change at the top must revert');
@@ -164,7 +164,7 @@ const numbered = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).joi
 
   const hunk = wholeFileHunk(repo);
   const runs = blocks(hunk.lines);
-  const patch = buildBlockPatch('f.txt', null, hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
+  const patch = buildBlockPatch('f.txt', hunk.lines, hunk.oldStart, hunk.newStart, runs[0].from, runs[0].to);
   execFileSync('git', ['-C', repo, 'apply', '--reverse', '-'], { input: patch });
 
   assert.equal(readFileSync(join(repo, 'f.txt'), 'utf8'), numbered(10), 'a change at the bottom must revert');
@@ -184,7 +184,7 @@ const numbered = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).joi
   const runs = blocks(hunk.lines);
   assert.equal(runs.length, 3, 'three changes, one context line apart');
 
-  const patch = buildBlockPatch('f.txt', null, hunk.lines, hunk.oldStart, hunk.newStart, runs[1].from, runs[1].to);
+  const patch = buildBlockPatch('f.txt', hunk.lines, hunk.oldStart, hunk.newStart, runs[1].from, runs[1].to);
   execFileSync('git', ['-C', repo, 'apply', '--reverse', '-'], { input: patch });
 
   const after = readFileSync(join(repo, 'f.txt'), 'utf8');
@@ -201,27 +201,26 @@ const numbered = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).joi
     { type: 'context', text: 'b' },
   ];
   assert.equal(
-    buildBlockPatch('f.txt', null, lines, 1, 1, 0, 1),
+    buildBlockPatch('f.txt', lines, 1, 1, 0, 1),
     null,
     'a range with no change must produce no patch',
   );
-  assert.equal(buildBlockPatch('f.txt', null, lines, 1, 1, 5, 9), null, 'an out-of-range block is not a patch');
+  assert.equal(buildBlockPatch('f.txt', lines, 1, 1, 5, 9), null, 'an out-of-range block is not a patch');
 }
 
-// A renamed file needs its old name on the a/ side, or the patch cannot be
-// located in the working tree.
+// A block of a renamed file is undone where the file is now: with the old name on the
+// a/ side git moved the file back as well.
 {
   const patch = buildBlockPatch(
     'new/name.txt',
-    'old/name.txt',
     [{ type: 'remove', text: 'x' }, { type: 'add', text: 'y' }],
     1,
     1,
     0,
     1,
   );
-  assert.match(patch, /--- a\/old\/name\.txt/, 'the old name belongs on the a/ side');
-  assert.match(patch, /\+\+\+ b\/new\/name\.txt/, 'the new name on the b/ side');
+  assert.match(patch, /--- a\/new\/name\.txt/);
+  assert.match(patch, /\+\+\+ b\/new\/name\.txt/);
 }
 
 console.log('blockPatch: ok');
@@ -264,7 +263,7 @@ console.log('blockPatch: ok');
   const runs = blocks(lines);
   const last = runs[runs.length - 1];
 
-  const patch = buildBlockPatch('f.txt', null, lines, Number(header[1]), Number(header[2]), last.from, last.to);
+  const patch = buildBlockPatch('f.txt', lines, Number(header[1]), Number(header[2]), last.from, last.to);
   assert.ok(patch, 'a block at the end of the file must still produce a patch');
   assert.doesNotMatch(
     patch,

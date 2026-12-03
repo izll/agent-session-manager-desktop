@@ -168,7 +168,13 @@ func BuildHunkPatch(file DiffFile, hunkIndex int) (string, error) {
 	if body != "" && !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
-	return file.Header + h.Header + "\n" + body, nil
+	header := file.Header
+	if file.Status == "renamed" {
+		// One change undone is not the move undone: without the rename the patch is
+		// about the file where it is now.
+		header = fmt.Sprintf("diff --git a/%[1]s b/%[1]s\n--- a/%[1]s\n+++ b/%[1]s\n", file.Path)
+	}
+	return header + h.Header + "\n" + body, nil
 }
 
 // RevertHunk undoes a single hunk in the working tree by reverse-applying it.
@@ -205,8 +211,9 @@ func (i *Instance) RevertHunk(patch string) error {
 
 // RevertFile discards all pending changes to one file.
 //
-// Untracked files are deleted, because there is no committed version to
-// restore; everything else is restored from baseRef (or HEAD).
+// A file with a committed version — at baseRef, or HEAD — is restored from it,
+// wherever it went. One that never had any is deleted, unless it was moved: then
+// it goes back to where it was.
 func (i *Instance) RevertFile(path string, baseRef string) error {
 	if !i.isGitRepo() {
 		return fmt.Errorf("not a git repository")
@@ -217,7 +224,25 @@ func (i *Instance) RevertFile(path string, baseRef string) error {
 	if err := validateBaseCommitRef(baseRef); err != nil {
 		return err
 	}
+	ref := baseRef
+	if ref == "" {
+		ref = "HEAD"
+	}
+	if i.committedAt(ref, path) {
+		return i.restoreFile(ref, path)
+	}
 
+	// The old file first: the new one, deleted before that failed, would be the
+	// only copy.
+	movedFrom, err := i.movedFrom(baseRef, path)
+	if err != nil {
+		return fmt.Errorf("could not tell whether %s was moved: %w", path, err)
+	}
+	if movedFrom != "" {
+		if err := i.restoreFile(ref, movedFrom); err != nil {
+			return err
+		}
+	}
 	if i.isUntracked(path) {
 		// All git queries above run in gitDir(), which is BrowseRoot for a
 		// tab-specific working directory. Delete from that exact same root too;
@@ -228,20 +253,52 @@ func (i *Instance) RevertFile(path string, baseRef string) error {
 		}
 		return nil
 	}
-
-	ref := baseRef
-	if ref == "" {
-		ref = "HEAD"
+	if movedFrom == "" {
+		// Staged as new: git says it has no version to go back to.
+		return i.restoreFile(ref, path)
 	}
+	cmd, cancel := GitCommandTimed("-C", i.gitDir(), "rm", "-f", "-q", "--", path)
+	defer cancel()
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("could not delete %s: %s", path, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// restoreFile puts back the version of path that ref has.
+func (i *Instance) restoreFile(ref, path string) error {
 	// checkout does not support --end-of-options on all Git versions. The ref
 	// is nevertheless safe because validateBaseCommitRef only admits a hash
-	// (or the literal HEAD selected above), and -- still protects the path.
+	// (or the literal HEAD), and -- still protects the path.
 	cmd, cancel := GitCommandTimed("-C", i.gitDir(), "checkout", ref, "--", path)
 	defer cancel()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("could not restore %s: %s", path, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// committedAt reports whether ref has a version of path. The index does not say:
+// git rm takes a file out of it that can be restored all the same.
+func (i *Instance) committedAt(ref, path string) bool {
+	cmd, cancel := GitCommandTimed("-C", i.gitDir(), "cat-file", "-e", ref+":./"+filepath.ToSlash(filepath.Clean(filepath.FromSlash(path))))
+	defer cancel()
+	return cmd.Run() == nil
+}
+
+// movedFrom is where the diff against baseRef says path was before; "" if it was
+// not moved.
+func (i *Instance) movedFrom(baseRef, path string) (string, error) {
+	files, err := i.diffFileSummaries(baseRef)
+	if err != nil {
+		return "", err
+	}
+	for _, f := range files {
+		if f.Path == path && f.Status == "renamed" {
+			return f.OldPath, nil
+		}
+	}
+	return "", nil
 }
 
 // validateRepoPath rejects paths that would escape the repository. The path
@@ -323,6 +380,7 @@ func (i *Instance) diffFileSummaries(baseRef string) ([]DiffFileSummary, error) 
 		return nil, err
 	}
 	defer cleanup()
+	baseRef = i.diffBase(baseRef)
 
 	args := []string{"-C", i.gitDir(), "--no-pager", "diff", "--numstat", "-z", "--find-renames"}
 	if baseRef != "" {
@@ -479,6 +537,25 @@ func (i *Instance) diffForFile(baseRef, path string, contextLines int) (*DiffFil
 	}
 	defer cleanup()
 
+	file, err := i.diffOfPaths(gitEnv, i.diffBase(baseRef), contextLines, path)
+	if err != nil || file == nil || file.Status != "added" {
+		return file, err
+	}
+	// Asked about one path, git cannot see that it came from another.
+	from, err := i.movedFrom(baseRef, path)
+	if err != nil || from == "" {
+		return file, nil
+	}
+	moved, err := i.diffOfPaths(gitEnv, i.diffBase(baseRef), contextLines, path, from)
+	if err != nil || moved == nil {
+		return file, nil
+	}
+	return moved, nil
+}
+
+// diffOfPaths is the diff of the first path, the others being where it may have come
+// from; nil when it has none.
+func (i *Instance) diffOfPaths(gitEnv []string, baseRef string, contextLines int, paths ...string) (*DiffFile, error) {
 	args := []string{"-C", i.gitDir(), "--no-pager", "diff", "--find-renames"}
 	if contextLines > 0 {
 		// Whole-file view: the unchanged lines around each change come from git
@@ -491,23 +568,25 @@ func (i *Instance) diffForFile(baseRef, path string, contextLines int) (*DiffFil
 		args = append(args, "--end-of-options", baseRef)
 	}
 	// "--" keeps a path that looks like a revision from being read as one.
-	args = append(args, "--", path)
+	args = append(append(args, "--"), paths...)
 
 	cmd, cancel := GitCommandTimed(args...)
 	defer cancel()
 	cmd.Env = gitEnv
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("git diff failed for %s: %w", path, err)
+		return nil, fmt.Errorf("git diff failed for %s: %w", paths[0], err)
 	}
 
 	parsed := ParseDiffFiles(string(out))
-	if len(parsed) == 0 {
-		// The file was listed but has no diff now: it changed back, or was
-		// reverted between listing and opening. An empty result is honest.
-		return nil, nil
+	for idx := range parsed {
+		if len(paths) == 1 || parsed[idx].Path == paths[0] {
+			return &parsed[idx], nil
+		}
 	}
-	return &parsed[0], nil
+	// The file was listed but has no diff now: it changed back, or was
+	// reverted between listing and opening. An empty result is honest.
+	return nil, nil
 }
 
 // BaseCommitSHA is produced by `git rev-parse HEAD`, so only an object hash is

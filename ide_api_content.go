@@ -26,7 +26,7 @@ func (b *ideBackend) Changes(project, id string, index int) (out ideapi.Changes,
 		if err != nil {
 			return err
 		}
-		files, err := inst.UncommittedChanges()
+		files, err := inst.GetFullDiffFileList()
 		if err != nil {
 			return err
 		}

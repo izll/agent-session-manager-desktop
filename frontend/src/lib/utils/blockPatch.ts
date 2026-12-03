@@ -37,7 +37,6 @@ const CONTEXT = 3;
  */
 export function buildBlockPatch(
   filePath: string,
-  oldPath: string | null,
   lines: PatchLine[],
   oldStart: number,
   newStart: number,
@@ -120,12 +119,12 @@ export function buildBlockPatch(
   const marker = (line: PatchLine) =>
     line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' ';
 
-  // The a/ and b/ prefixes are what `git apply` expects, and a renamed file
-  // needs its old name on the a/ side or the patch will not locate it.
-  const a = oldPath || filePath;
+  // The a/ and b/ prefixes are what `git apply` expects. A renamed file is named
+  // by where it is now on both sides: given its old name on the a/ side, git
+  // moves it back there, and undoing a block is not undoing the move.
   return [
-    `diff --git a/${a} b/${filePath}`,
-    `--- a/${a}`,
+    `diff --git a/${filePath} b/${filePath}`,
+    `--- a/${filePath}`,
     `+++ b/${filePath}`,
     `@@ -${oldFrom},${oldCount} +${newFrom},${newCount} @@`,
     ...all.map((line) => `${marker(line)}${line.text}`),

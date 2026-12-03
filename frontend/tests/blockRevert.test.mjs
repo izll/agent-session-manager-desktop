@@ -91,7 +91,7 @@ function scenario(name, original, edited, blockIndex, expect) {
   const block = runs[blockIndex];
   const range = hunkRange(paired, block.from, block.to);
   const { oldStart, newStart } = parseHunkHeader(header);
-  const patch = buildBlockPatch('f.txt', null, stripped, oldStart, newStart, range.from, range.to);
+  const patch = buildBlockPatch('f.txt', stripped, oldStart, newStart, range.from, range.to);
 
   try {
     execFileSync('git', ['-C', repo, 'apply', '--reverse', '-'], { input: patch, stdio: ['pipe', 'pipe', 'pipe'] });

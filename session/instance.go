@@ -4770,6 +4770,26 @@ func (i *Instance) diffIndexEnv() ([]string, func(), error) {
 	return gitEnv, cleanup, nil
 }
 
+// diffBase is what the diff compares with: baseRef, or the last commit for the
+// uncommitted changes.
+//
+// Not the private index, as git would by itself: the "add -N ." that puts new files
+// into it takes the deleted ones out, so there was nothing left to show them missing
+// from, nor to show a moved file came from. A repository without a commit has no HEAD,
+// and nothing deleted or moved either.
+func (i *Instance) diffBase(baseRef string) string {
+	if baseRef != "" {
+		return baseRef
+	}
+	head, cancel := GitCommandTimed("-C", i.gitDir(), "rev-parse", "--verify", "--quiet", "HEAD")
+	defer cancel()
+	out, err := head.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
 func (i *Instance) getDiff(baseRef string) *DiffStats {
 	stats := &DiffStats{}
 	if err := validateBaseCommitRef(baseRef); err != nil {
@@ -4785,7 +4805,7 @@ func (i *Instance) getDiff(baseRef string) *DiffStats {
 	defer cleanup()
 
 	args := []string{"-C", i.gitDir(), "--no-pager", "diff"}
-	if baseRef != "" {
+	if baseRef = i.diffBase(baseRef); baseRef != "" {
 		args = append(args, "--end-of-options", baseRef)
 	}
 
