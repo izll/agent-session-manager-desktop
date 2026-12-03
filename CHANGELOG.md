@@ -6,6 +6,30 @@ Entries describe what changed for someone using the app. Internal refactoring,
 test and CI work is left out unless it changed behaviour. Dates are release
 dates; the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## 1.1.34 — 2026-12-03
+
+### Added
+
+- **The sessions, for an IDE.** The app serves a local interface an IDE plugin can use:
+  the open project's sessions and what they are doing, their terminals, starting and
+  stopping them, notes, changes and usage. Only this computer can reach it, and only with
+  a token made anew at every start, kept in a file only you can read. What is changed from
+  an IDE shows in the window at once.
+- **Serving an IDE without the window.** `asmgr-desktop --serve --no-mobile` serves an IDE
+  alone, without the phone page. A window opened while it runs takes over from it.
+
+### Fixed
+
+- **Deleted files were missing from the uncommitted changes,** and moved ones were shown
+  as new. Both are shown as what they are, in the list and opened.
+- **Reverting a moved file deleted the new one and did not bring the old one back.** It
+  goes back where it was. A file removed with `git rm` is restored — reverting it did
+  nothing — and one only taken out of the index is no longer deleted from the disk.
+- Undoing a single block of a moved file moved the whole file back.
+- `--serve` crashed at once where there is no display: over SSH, or run as a service.
+- A long prompt sent to an agent, or one starting with a dash or ending in a semicolon,
+  could be refused or cut.
+
 ## 1.1.33 — 2026-12-02
 
 ### Added
