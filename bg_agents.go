@@ -219,6 +219,9 @@ func (a *App) AttachBackgroundAgent(shortID, cwd, name, groupID, expectedProject
 	if groupID != "" {
 		if err := a.storage.SetInstanceGroup(inst.ID, groupID); err != nil {
 			log.Printf("[bg-agent] group assignment failed for %s: %v", inst.ID, err)
+		} else {
+			// The session is stored whole once it runs: without it here, in no group.
+			inst.GroupID = groupID
 		}
 	}
 	if err := inst.Start(); err != nil {
