@@ -869,6 +869,26 @@ func (i *Instance) paneRunning(windowIdx int) bool {
 	return err == nil && strings.TrimSpace(string(output)) == "0"
 }
 
+// TabRunning reports whether a tab's own window is there with its program running,
+// asked on the machine the tab runs on.
+//
+// The windows are listed rather than the one asked about: for an index that is not
+// there tmux answers from another window. An error means it could not be learned,
+// which is not the same as stopped — restarting on a guess would kill a live agent.
+func (i *Instance) TabRunning(windowIdx int) (bool, error) {
+	output, err := i.tmuxOutputOn(i.serverForWindow(windowIdx),
+		"list-windows", "-t", i.TmuxSessionName(), "-F", "#{window_index} #{pane_dead}")
+	if err != nil {
+		return false, fmt.Errorf("could not ask whether the tab is running: %w", err)
+	}
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.TrimSpace(line) == fmt.Sprintf("%d 0", windowIdx) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // startServerTabIfIdle starts a tab on a server unless it is already running
 // there. Starting a running one would kill it (respawn-pane -k); a window that
 // is gone is recreated at its own index by RestartWindowWithResume.
@@ -3302,6 +3322,28 @@ func (i *Instance) ReorderTabs(fromPos, toPos int) error {
 	return nil
 }
 
+// ErrNotEveryTab refuses a tab order that is not the session's tabs, each once.
+var ErrNotEveryTab = errors.New("the order has to name every tab of the session once")
+
+// SetTabOrder sets the whole display order at once, as the tabs' window indices.
+func (i *Instance) SetTabOrder(order []int) error {
+	missing := map[int]bool{i.GetMainWindowIndex(): true}
+	for _, window := range i.FollowedWindows {
+		missing[window.Index] = true
+	}
+	for _, index := range order {
+		if !missing[index] {
+			return ErrNotEveryTab
+		}
+		delete(missing, index)
+	}
+	if len(missing) > 0 {
+		return ErrNotEveryTab
+	}
+	i.TabOrder = append([]int(nil), order...)
+	return nil
+}
+
 // GetAllFollowedAgents returns info about all followed agents (including main window 0)
 func (i *Instance) GetAllFollowedAgents() []FollowedWindow {
 	result := []FollowedWindow{
@@ -4394,7 +4436,9 @@ func (i *Instance) PasteSecretToWindow(ctx context.Context, windowIdx int, secre
 // deleted, and on a context of its own: the one that just ran out is often why. That
 // includes a load reported as failed, since a server can finish one the caller has
 // stopped waiting for.
-func pasteThroughBuffer(ctx context.Context, executor Executor, writer InputExecutor, target, secret string) error {
+//
+// flags are paste-buffer's own, such as -p for a text of several lines.
+func pasteThroughBuffer(ctx context.Context, executor Executor, writer InputExecutor, target, secret string, flags ...string) error {
 	buffer := "asmgr-secret-" + uuid.NewString()
 	removeBuffer := func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), TmuxCommandTimeout)
@@ -4405,7 +4449,8 @@ func pasteThroughBuffer(ctx context.Context, executor Executor, writer InputExec
 		removeBuffer()
 		return fmt.Errorf("could not prepare the paste")
 	}
-	if err := executor.Run(ctx, "paste-buffer", "-d", "-b", buffer, "-t", target); err != nil {
+	paste := append([]string{"paste-buffer", "-d", "-b", buffer, "-t", target}, flags...)
+	if err := executor.Run(ctx, paste...); err != nil {
 		removeBuffer()
 		return fmt.Errorf("could not type into the tab")
 	}
@@ -4533,8 +4578,10 @@ func (i *Instance) SendPromptToWindowWithSubmit(text string, windowIdx int, subm
 	// different tab under it — so the text went to the wrong place or nowhere.
 	run := i.tmuxRun
 	alive := i.IsAlive
+	executor := i.exec()
 	if windowIdx >= 0 {
 		if server := i.serverForWindow(windowIdx); server != i.ServerID {
+			executor = i.execOn(server)
 			run = func(args ...string) error { return i.tmuxRunOn(server, args...) }
 			alive = func() bool { return i.windowAliveContext(context.Background(), windowIdx) }
 		}
@@ -4548,18 +4595,12 @@ func (i *Instance) SendPromptToWindowWithSubmit(text string, windowIdx int, subm
 		sessionName = fmt.Sprintf("%s:%d", sessionName, windowIdx)
 	}
 
-	if strings.Contains(text, "\n") {
+	if strings.Contains(text, "\n") || !fitsSendKeys(text) {
 		// Multi-line text: use tmux's paste buffer with bracketed paste mode.
 		// Without this, each newline would be interpreted as Enter by the terminal,
 		// causing the prompt to be submitted line-by-line instead of as one block.
-		if err := run("set-buffer", "--", text); err != nil {
-			return fmt.Errorf("failed to set tmux buffer: %w", err)
-		}
-		if err := run("paste-buffer", "-p", "-t", sessionName); err != nil {
-			// Fallback: paste without -p if not supported
-			if err2 := run("paste-buffer", "-t", sessionName); err2 != nil {
-				return fmt.Errorf("failed to paste buffer: %w", err2)
-			}
+		if err := pastePrompt(executor, run, sessionName, text, submit); err != nil {
+			return err
 		}
 	} else {
 		// Single-line text: use send-keys -l for simplicity
@@ -4585,6 +4626,44 @@ func (i *Instance) SendPromptToWindowWithSubmit(text string, windowIdx int, subm
 		return nil
 	}
 	return run("send-keys", "-t", sessionName, "Enter")
+}
+
+// maxSendKeysText is the longest text sent as an argument. tmux refuses a command of
+// more than 16 KB, whatever the system would allow.
+const maxSendKeysText = 8 << 10
+
+// fitsSendKeys reports whether send-keys types text as it is: not one tmux would
+// refuse for its length, read as an option, or cut the closing semicolon off.
+func fitsSendKeys(text string) bool {
+	return len(text) <= maxSendKeysText && !strings.HasPrefix(text, "-") && !strings.HasSuffix(text, ";")
+}
+
+// pastePrompt pastes text in one piece, bracketed for a program that asked for it.
+//
+// Through a buffer of its own, filled from standard input, where the multiplexer takes
+// one: as an argument the text is limited to what fitsSendKeys says. psmux does not
+// take it, nor does every connection to a server, and those get it as before.
+func pastePrompt(executor Executor, run func(args ...string) error, target, text string, submit bool) error {
+	if writer, ok := executor.(InputExecutor); ok && (MirrorSupported() || executor != LocalExecutor) {
+		ctx, cancel := context.WithTimeout(context.Background(), TmuxCommandTimeout)
+		defer cancel()
+		return pasteThroughBuffer(ctx, executor, writer, target, text, "-p")
+	}
+	if err := run("set-buffer", "--", text); err != nil {
+		return fmt.Errorf("failed to set tmux buffer: %w", err)
+	}
+	if err := run("paste-buffer", "-p", "-t", target); err != nil {
+		// Without brackets every line break is an Enter: a text that is to wait
+		// in the composer would be sent line by line.
+		if !submit {
+			return fmt.Errorf("failed to paste buffer: %w", err)
+		}
+		// Fallback: paste without -p if not supported
+		if err2 := run("paste-buffer", "-t", target); err2 != nil {
+			return fmt.Errorf("failed to paste buffer: %w", err2)
+		}
+	}
+	return nil
 }
 
 // IsMainWindowDead checks if the main window (0) pane is dead in tmux

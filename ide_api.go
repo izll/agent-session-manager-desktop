@@ -38,6 +38,9 @@ const (
 	// ideSessionsChangedEvent: the IDE changed the sessions; the window's list,
 	// loaded only on events, loads again.
 	ideSessionsChangedEvent = "sessions:changed"
+	// ideNotesChangedEvent: the IDE stored a note; a window showing it takes it
+	// over, and one with unsaved text in it keeps both.
+	ideNotesChangedEvent = "notes:changed"
 )
 
 // ideReapInterval is how often the IDE's abandoned mirrors are looked for. Often:
@@ -67,6 +70,8 @@ type ideBackend struct {
 	// nor a call waits on the publisher.
 	passes chan view.SidebarUpdate
 	nudges chan struct{}
+
+	usage ideUsage
 
 	mu      sync.Mutex
 	last    view.SidebarUpdate

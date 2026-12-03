@@ -5,6 +5,7 @@
   import { notePresence } from '../../utils/noteScope';
   import { get } from 'svelte/store';
   import * as App from '../../../../wailsjs/go/main/App';
+  import { EventsOn } from '../../../../wailsjs/runtime/runtime';
   import { createFieldDictation } from '../../utils/dictationField';
   import { t } from '../../i18n';
   import { registerUnsavedGuard } from '../../stores/unsavedChanges';
@@ -19,7 +20,7 @@
   import { matchesShortcut, effectiveBindings, formatBinding } from '../../stores/shortcuts';
   import {
     type NotePage, editablePages, pagesKey, notePagesText, resolveActivePage, pageIndex,
-    setPageText, renamePage, addPage, deletePage, movePage, dropIndex, stepPage, pageLabel,
+    setPageText, renamePage, addPage, deletePage, movePage, dropIndex, stepPage, pageLabel, mergeNotePages,
   } from '../../utils/notePages';
   import { notesColorVars, notesColorStyle } from '../../utils/notesColors';
 
@@ -148,6 +149,7 @@
   let saveError = '';
   let loadError = '';
   let unregisterUnsavedGuard: (() => void) | null = null;
+  let stopExternalNotes: (() => void) | null = null;
   let pendingDiscard: (() => void) | null = null;
   let pendingDiscardCancel: (() => void) | null = null;
 
@@ -540,10 +542,13 @@
         pendingDiscardCancel = cancelDiscard ?? null;
       },
     });
+    // The project's note cannot be written from outside.
+    if (!isProject) stopExternalNotes = EventsOn('notes:changed', takeExternalNote);
     loadNotes();
   });
 
   onDestroy(() => {
+    stopExternalNotes?.();
     unregisterUnsavedGuard?.();
     unregisterUnsavedGuard = null;
     pendingDiscard = null;
@@ -826,10 +831,14 @@
     saveTimeout = timeout;
   }
 
-  async function saveNow(projectId: string, sessionId: string | null, windowIdx: number, snapshot: NotePage[]) {
+  /**
+   * `force` saves even what is taken for saved already: a write under way may
+   * be about to put something else in its place.
+   */
+  async function saveNow(projectId: string, sessionId: string | null, windowIdx: number, snapshot: NotePage[], force = false) {
     // The project ID is not tested for truth: the default project's is "",
     // and refusing it left every note there unsaved.
-    if (!sessionId || (projectId === lastProjectId && sessionId === lastSessionId && windowIdx === lastWindowIdx && pagesKey(snapshot) === pagesKey(savedPages))) return;
+    if (!sessionId || (!force && projectId === lastProjectId && sessionId === lastSessionId && windowIdx === lastWindowIdx && pagesKey(snapshot) === pagesKey(savedPages))) return;
 
     const key = noteKey(projectId, sessionId, windowIdx);
     const previous = saveQueues.get(key) ?? Promise.resolve();
@@ -862,6 +871,54 @@
     saveQueues.set(key, queued);
     await queued;
     if (saveQueues.get(key) === queued) saveQueues.delete(key);
+  }
+
+  type ExternalNote = { projectId: string; sessionId: string; windowIdx: number; pages: NotePage[] };
+
+  /**
+   * A note was stored from the IDE: what is shown or remembered of it follows.
+   *
+   * Text not saved here yet is merged with it rather than replaced by it, and
+   * saved at once — as is anything while a save is under way, which carries
+   * the note from before the IDE's and is queued behind it.
+   */
+  function takeExternalNote(change: ExternalNote) {
+    if (!change || change.projectId !== get(activeProjectId)) return;
+    const { projectId, sessionId, windowIdx } = change;
+    const theirs = editablePages(change.pages);
+    const key = noteKey(projectId, sessionId, windowIdx);
+    const isOpen = key === currentNoteKey();
+    if (isOpen) rememberCurrentDraft();
+    const draft = draftsByTarget.get(key);
+    // A read under way may bring the note from before this: read it again.
+    // Text still unsaved from an earlier visit is merged like any other; the
+    // read leaves a dirty draft alone.
+    if (isOpen && loadingNotes && draft && !draftIsDirty(draft)) {
+      void loadNotes(true);
+      return;
+    }
+    const merged = draft ? mergeNotePages(draft.saved, draft.pages, theirs) : theirs;
+    if (draft) {
+      const next: NoteDraft = {
+        pages: merged, saved: theirs, saveError: '', loadError: '',
+        activePageId: resolveActivePage(merged, draft.activePageId),
+      };
+      draftsByTarget.set(key, next);
+      if (isOpen) {
+        const shown = notes;
+        // Its snapshot is the note from before the merge.
+        if (saveTimeout) clearTimeout(saveTimeout);
+        saveTimeout = null;
+        showDraft(next);
+        // The undo history is of the text that was here; undoing into it
+        // would take the IDE's away again.
+        if (notes !== shown) resetHistory();
+      }
+    }
+    if (saveQueues.has(key) || pagesKey(merged) !== pagesKey(theirs)) {
+      void saveNow(projectId, sessionId, windowIdx, merged, true);
+    }
+    dispatch('notesChange', { sessionId, windowIdx, notes: notePagesText(merged) });
   }
 
   async function retryNotes() {

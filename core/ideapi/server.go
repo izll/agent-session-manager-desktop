@@ -41,6 +41,7 @@ func NewServer(backend Backend, token, version string) http.Handler {
 	mux.HandleFunc("POST /v1/projects/{p}/sessions/{s}/tabs/{i}/rename", s.handleRenameTab)
 	mux.HandleFunc("POST /v1/projects/{p}/sessions/{s}/tabs/{i}/color", s.handleTabColor)
 	mux.HandleFunc("POST /v1/shutdown", s.handleShutdown)
+	s.tabRoutes(mux)
 	return s.authorised(mux)
 }
 
@@ -242,18 +243,30 @@ func (s *server) handleTabColor(w http.ResponseWriter, r *http.Request) {
 func tabIndex(w http.ResponseWriter, r *http.Request) (int, bool) {
 	index, err := strconv.Atoi(r.PathValue("i"))
 	if err != nil || index < 0 {
-		writeError(w, http.StatusBadRequest, "no such tab")
+		writeError(w, http.StatusBadRequest, ErrNoSuchTab.Error())
 		return 0, false
 	}
 	return index, true
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, into any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(into); err != nil {
-		writeError(w, http.StatusBadRequest, "bad request body")
+	return readBodyUpTo(w, r, 64<<10, http.StatusBadRequest, into)
+}
+
+// readBodyUpTo decodes a body of at most limit bytes; a longer one is refused with
+// tooLong.
+func readBodyUpTo(w http.ResponseWriter, r *http.Request, limit int64, tooLong int, into any) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(into)
+	if err == nil {
+		return true
+	}
+	var over *http.MaxBytesError
+	if tooLong != http.StatusBadRequest && errors.As(err, &over) {
+		writeError(w, tooLong, "the request is too large")
 		return false
 	}
-	return true
+	writeError(w, http.StatusBadRequest, "bad request body")
+	return false
 }
 
 // complete gives lists as empty rather than null: the client reads "no groups", not
@@ -299,6 +312,8 @@ var failures = []struct {
 	{ErrNotOpen, http.StatusConflict},
 	{ErrNoSuchProject, http.StatusNotFound},
 	{ErrNotHeadless, http.StatusForbidden},
+	{ErrChanged, http.StatusConflict},
+	{ErrNoSuchTab, http.StatusBadRequest},
 }
 
 func writeFailure(w http.ResponseWriter, err error) {
@@ -307,6 +322,11 @@ func writeFailure(w http.ResponseWriter, err error) {
 			writeError(w, known.status, known.err.Error())
 			return
 		}
+	}
+	var refusal Refusal
+	if errors.As(err, &refusal) {
+		writeError(w, refusal.Status, refusal.Message)
+		return
 	}
 	writeError(w, http.StatusInternalServerError, err.Error())
 }

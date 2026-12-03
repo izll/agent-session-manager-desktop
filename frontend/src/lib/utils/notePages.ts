@@ -152,6 +152,39 @@ export function stepPage(pages: readonly NotePage[], id: string, delta: number):
   return pages[(at + delta + pages.length) % pages.length].id;
 }
 
+/**
+ * A note changed in two places at once: here, from `base` to `mine`, and by
+ * somebody else to `theirs`. Page by page, whichever side changed a page has
+ * it; one both changed is kept twice, theirs after mine, because no text of
+ * either may go without the person who wrote it seeing it. A page deleted on
+ * one side stays only if the other wrote in it. With nothing changed here the
+ * result is theirs.
+ */
+export function mergeNotePages(
+  base: readonly NotePage[], mine: readonly NotePage[], theirs: readonly NotePage[],
+): NotePage[] {
+  const find = (pages: readonly NotePage[], id: string) => pages.find((p) => p.id === id);
+  const same = (a: NotePage | undefined, b: NotePage | undefined) =>
+    !!a && !!b && a.text === b.text && cleanTitle(a.title) === cleanTitle(b.title);
+  const merged: NotePage[] = [];
+  for (const page of theirs) {
+    const was = find(base, page.id);
+    const own = find(mine, page.id);
+    if (!own) {
+      if (!same(page, was)) merged.push(page);
+    } else if (same(own, page) || same(own, was)) {
+      merged.push(page);
+    } else {
+      merged.push(own);
+      if (!same(page, was)) merged.push({ ...page, id: newPageId([...mine, ...theirs, ...merged]) });
+    }
+  }
+  for (const own of mine) {
+    if (!find(theirs, own.id) && !same(own, find(base, own.id))) merged.push(own);
+  }
+  return editablePages(merged);
+}
+
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 /**

@@ -10,6 +10,7 @@ const goPages = read('../../session/note_pages.go');
 const {
   FIRST_PAGE_ID, editablePages, pagesKey, notePagesText, hasNoteText, resolveActivePage,
   setPageText, renamePage, addPage, deletePage, movePage, dropIndex, stepPage, pageLabel, cleanTitle,
+  mergeNotePages,
 } = await import('../src/lib/utils/notePages.ts');
 const { resolveNoteTarget, notePageName } = await import('../src/lib/utils/noteSearchResult.ts');
 
@@ -227,4 +228,33 @@ test('the shared page and tab keys are no clash, and nothing else is', async () 
   assert.ok(!keysAreShared('notes.nextPage', 'session.filter'));
   const store = readFileSync(new URL('../src/lib/stores/shortcuts.ts', import.meta.url), 'utf8');
   assert.match(store, /if \(keysAreShared\(exceptId, shortcut\.id\)\) continue;/);
+});
+
+// The IDE stored the note while text of it was being typed here.
+test('a note changed in two places keeps what both wrote', () => {
+  const base = [plan, risks];
+  const typed = { ...plan, text: 'ship on monday' };
+  const ide = { ...plan, text: 'ship on tuesday' };
+  const added = { id: 'c', title: '', text: 'new' };
+  assert.deepEqual(mergeNotePages(base, base, [ide]), [ide], 'nothing typed here: the IDE has it');
+  assert.deepEqual(mergeNotePages(base, [typed, risks], [plan, risks, added]), [typed, risks, added], 'different pages');
+  assert.deepEqual(mergeNotePages(base, [plan, risks, added], [ide, risks]), [ide, risks, added], 'a page added here');
+  assert.deepEqual(mergeNotePages(base, [typed, risks], [risks]), [risks, typed], 'a page typed in outlives its deletion');
+  assert.deepEqual(mergeNotePages(base, [risks], [ide, risks]), [ide, risks], 'and the other way round');
+  assert.deepEqual(mergeNotePages(base, [risks], base), [risks], 'a deletion here stands');
+  const both = mergeNotePages(base, [typed, risks], [ide, risks]);
+  assert.deepEqual(both.map((p) => p.text), [typed.text, ide.text, risks.text]);
+  assert.equal(new Set(both.map((p) => p.id)).size, 3);
+  assert.deepEqual(mergeNotePages(editablePages([]), editablePages([]), editablePages([added])), [added]);
+  assert.deepEqual(mergeNotePages([plan], [plan], []), editablePages([]), 'emptied there');
+});
+
+// An open note must not save the copy it has over the one the IDE just stored.
+test('the open note takes over what the IDE stored', () => {
+  assert.match(notes, /EventsOn\('notes:changed', takeExternalNote\)/);
+  assert.match(notes, /stopExternalNotes\?\.\(\);/);
+  const take = notes.match(/function takeExternalNote[\s\S]*?\n  \}/)?.[0] ?? '';
+  assert.match(take, /mergeNotePages\(draft\.saved, draft\.pages, theirs\)/);
+  assert.ok(take.indexOf('clearTimeout(saveTimeout)') < take.indexOf('showDraft(next)'), 'the old copy is still saved');
+  assert.match(take, /saveQueues\.has\(key\)[\s\S]*saveNow\(projectId, sessionId, windowIdx, merged, true\)/);
 });
