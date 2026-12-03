@@ -52,7 +52,6 @@ const ideReapInterval = 3 * time.Second
 const ideAttachTimeout = 10 * time.Second
 
 var (
-	errIDERemote = errors.New("sessions on a server cannot be opened in the IDE yet")
 	// errIDEAttachRefused: the gate turned the attach away, as it does while
 	// the project switches or the app closes.
 	errIDEAttachRefused = errors.New("the project is switching or closing; try again")
@@ -72,6 +71,8 @@ type ideBackend struct {
 	nudges chan struct{}
 
 	usage ideUsage
+
+	insight ideInsight
 
 	mu      sync.Mutex
 	last    view.SidebarUpdate
@@ -200,7 +201,9 @@ func (b *ideBackend) current() (ideapi.Snapshot, []*session.Instance, error) {
 		pass = view.SidebarUpdate{}
 	}
 	readOnly := !b.app.GetLockStatus().Locked
-	return ideapi.BuildSnapshot(ideapi.ProjectID(active), readOnly, instances, groups, pass, b.models.Of, settings), instances, nil
+	snapshot := ideapi.BuildSnapshot(ideapi.ProjectID(active), readOnly, instances, groups, pass, b.models.Of, settings)
+	ideapi.AddInsight(&snapshot, instances, pass, settings, b.app.serverDisplayName)
+	return snapshot, instances, nil
 }
 
 // open refuses every project but the one the app has open.
@@ -229,7 +232,7 @@ func (b *ideBackend) change(project string, do func(expectedProjectID string) er
 		return err
 	}
 	if err := do(ideapi.StorageID(project)); err != nil {
-		return err
+		return ideRefusal(err)
 	}
 	b.emit(ideSessionsChangedEvent)
 	b.nudge()
@@ -479,7 +482,7 @@ func (b *ideBackend) Attach(project, id string, index int) (ideapi.Attach, error
 		return ideapi.Attach{}, err
 	}
 	if inst.ServerID != "" || inst.ServerForWindow(index) != "" {
-		return ideapi.Attach{}, errIDERemote
+		return b.attachElsewhere(project, id, index)
 	}
 	done, ok := b.app.beginTerminalAttach(ideapi.StorageID(project))
 	if !ok {

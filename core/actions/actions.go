@@ -78,7 +78,11 @@ type NewSession struct {
 	ServerID string
 	// Worktree gives the session a git checkout of its own, on its own branch,
 	// so two agents can work on one repository without editing the same files.
+	// Branch empty derives one from the session's name.
 	Worktree bool
+	Branch   string
+	// CustomCommand is what session.AgentCustom runs.
+	CustomCommand string
 }
 
 // CreateSession creates and stores a session; it is not started.
@@ -103,6 +107,7 @@ func CreateSession(d Deps, req NewSession, expectedProjectID string) (*session.I
 	// a separate download rather than something most machines already have,
 	// that is the likelier one to be missing.
 	inst.ServerID = req.ServerID
+	inst.CustomCommand = req.CustomCommand
 	if req.ServerID == "" {
 		if err := session.CheckMultiplexer(); err != nil {
 			return nil, err
@@ -123,7 +128,7 @@ func CreateSession(d Deps, req NewSession, expectedProjectID string) (*session.I
 	// nothing behind: no half-made session in the sidebar, no directory the
 	// user did not ask for.
 	if req.Worktree {
-		if err := giveSessionItsOwnWorktree(inst, req.Path); err != nil {
+		if err := giveSessionItsOwnWorktree(inst, req.Path, req.Branch); err != nil {
 			return nil, err
 		}
 	}
@@ -142,13 +147,13 @@ func CreateSession(d Deps, req NewSession, expectedProjectID string) (*session.I
 
 // giveSessionItsOwnWorktree points a session at a fresh checkout of its
 // repository, on a branch of its own.
-func giveSessionItsOwnWorktree(inst *session.Instance, path string) error {
+func giveSessionItsOwnWorktree(inst *session.Instance, path, branch string) error {
 	repoRoot := inst.RepoRootOf(path)
 	if repoRoot == "" {
 		return fmt.Errorf("error.worktreeNeedsRepo")
 	}
 
-	plan, err := inst.CreateWorktree(session.PlanWorktree(repoRoot, inst.Name))
+	plan, err := inst.CreateWorktree(session.PlanWorktreeNamed(repoRoot, inst.Name, branch))
 	if err != nil {
 		return err
 	}
@@ -245,6 +250,8 @@ type NewTab struct {
 	// derives one from the tab's name.
 	Worktree bool
 	Branch   string
+	// CustomCommand is what session.AgentCustom runs.
+	CustomCommand string
 	// Route runs once the session is known and before the tab is made, while
 	// the mutation is admitted: where the owner points the tab at its server.
 	// It must not dial — that would hold every other mutation for as long as
@@ -282,6 +289,7 @@ func CreateTab(d Deps, req NewTab, expectedProjectID string) (int, error) {
 			ResumeID:       req.ResumeID,
 			Worktree:       req.Worktree,
 			WorktreeBranch: req.Branch,
+			CustomCommand:  req.CustomCommand,
 		})
 	} else {
 		newIdx, err = inst.NewWindowWithNameOn(req.ServerID, req.Name, req.WorkDir)

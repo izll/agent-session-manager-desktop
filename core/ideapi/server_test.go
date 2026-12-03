@@ -15,10 +15,14 @@ import (
 )
 
 type fakeBackend struct {
+	ToolsBackend
+	// Nil: compose_test.go has a fake of its own.
+	ComposeBackend
 	mu     sync.Mutex
 	calls  []string
 	feed   chan Snapshot
 	refuse error
+	InsightBackend
 }
 
 func (f *fakeBackend) record(call string) error {

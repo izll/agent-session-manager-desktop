@@ -1113,6 +1113,10 @@
       if (!appMounted || !switched) return;
       followProjectSwitch(switched.projectId).catch((e) => console.error('Failed to follow the project switch:', e));
     });
+    // A project made from an IDE: it is not opened there, so nothing else would list it.
+    EventsOn('projects:changed', () => {
+      if (appMounted) void loadProjects();
+    });
     EventsOn('sessions:changed', () => {
       if (appMounted) void loadSessions();
     });
@@ -1208,6 +1212,7 @@
     stopSidebarPolling();
     EventsOff('update:available');
     EventsOff('project:switched');
+    EventsOff('projects:changed');
     EventsOff('sessions:changed');
     EventsOff('dictation:state');
     EventsOff('dictation:error');

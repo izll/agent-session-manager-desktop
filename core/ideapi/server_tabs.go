@@ -203,7 +203,11 @@ func (s *server) handleChanges(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	changes, err := s.backend.Changes(r.PathValue("p"), r.PathValue("s"), index)
+	view, ok := diffView(w, r)
+	if !ok {
+		return
+	}
+	changes, err := s.changes(r.PathValue("p"), r.PathValue("s"), index, view)
 	changes.Files = nonNil(changes.Files)
 	reply(w, changes, err)
 }
@@ -218,7 +222,11 @@ func (s *server) handleChangeContent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "which file is not said")
 		return
 	}
-	content, err := s.backend.ChangeContent(r.PathValue("p"), r.PathValue("s"), index, path)
+	view, ok := diffView(w, r)
+	if !ok {
+		return
+	}
+	content, err := s.changeContent(r.PathValue("p"), r.PathValue("s"), index, view, path)
 	reply(w, content, err)
 }
 

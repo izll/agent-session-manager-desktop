@@ -122,6 +122,11 @@ type Tab struct {
 	BgColor   string `json:"bgColor"`
 	// HideStatusLine: the user hid this tab's line in the session list.
 	HideStatusLine bool `json:"hideStatusLine"`
+	// Server is the name of the server the tab runs on; "" is this computer.
+	Server string `json:"server"`
+	// Update is the agent's own update notice; nil without one, or when the app's list
+	// does not show them.
+	Update *TabUpdate `json:"update"`
 }
 
 // Session is a session with its tabs.
@@ -138,6 +143,10 @@ type Session struct {
 	// FullRowColor: BgColor tints the whole row rather than a chip behind the name.
 	FullRowColor bool  `json:"fullRowColor"`
 	Tabs         []Tab `json:"tabs"`
+	// Server is the name of the server the session is on; "" is this computer.
+	Server string `json:"server"`
+	// Resumed: it continues an earlier conversation, and the app's list marks that.
+	Resumed bool `json:"resumed"`
 }
 
 // Snapshot is one project's sessions. ReadOnly: another instance owns it.
@@ -151,8 +160,10 @@ type Snapshot struct {
 
 // Attach is what a terminal runs to show a tab.
 type Attach struct {
-	Argv []string          `json:"argv"`
-	Env  map[string]string `json:"env"`
+	Argv []string          `json:"argv,omitempty"`
+	Env  map[string]string `json:"env,omitempty"`
+	// Stream comes instead of both for a tab on a server.
+	Stream *Stream `json:"stream,omitempty"`
 }
 
 // Where a fork of a conversation goes.
@@ -233,6 +244,8 @@ type Usage struct {
 
 // Backend is what the server serves: the sessions and what can be done to them.
 type Backend interface {
+	ToolsBackend
+	ComposeBackend
 	Projects() ([]Project, error)
 	// Open makes project the one the app has open, as picking it in the
 	// window does.
@@ -292,4 +305,5 @@ type Backend interface {
 	// Shutdown ends a headless app, after the answer has gone out; anything
 	// else refuses with ErrNotHeadless.
 	Shutdown() error
+	InsightBackend
 }

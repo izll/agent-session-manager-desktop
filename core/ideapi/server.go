@@ -42,6 +42,9 @@ func NewServer(backend Backend, token, version string) http.Handler {
 	mux.HandleFunc("POST /v1/projects/{p}/sessions/{s}/tabs/{i}/color", s.handleTabColor)
 	mux.HandleFunc("POST /v1/shutdown", s.handleShutdown)
 	s.tabRoutes(mux)
+	s.composeRoutes(mux)
+	s.insightRoutes(mux)
+	s.toolsRoutes(mux)
 	return s.authorised(mux)
 }
 
@@ -135,11 +138,11 @@ func (s *server) handleEvents(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleNewSession(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Name, Path, Agent string }
+	var body NewSession
 	if !readBody(w, r, &body) {
 		return
 	}
-	session, err := s.backend.NewSession(r.PathValue("p"), body.Name, body.Path, body.Agent)
+	session, err := s.newSession(r.PathValue("p"), body)
 	reply(w, session, err)
 }
 
@@ -160,11 +163,11 @@ func (s *server) handleRename(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleNewTab(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Agent, Name string }
+	var body NewTab
 	if !readBody(w, r, &body) {
 		return
 	}
-	tab, err := s.backend.NewTab(r.PathValue("p"), r.PathValue("s"), body.Agent, body.Name)
+	tab, err := s.newTab(r.PathValue("p"), r.PathValue("s"), body)
 	reply(w, tab, err)
 }
 

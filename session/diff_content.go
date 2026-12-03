@@ -18,6 +18,8 @@ const MaxDiffSideBytes = 5 << 20
 // ErrOutsideDiffRoot refuses a path that is not a file's below the diff's root.
 var ErrOutsideDiffRoot = errors.New("the path is not a file inside the diff's root")
 
+var errNoBaseCommit = errors.New("the commit the session started at is not known")
+
 // DiffSides is a changed file whole, as the diff's base has it and as it is on disk.
 // Binary says there is no text to show: both texts are empty then.
 type DiffSides struct {
@@ -30,6 +32,23 @@ type DiffSides struct {
 // that diff names files, so the instance has to be rooted (BrowseRoot) where git's
 // own paths start: the top of the work tree.
 func (i *Instance) UncommittedSides(rel string) (*DiffSides, error) {
+	return i.sidesSince("HEAD", rel, i.GetFullDiffFileList)
+}
+
+// SidesSinceStart is UncommittedSides of the diff since the session started.
+func (i *Instance) SidesSinceStart(rel string) (*DiffSides, error) {
+	if i.BaseCommitSHA == "" {
+		return nil, errNoBaseCommit
+	}
+	if err := validateBaseCommitRef(i.BaseCommitSHA); err != nil {
+		return nil, err
+	}
+	return i.sidesSince(i.BaseCommitSHA, rel, i.GetSessionDiffFileList)
+}
+
+// sidesSince reads a file as the commit base has it and as it is on disk; list is the
+// diff between the two, which knows what was renamed.
+func (i *Instance) sidesSince(base, rel string, list func() ([]DiffFileSummary, error)) (*DiffSides, error) {
 	if !localFilePath(rel) {
 		return nil, ErrOutsideDiffRoot
 	}
@@ -37,13 +56,13 @@ func (i *Instance) UncommittedSides(rel string) (*DiffSides, error) {
 	if err != nil {
 		return nil, err
 	}
-	before, beforeExists, err := i.committedSide(rel)
+	before, beforeExists, err := i.committedSide(base, rel)
 	if err != nil {
 		return nil, err
 	}
 	if !beforeExists && afterExists {
 		// Nothing under this name: a new file, or one that had another.
-		if before, beforeExists, err = i.renamedSide(rel); err != nil {
+		if before, beforeExists, err = i.renamedSide(base, rel, list); err != nil {
 			return nil, err
 		}
 	}
@@ -113,10 +132,10 @@ func (i *Instance) absentInsideTree(rel string) bool {
 	return false
 }
 
-// committedSide reads the file as HEAD has it, no more of it than is needed to know
-// it is too long.
-func (i *Instance) committedSide(rel string) (content []byte, exists bool, err error) {
-	object := "HEAD:" + filepath.ToSlash(filepath.Clean(filepath.FromSlash(rel)))
+// committedSide reads the file as the commit base has it, no more of it than is needed
+// to know it is too long.
+func (i *Instance) committedSide(base, rel string) (content []byte, exists bool, err error) {
+	object := base + ":" + filepath.ToSlash(filepath.Clean(filepath.FromSlash(rel)))
 	find, cancelFind := GitCommandTimed("-C", i.gitDir(), "rev-parse", "--verify", "--quiet", "--end-of-options", object)
 	defer cancelFind()
 	if err := find.Run(); err != nil {
@@ -149,14 +168,14 @@ func (i *Instance) committedSide(rel string) (content []byte, exists bool, err e
 }
 
 // renamedSide reads the file rel was before it was renamed, if it was.
-func (i *Instance) renamedSide(rel string) (content []byte, exists bool, err error) {
-	files, err := i.GetFullDiffFileList()
+func (i *Instance) renamedSide(base, rel string, list func() ([]DiffFileSummary, error)) (content []byte, exists bool, err error) {
+	files, err := list()
 	if err != nil {
 		return nil, false, err
 	}
 	for _, file := range files {
 		if file.Path == rel && file.Status == "renamed" && file.OldPath != "" {
-			return i.committedSide(file.OldPath)
+			return i.committedSide(base, file.OldPath)
 		}
 	}
 	return nil, false, nil
