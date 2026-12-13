@@ -7,12 +7,16 @@
     unpushedCount,
     listGitBranches,
     currentGitTarget,
-    type GitBranchEntry
+    revalidateGitBranch,
+    type GitBranchEntry,
+    type GitRepositoryTarget
   } from '../../stores/gitBranch';
   import { portal } from '../../utils/portal';
   import { claimMenu, releaseMenu } from '../../utils/openMenu';
   import { canOfferPush, canOfferPull, type GitSyncDirection } from '../../utils/gitSync';
+  import { folderNameOf } from '../../utils/newRepository';
   import GitSyncPanel from './GitSyncPanel.svelte';
+  import PublishRepositoryDialog from '../Dialogs/PublishRepositoryDialog.svelte';
 
   /** 'statusbar' matches the muted bottom-bar items; 'header' sits by the name. */
   export let variant: 'header' | 'statusbar' = 'header';
@@ -34,6 +38,20 @@
   let syncBusy = false;
   let pushPillRef: HTMLButtonElement;
   let pullPillRef: HTMLButtonElement;
+
+  // A local repository with nowhere to push yet is offered to GitHub. Not on
+  // a server: the badge reads this computer's copy of the path there.
+  $: publishable = !!$gitBranch && !$gitBranch.onServer && $gitBranch.hasRemote === false;
+  let showPublish = false;
+  let publishTarget: GitRepositoryTarget | null = null;
+  let publishFolderName = '';
+
+  function openPublish() {
+    close();
+    publishTarget = currentGitTarget();
+    publishFolderName = folderNameOf($gitBranch?.path || publishTarget?.root || '');
+    if (publishTarget) showPublish = true;
+  }
 
   $: behind = formatBehind($gitBranch);
   $: unpushed = unpushedCount($gitBranch);
@@ -258,6 +276,13 @@
   />
 {/if}
 
+<PublishRepositoryDialog
+  bind:show={showPublish}
+  target={publishTarget}
+  folderName={publishFolderName}
+  on:published={() => { void revalidateGitBranch(); }}
+/>
+
 {#if isOpen}
   <!-- Read-only listing: the rows are plain text, not buttons, so nothing here
        offers to switch branches. -->
@@ -276,6 +301,14 @@
       </svg>
       {$t('history.title')}
     </button>
+    {#if publishable}
+      <button class="branch-menu-action" on:click={openPublish}>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M5 20h14"/>
+        </svg>
+        {$t('publishRepo.menuItem')}
+      </button>
+    {/if}
     {#if loading}
       <div class="branch-menu-note">{$t('gitBranch.listLoading')}</div>
     {:else if failed}

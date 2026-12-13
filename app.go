@@ -1595,8 +1595,10 @@ func (a *App) RepositoryRootOf(path string) (string, error) {
 	}
 	// A bare instance: this asks about a directory, not about a session, and
 	// there is no session yet when the dialog is open.
+	// ~ is read as SetUpRepository reads it: a check that missed the
+	// repository behind ~/proj would offer to make one in it.
 	probe := &session.Instance{}
-	return probe.RepoRootOf(path), nil
+	return probe.RepoRootOf(expandHomeDir(strings.TrimSpace(path))), nil
 }
 
 // PlannedWorktree is where a session's worktree would go, shown before it is
@@ -4177,6 +4179,8 @@ type SettingsInfo struct {
 	DiffSideBySide    bool                   `json:"diffSideBySide"`
 	DiffHunksOnly     bool                   `json:"diffHunksOnly"`
 	DiffLastFile      map[string]string      `json:"diffLastFile"`
+	// NewFolderBase: see session.Settings.
+	NewFolderBase string `json:"newFolderBase"`
 	// Per-agent-type palette overrides ("claude" → "dracula", …) and the
 	// user-defined palette used when a theme id is "custom".
 	AgentTerminalThemes  map[string]string             `json:"agentTerminalThemes"`
@@ -4326,6 +4330,7 @@ func (a *App) GetSettings() (*SettingsInfo, error) {
 		DiffSideBySide:            settings.DiffSideBySide,
 		DiffHunksOnly:             settings.DiffHunksOnly,
 		DiffLastFile:              settings.DiffLastFile,
+		NewFolderBase:             settings.NewFolderBase,
 		TerminalTheme:             theme,
 		AgentDefaultTheme:         agentTheme,
 		AgentTerminalThemes:       settings.AgentTerminalThemes,
@@ -4450,6 +4455,7 @@ func (a *App) SaveSettings(settings SettingsInfo, expectedProjectID string) erro
 		current.DiffSideBySide = settings.DiffSideBySide
 		current.DiffHunksOnly = settings.DiffHunksOnly
 		current.DiffLastFile = settings.DiffLastFile
+		current.NewFolderBase = settings.NewFolderBase
 	})
 	if err != nil {
 		return err

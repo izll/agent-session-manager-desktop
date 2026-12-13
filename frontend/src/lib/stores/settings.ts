@@ -193,6 +193,8 @@ export interface Settings {
   ntfyUrl: string;
   /** Command for "open in editor"; empty means detect VS Code or a fork. */
   externalEditor: string;
+  /** Where the New Session dialog last made a new folder; '' until it has. */
+  newFolderBase: string;
   terminalTheme: string;
   agentTerminalThemes?: Record<string, string>;
   customTerminalThemes?: Array<{ id: string; name: string; colors: Record<string, string> }>;
@@ -272,6 +274,7 @@ function defaultSettings(): Settings {
     notifyNtfy: false,
     ntfyUrl: '',
     externalEditor: '',
+    newFolderBase: '',
     terminalTheme: 'asmgr',
     agentTerminalThemes: {},
     customTerminalThemes: [],

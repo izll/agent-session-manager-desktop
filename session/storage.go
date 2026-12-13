@@ -386,6 +386,10 @@ type Settings struct {
 	// DiffLastFile is the file the diff had open, so leaving the tab and
 	// coming back resumes rather than restarts. Keyed by session id.
 	DiffLastFile map[string]string `json:"diff_last_file,omitempty"`
+	// NewFolderBase is where the New Session dialog last made a new project
+	// folder: whoever keeps their projects in one place makes the next one
+	// there too. Empty until a folder has been made.
+	NewFolderBase string `json:"new_folder_base,omitempty"`
 }
 
 // PanelGeometry is a floating panel's remembered size and position.

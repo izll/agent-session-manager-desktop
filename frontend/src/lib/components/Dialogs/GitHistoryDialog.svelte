@@ -16,7 +16,7 @@
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import * as App from '../../../../wailsjs/go/main/App';
   import type { main, session } from '../../../../wailsjs/go/models';
-  import { t } from '../../i18n';
+  import { t, locale } from '../../i18n';
   import { autoFocusDialog } from '../../utils/dialogActions';
   import { buildFileTree, flattenTree, type TreeRow } from '../../utils/fileTree';
   import { highlightLine } from '../../utils/highlightLine';
@@ -35,6 +35,10 @@
   import { settings, saveSettings } from '../../stores/settings';
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
   import BranchMarks from './BranchMarks.svelte';
+  import { branchWithoutRemote, groupByRemote } from '../../utils/remoteBranches';
+  import { relativeTime } from '../../utils/githubView';
+  import { describeBackendError } from '../../utils/backendError';
+  import { revalidateGitBranch } from '../../stores/gitBranch';
 
   export let show = false;
   export let projectId = '';
@@ -64,6 +68,19 @@
   /** Empty means the current checkout, which is what opens first. */
   let branch = '';
   let currentBranch = '';
+
+  /**
+   * The remote's branches, under the local ones. Read when the repository
+   * opens and after a fetch — never fetched by opening the dialog: that is
+   * network, and only the user knows whether now is a good time for it.
+   */
+  let remoteBranches: main.GitRemoteBranch[] = [];
+  let remoteRepository = false;
+  let remoteFetchedAt = '';
+  let remoteTruncated = false;
+  let fetching = false;
+  let fetchErrors: { remote: string; error: string }[] = [];
+  let fetchGeneration = 0;
 
   let commits: main.GitCommit[] = [];
   let hasMore = false;
@@ -304,6 +321,8 @@
     historyGeneration++;
     commitGeneration++;
     diffGeneration++;
+    fetchGeneration++;
+    fetching = false;
     loading = false;
     loadingMore = false;
     filesLoading = false;
@@ -323,6 +342,13 @@
     branch = '';
     branches = [];
     currentBranch = '';
+    remoteBranches = [];
+    remoteRepository = false;
+    remoteFetchedAt = '';
+    remoteTruncated = false;
+    fetchGeneration++;
+    fetching = false;
+    fetchErrors = [];
     commits = [];
     unpushedTotal = 0;
     selectedHash = '';
@@ -331,8 +357,70 @@
     diff = null;
     await Promise.all([
       loadBranches(target, repository),
+      loadRemoteBranches(target, repository),
       loadHistory(true, target, repository),
     ]);
+  }
+
+  async function loadRemoteBranches(target: RepositoryTarget, repository: number) {
+    try {
+      const list = await App.ListGitRemoteBranches(target.sessionId, target.windowIdx, target.root);
+      if (!targetIsCurrent(target, repository)) return;
+      remoteRepository = !!list?.repository;
+      remoteBranches = list?.branches ?? [];
+      remoteFetchedAt = list?.fetchedAt ?? '';
+      remoteTruncated = !!list?.truncated;
+    } catch (e) {
+      if (!targetIsCurrent(target, repository)) return;
+      console.error('Reading the remote branches failed:', e);
+      remoteBranches = [];
+    }
+  }
+
+  /**
+   * "Refresh from remote": fetch every remote, then read both lists again —
+   * the local rows' ↓ counts move with the fetch — and let the badge re-read
+   * its own (the backend has dropped its cached answer).
+   *
+   * A remote branch on screen that the fetch pruned would leave the history
+   * asking for a branch that is gone, so the view goes back to the checkout.
+   */
+  async function fetchRemotes() {
+    const target = activeRepositoryTarget;
+    if (!target || fetching) return;
+    const repository = repositoryGeneration;
+    const generation = ++fetchGeneration;
+    const viewedBranch = branch;
+    const viewingRemote = remoteBranches.some((b) => b.name === viewedBranch);
+    fetching = true;
+    fetchErrors = [];
+    try {
+      const results = (await App.FetchGitRemotes(target.sessionId, target.windowIdx, target.root)) ?? [];
+      if (!targetIsCurrent(target, repository) || generation !== fetchGeneration) return;
+      fetchErrors = results.filter((r) => r.error);
+      await Promise.all([
+        loadBranches(target, repository),
+        loadRemoteBranches(target, repository),
+      ]);
+      if (!targetIsCurrent(target, repository) || generation !== fetchGeneration) return;
+      void revalidateGitBranch();
+      // Only if the user is still on it: another branch picked meanwhile stays.
+      if (viewingRemote && branch === viewedBranch) {
+        const stillThere = remoteBranches.some((b) => b.name === viewedBranch);
+        await changeBranch(stillThere ? viewedBranch : '');
+      }
+    } catch (e) {
+      if (!targetIsCurrent(target, repository) || generation !== fetchGeneration) return;
+      fetchErrors = [{ remote: '', error: describeBackendError(e) }];
+    } finally {
+      if (generation === fetchGeneration) fetching = false;
+    }
+  }
+
+  /** How long ago, in the interface's language. The locale is an argument so
+   *  the markup re-runs this when the language changes. */
+  function ago(iso: string, language: string): string {
+    return iso ? relativeTime(iso, new Date(), language || 'en') : '';
   }
 
   async function loadBranches(target: RepositoryTarget, repository: number) {
@@ -986,6 +1074,10 @@
     listEl?.querySelector(`[data-commit="${index}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 
+  // Kept at the end of the script: a new reactive line placed earlier can
+  // reorder the existing blocks, which lean on the order they are written in.
+  $: remoteGroups = groupByRemote(remoteBranches);
+
 </script>
 
 <svelte:window on:keydown={onWindowKeydown} />
@@ -1064,6 +1156,55 @@
               <BranchMarks {entry} />
             </button>
           {/each}
+          {#if remoteRepository}
+            <div class="pane-title remote-title" data-remote-section>
+              <span class="remote-heading">{$t('history.remote')}</span>
+              <button
+                class="fold-btn fetch-btn"
+                class:spinning={fetching}
+                data-fetch-remotes
+                disabled={fetching}
+                title={fetching ? $t('history.fetching') : $t('history.fetchRemote')}
+                aria-label={fetching ? $t('history.fetching') : $t('history.fetchRemote')}
+                on:click={fetchRemotes}
+              >⟳</button>
+            </div>
+            <div class="fetched-at" title={remoteFetchedAt ? when(remoteFetchedAt) : undefined}>
+              {fetching
+                ? $t('history.fetching')
+                : remoteFetchedAt
+                  ? $t('history.lastFetched', { when: ago(remoteFetchedAt, $locale) })
+                  : $t('history.neverFetched')}
+            </div>
+            {#each fetchErrors as failure}
+              <div class="fetch-error" data-fetch-error>
+                {failure.remote
+                  ? $t('history.fetchFailed', { remote: failure.remote, error: failure.error })
+                  : failure.error}
+              </div>
+            {/each}
+            {#if remoteGroups.length === 0}
+              <p class="remote-note">{$t('history.noRemoteBranches')}</p>
+            {/if}
+            {#each remoteGroups as group (group.remote)}
+              <div class="remote-name" title={group.remote}>{group.remote}</div>
+              {#each group.branches as entry (entry.name)}
+                <button
+                  class="branch-row"
+                  class:selected={branch === entry.name}
+                  data-branch={entry.name}
+                  on:click={() => changeBranch(entry.name)}
+                  title={`${entry.name} · ${when(entry.committed)}`}
+                >
+                  <span class="branch-name">{branchWithoutRemote(entry)}</span>
+                  <span class="branch-date">{ago(entry.committed, $locale)}</span>
+                </button>
+              {/each}
+            {/each}
+            {#if remoteTruncated}
+              <p class="remote-note">{$t('history.remoteTruncated', { count: remoteBranches.length })}</p>
+            {/if}
+          {/if}
         </div>
         <!-- svelte-ignore a11y-no-static-element-interactions -->
         <div class="pane-splitter" on:mousedown={(e) => startPaneDrag(e, 'branch')}></div>
@@ -1559,6 +1700,47 @@
     font-size: 0.68em;
     opacity: 0.5;
     text-transform: uppercase;
+  }
+
+  /* The remote's branches, below the local ones. */
+  .remote-title {
+    margin-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    padding-top: 10px;
+  }
+  .remote-heading { flex: 1 1 auto; }
+  .fetch-btn:disabled { cursor: default; }
+  .fetch-btn.spinning { animation: fetch-spin 1s linear infinite; }
+  @keyframes fetch-spin {
+    to { transform: rotate(360deg); }
+  }
+  .fetched-at,
+  .fetch-error,
+  .remote-note {
+    padding: 0 12px 4px;
+    font-size: 0.75em;
+    opacity: 0.55;
+    margin: 0;
+  }
+  .fetch-error {
+    opacity: 1;
+    color: #e06c75;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .remote-name {
+    padding: 6px 12px 2px;
+    font-size: 0.75em;
+    opacity: 0.6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .branch-date {
+    margin-left: auto;
+    flex-shrink: 0;
+    font-size: 0.72em;
+    opacity: 0.45;
   }
 
   .commit-row {

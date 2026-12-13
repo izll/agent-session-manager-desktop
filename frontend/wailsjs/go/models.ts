@@ -924,6 +924,7 @@ export namespace main {
 	    unpushed: number;
 	    unpushedKnown: boolean;
 	    onServer: boolean;
+	    hasRemote: boolean;
 
 	    static createFrom(source: any = {}) {
 	        return new GitBranchInfo(source);
@@ -939,6 +940,7 @@ export namespace main {
 	        this.unpushed = source["unpushed"];
 	        this.unpushedKnown = source["unpushedKnown"];
 	        this.onServer = source["onServer"];
+	        this.hasRemote = source["hasRemote"];
 	    }
 	}
 	export class GitBranchList {
@@ -1007,6 +1009,20 @@ export namespace main {
 	        this.refs = source["refs"];
 	        this.parents = source["parents"];
 	        this.unpushed = source["unpushed"];
+	    }
+	}
+	export class GitFetchResult {
+	    remote: string;
+	    error: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitFetchResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.remote = source["remote"];
+	        this.error = source["error"];
 	    }
 	}
 	export class GitHistoryPage {
@@ -1250,6 +1266,22 @@ export namespace main {
 		}
 	}
 
+	export class GitHubPublishTargets {
+	    available: boolean;
+	    reason: string;
+	    owners: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubPublishTargets(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.available = source["available"];
+	        this.reason = source["reason"];
+	        this.owners = source["owners"];
+	    }
+	}
 	export class GitHubRepoChoice {
 	    repo: string;
 	    dir: string;
@@ -1279,6 +1311,60 @@ export namespace main {
 	        this.repo = source["repo"];
 	        this.error = source["error"];
 	    }
+	}
+	export class GitRemoteBranch {
+	    remote: string;
+	    name: string;
+	    hash: string;
+	    committed: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitRemoteBranch(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.remote = source["remote"];
+	        this.name = source["name"];
+	        this.hash = source["hash"];
+	        this.committed = source["committed"];
+	    }
+	}
+	export class GitRemoteBranchList {
+	    repository: boolean;
+	    branches: GitRemoteBranch[];
+	    fetchedAt: string;
+	    truncated: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new GitRemoteBranchList(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.repository = source["repository"];
+	        this.branches = this.convertValues(source["branches"], GitRemoteBranch);
+	        this.fetchedAt = source["fetchedAt"];
+	        this.truncated = source["truncated"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class GitSyncCommit {
 	    hash: string;
@@ -1741,6 +1827,20 @@ export namespace main {
 	        this.canInstall = source["canInstall"];
 	    }
 	}
+	export class NewFolderPlan {
+	    path: string;
+	    error: string;
+
+	    static createFrom(source: any = {}) {
+	        return new NewFolderPlan(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.error = source["error"];
+	    }
+	}
 	export class OnlineSchemeInfo {
 	    name: string;
 	    file: string;
@@ -2108,6 +2208,85 @@ export namespace main {
 	        this.error = source["error"];
 	    }
 	}
+	export class RepositorySetup {
+	    newFolder: boolean;
+	    base: string;
+	    name: string;
+	    path: string;
+	    init: boolean;
+	    publish: boolean;
+	    owner: string;
+	    repoName: string;
+	    visibility: string;
+
+	    static createFrom(source: any = {}) {
+	        return new RepositorySetup(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.newFolder = source["newFolder"];
+	        this.base = source["base"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.init = source["init"];
+	        this.publish = source["publish"];
+	        this.owner = source["owner"];
+	        this.repoName = source["repoName"];
+	        this.visibility = source["visibility"];
+	    }
+	}
+	export class RepositoryStep {
+	    step: string;
+	    done: boolean;
+	    error: string;
+
+	    static createFrom(source: any = {}) {
+	        return new RepositoryStep(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.step = source["step"];
+	        this.done = source["done"];
+	        this.error = source["error"];
+	    }
+	}
+	export class RepositorySetupResult {
+	    path: string;
+	    steps: RepositoryStep[];
+	    remoteUrl: string;
+
+	    static createFrom(source: any = {}) {
+	        return new RepositorySetupResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.steps = this.convertValues(source["steps"], RepositoryStep);
+	        this.remoteUrl = source["remoteUrl"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
 	export class RunnerSuggestionInfo {
 	    tool: string;
 	    name: string;
@@ -2521,6 +2700,7 @@ export namespace main {
 	    diffSideBySide: boolean;
 	    diffHunksOnly: boolean;
 	    diffLastFile: Record<string, string>;
+	    newFolderBase: string;
 	    agentTerminalThemes: Record<string, string>;
 	    customTerminalThemes: session.CustomTerminalTheme[];
 	    viewOrder: string[];
@@ -2609,6 +2789,7 @@ export namespace main {
 	        this.diffSideBySide = source["diffSideBySide"];
 	        this.diffHunksOnly = source["diffHunksOnly"];
 	        this.diffLastFile = source["diffLastFile"];
+	        this.newFolderBase = source["newFolderBase"];
 	        this.agentTerminalThemes = source["agentTerminalThemes"];
 	        this.customTerminalThemes = this.convertValues(source["customTerminalThemes"], session.CustomTerminalTheme);
 	        this.viewOrder = source["viewOrder"];

@@ -126,6 +126,8 @@ export function EmptyTrash(arg1:string):Promise<void>;
 
 export function ExportSessions(arg1:Array<string>,arg2:string):Promise<string>;
 
+export function FetchGitRemotes(arg1:string,arg2:number,arg3:string):Promise<Array<main.GitFetchResult>>;
+
 export function FetchOnlineSchemes(arg1:Array<string>):Promise<Array<main.ImportedScheme>>;
 
 export function ForgetWindowGeometry():Promise<void>;
@@ -298,6 +300,8 @@ export function GitHubHasReposNear(arg1:string,arg2:number):Promise<boolean>;
 
 export function GitHubOpenCounts(arg1:string,arg2:boolean):Promise<main.GitHubCounts>;
 
+export function GitHubPublishTargets():Promise<main.GitHubPublishTargets>;
+
 export function GitHubRepoOfTab(arg1:string,arg2:number):Promise<main.GitHubRepoInfo>;
 
 export function GitHubReposOfSession(arg1:string):Promise<Record<number, string>>;
@@ -339,6 +343,8 @@ export function ListBackgroundAgents():Promise<Array<main.BackgroundAgentInfo>>;
 export function ListCheckpoints(arg1:string,arg2:number,arg3:string):Promise<main.CheckpointList>;
 
 export function ListGitBranches(arg1:string,arg2:number,arg3:string):Promise<main.GitBranchList>;
+
+export function ListGitRemoteBranches(arg1:string,arg2:number,arg3:string):Promise<main.GitRemoteBranchList>;
 
 export function ListIssues(arg1:string,arg2:string,arg3:string):Promise<Array<main.GitHubItem>>;
 
@@ -402,11 +408,15 @@ export function PermanentlyDeleteTrashItem(arg1:string,arg2:string):Promise<void
 
 export function PlanCheckpointCleanup(arg1:string,arg2:number,arg3:string,arg4:main.CheckpointCleanupRule):Promise<Array<main.Checkpoint>>;
 
+export function PlanNewFolder(arg1:string,arg2:string):Promise<main.NewFolderPlan>;
+
 export function PlanServerMultiplexerInstall(arg1:string,arg2:string,arg3:string):Promise<remote.MultiplexerPlan>;
 
 export function PlanWorktreeFor(arg1:string,arg2:string):Promise<main.PlannedWorktree>;
 
 export function PlanWorktreeOn(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<main.PlannedWorktree>;
+
+export function PublishSessionRepository(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string,arg7:string):Promise<main.RepositorySetupResult>;
 
 export function QuickReplyTab(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
 
@@ -567,6 +577,8 @@ export function SetTabViewBar(arg1:string,arg2:number,arg3:number,arg4:string):P
 export function SetTabViewOrder(arg1:string,arg2:number,arg3:Array<string>,arg4:string):Promise<void>;
 
 export function SetTokenUsageMachineEnabled(arg1:string,arg2:boolean):Promise<void>;
+
+export function SetUpRepository(arg1:main.RepositorySetup):Promise<main.RepositorySetupResult>;
 
 export function SetWindowAutoYes(arg1:string,arg2:number,arg3:boolean,arg4:string):Promise<void>;
 

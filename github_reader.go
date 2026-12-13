@@ -99,10 +99,33 @@ const ghTimeout = 30 * time.Second
 // runGh runs gh without a shell; a variable so tests can stand in for it.
 var runGh = func(ctx context.Context, args ...string) ([]byte, []byte, error) {
 	cmd := session.CommandContext(ctx, "gh", args...)
+	if env := ghEnvFrom(ctx); env != nil {
+		// A gh that runs git over the network (repo create --push): no
+		// terminal for a prompt to wait on, and the timeout takes ssh with it.
+		cmd.Env = env
+		detachFromTerminal(cmd)
+		cmd.WaitDelay = 5 * time.Second
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
 	return stdout.Bytes(), stderr.Bytes(), err
+}
+
+// ghEnvKey carries the environment a gh call must run with. On the context
+// rather than a parameter, so runGh keeps the one shape that every reader and
+// every test stand-in already has.
+type ghEnvKey struct{}
+
+// withGhEnv makes the gh run under ctx use env instead of the app's own.
+func withGhEnv(ctx context.Context, env []string) context.Context {
+	return context.WithValue(ctx, ghEnvKey{}, env)
+}
+
+// ghEnvFrom is the environment withGhEnv set, or nil for the app's own.
+func ghEnvFrom(ctx context.Context) []string {
+	env, _ := ctx.Value(ghEnvKey{}).([]string)
+	return env
 }
 
 var (
@@ -188,15 +211,22 @@ func ghRun(args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), ghTimeout)
 	defer cancel()
 	out, stderr, err := runGh(ctx, args...)
-	switch {
-	case err == nil:
+	if err == nil {
 		return out, nil
+	}
+	return nil, ghError(ctx, err, stderr)
+}
+
+// ghError says why gh failed, as a key the interface translates; gh's own
+// first line travels with the generic one.
+func ghError(ctx context.Context, err error, stderr []byte) error {
+	switch {
 	case errors.Is(err, exec.ErrNotFound):
-		return nil, fmt.Errorf("error.ghMissing")
+		return fmt.Errorf("error.ghMissing")
 	case ctx.Err() != nil:
-		return nil, fmt.Errorf("error.ghTimeout")
+		return fmt.Errorf("error.ghTimeout")
 	case bytes.Contains(stderr, []byte("gh auth login")):
-		return nil, fmt.Errorf("error.ghNotLoggedIn")
+		return fmt.Errorf("error.ghNotLoggedIn")
 	}
 	message := strings.TrimSpace(string(stderr))
 	if first, _, found := strings.Cut(message, "\n"); found {
@@ -205,7 +235,7 @@ func ghRun(args ...string) ([]byte, error) {
 	if message == "" {
 		message = err.Error()
 	}
-	return nil, fmt.Errorf("error.ghFailed|%s", message)
+	return fmt.Errorf("error.ghFailed|%s", message)
 }
 
 func checkRepo(repo string) error {

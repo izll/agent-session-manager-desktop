@@ -242,6 +242,10 @@ export function ExportSessions(arg1, arg2) {
   return window['go']['main']['App']['ExportSessions'](arg1, arg2);
 }
 
+export function FetchGitRemotes(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FetchGitRemotes'](arg1, arg2, arg3);
+}
+
 export function FetchOnlineSchemes(arg1) {
   return window['go']['main']['App']['FetchOnlineSchemes'](arg1);
 }
@@ -586,6 +590,10 @@ export function GitHubOpenCounts(arg1, arg2) {
   return window['go']['main']['App']['GitHubOpenCounts'](arg1, arg2);
 }
 
+export function GitHubPublishTargets() {
+  return window['go']['main']['App']['GitHubPublishTargets']();
+}
+
 export function GitHubRepoOfTab(arg1, arg2) {
   return window['go']['main']['App']['GitHubRepoOfTab'](arg1, arg2);
 }
@@ -668,6 +676,10 @@ export function ListCheckpoints(arg1, arg2, arg3) {
 
 export function ListGitBranches(arg1, arg2, arg3) {
   return window['go']['main']['App']['ListGitBranches'](arg1, arg2, arg3);
+}
+
+export function ListGitRemoteBranches(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ListGitRemoteBranches'](arg1, arg2, arg3);
 }
 
 export function ListIssues(arg1, arg2, arg3) {
@@ -794,6 +806,10 @@ export function PlanCheckpointCleanup(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['PlanCheckpointCleanup'](arg1, arg2, arg3, arg4);
 }
 
+export function PlanNewFolder(arg1, arg2) {
+  return window['go']['main']['App']['PlanNewFolder'](arg1, arg2);
+}
+
 export function PlanServerMultiplexerInstall(arg1, arg2, arg3) {
   return window['go']['main']['App']['PlanServerMultiplexerInstall'](arg1, arg2, arg3);
 }
@@ -804,6 +820,10 @@ export function PlanWorktreeFor(arg1, arg2) {
 
 export function PlanWorktreeOn(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['PlanWorktreeOn'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function PublishSessionRepository(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
+  return window['go']['main']['App']['PublishSessionRepository'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
 }
 
 export function QuickReplyTab(arg1, arg2, arg3, arg4) {
@@ -1124,6 +1144,10 @@ export function SetTabViewOrder(arg1, arg2, arg3, arg4) {
 
 export function SetTokenUsageMachineEnabled(arg1, arg2) {
   return window['go']['main']['App']['SetTokenUsageMachineEnabled'](arg1, arg2);
+}
+
+export function SetUpRepository(arg1) {
+  return window['go']['main']['App']['SetUpRepository'](arg1);
 }
 
 export function SetWindowAutoYes(arg1, arg2, arg3, arg4) {

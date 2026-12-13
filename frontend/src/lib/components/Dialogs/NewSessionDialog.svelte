@@ -14,6 +14,11 @@
   import type { main } from '../../../../wailsjs/go/models';
   import { t } from '../../i18n';
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
+  import GitHubPublishFields from './GitHubPublishFields.svelte';
+  import { settings, saveSettings } from '../../stores/settings';
+  import { reportError, reportNotice } from '../../stores/appErrors';
+  import { describeBackendError } from '../../utils/backendError';
+  import { describeSetup, folderNameOf, safeRepoName, validGitHubName } from '../../utils/newRepository';
 
   export let show = false;
 
@@ -41,7 +46,10 @@
   // checkout made there, which this does not do yet.
   let pathIsRepo = false;
   let repoCheckedFor = '';
-  $: canUseWorktree = pathIsRepo && !serverId;
+  // The path the answer in pathIsRepo is about: until it matches, whether the
+  // folder is in a repository is not known yet, and nothing is offered on it.
+  let repoAnsweredFor = '';
+  $: canUseWorktree = folderMode === 'existing' && pathIsRepo && !serverId;
 
   // Where the worktree would actually land.
   //
@@ -85,11 +93,107 @@
       const root = await App.RepositoryRootOf(candidate);
       if (candidate !== repoCheckedFor) return;
       pathIsRepo = !!root;
+      repoAnsweredFor = candidate;
     } catch {
       if (candidate !== repoCheckedFor) return;
       pathIsRepo = false;
     }
   }
+
+  // ── A new folder, a repository, GitHub ────────────────────────────────
+  //
+  // T3 Code's "new project": a name and a base folder, and the folder, a
+  // repository with a first commit and, if ticked, a GitHub repository are
+  // made before the session. On this computer only: the whole block is hidden
+  // once a server is chosen.
+  let folderMode: 'existing' | 'new' = 'existing';
+  let newFolderName = '';
+  let userTouchedFolderName = false;
+  let newFolderBase = '';
+  let folderPlan: main.NewFolderPlan | null = null;
+  let folderPlanGeneration = 0;
+  // On by default for a new folder — it is a new project — and off for an
+  // existing one, whose contents are the user's to commit.
+  let createRepo = false;
+  let publishRepo = false;
+  let publishTargets: main.GitHubPublishTargets | null = null;
+  let publishTargetsLoading = false;
+  let publishOwner = '';
+  let publishName = '';
+  let userTouchedPublishName = false;
+  let publishVisibility: 'private' | 'public' = 'private';
+  let settingUp = false;
+
+  function setFolderMode(mode: 'existing' | 'new') {
+    folderMode = mode;
+    createRepo = mode === 'new';
+    publishRepo = false;
+    // A new folder has no conversations to resume; the list is the old path's.
+    if (mode === 'new') {
+      selectedResumeId = '';
+      showForkWarning = false;
+    }
+  }
+
+  async function refreshFolderPlan(active: boolean, base: string, folder: string) {
+    const generation = ++folderPlanGeneration;
+    if (!active) {
+      folderPlan = null;
+      return;
+    }
+    try {
+      const plan = await App.PlanNewFolder(base, folder);
+      if (generation !== folderPlanGeneration) return;
+      folderPlan = plan;
+    } catch (e) {
+      if (generation !== folderPlanGeneration) return;
+      folderPlan = { path: '', error: String(e) };
+    }
+  }
+
+  async function loadPublishTargets() {
+    const generation = operationGeneration;
+    publishTargetsLoading = true;
+    try {
+      const answer = await App.GitHubPublishTargets();
+      if (generation !== operationGeneration) return;
+      publishTargets = answer;
+      if (!publishOwner) publishOwner = answer.owners?.[0] ?? '';
+    } catch (e) {
+      if (generation !== operationGeneration) return;
+      publishTargets = { available: false, reason: String(e), owners: [] };
+    } finally {
+      if (generation === operationGeneration) publishTargetsLoading = false;
+    }
+  }
+
+  /** Where a new folder goes when none has been made yet: beside the
+   *  selected session's folder, which is where this user keeps projects. */
+  function defaultFolderBase(): string {
+    if ($settings.newFolderBase) return $settings.newFolderBase;
+    const current = $selectedSession;
+    if (current?.path && !current.serverId) {
+      const parent = current.path.replace(/[/\\]+$/, '').replace(/[/\\][^/\\]*$/, '');
+      if (parent) return parent;
+    }
+    return '~';
+  }
+
+  let folderSetupInitialized = false;
+
+  async function browseFolderBase() {
+    const generation = operationGeneration;
+    const initial = newFolderBase;
+    try {
+      const chosen = await App.BrowseDirectory(initial || '');
+      if (chosen && show && generation === operationGeneration && newFolderBase === initial) {
+        newFolderBase = chosen;
+      }
+    } catch (e) {
+      console.error('Browse failed:', e);
+    }
+  }
+
   let autoStart = true;
   let isSubmitting = false;
   let error = '';
@@ -359,12 +463,46 @@
     selectedResumeId = '';
     showForkWarning = false;
     conflictingSessionName = '';
+    setFolderMode('existing');
+    newFolderName = '';
+    userTouchedFolderName = false;
+    folderPlan = null;
+    publishOwner = '';
+    publishName = '';
+    userTouchedPublishName = false;
+    publishVisibility = 'private';
+    publishTargets = null;
+    publishTargetsLoading = false;
+    settingUp = false;
+  }
+
+  /** The repository steps the form asks for, or null when it asks for none. */
+  function repositorySetup(makingFolder: boolean): main.RepositorySetup | null {
+    const init = repoOffered && createRepo;
+    if (!makingFolder && !init) return null;
+    const publish = init && publishRepo && publishReady;
+    return {
+      newFolder: makingFolder,
+      base: newFolderBase.trim(),
+      name: newFolderName.trim(),
+      path: path.trim(),
+      init,
+      publish,
+      owner: publish ? publishOwner : '',
+      repoName: publish ? publishName.trim() : '',
+      visibility: publish ? publishVisibility : '',
+    };
   }
 
   async function handleSubmit(fork: boolean = false) {
     if (isSubmitting) return;
-    if (!name.trim() || !path.trim()) {
+    const makingFolder = folderMode === 'new' && !serverId;
+    if (!name.trim() || (makingFolder ? !newFolderName.trim() : !path.trim())) {
       error = $t('newSession.nameRequired');
+      return;
+    }
+    if (makingFolder && folderPlan?.error) {
+      error = describeBackendError(folderPlan.error);
       return;
     }
 
@@ -380,13 +518,18 @@
 
     const generation = operationGeneration;
     const sessionName = name.trim();
-    const sessionPath = path.trim();
+    let sessionPath = path.trim();
     const agent = selectedAgent;
     const shouldAutoStart = autoStart;
     const resumeId = selectedResumeId;
     const automaticYes = autoYes;
     const args = extraArgs.trim();
     const targetProjectId = $activeProjectId;
+    const setup = repositorySetup(makingFolder);
+    // Read now: setting up can take a minute, and the session is made with
+    // what was chosen when Create was pressed.
+    const chosenServerId = serverId;
+    const worktree = canUseWorktree && useWorktree;
     isSubmitting = true;
     error = '';
 
@@ -394,9 +537,35 @@
     // which triggers the reactive statement and resets selectedGroupId to ''
     const groupId = selectedGroupId;
 
+    // Folder → repository → commit → publish, before the session. Only the
+    // folder failing stops here: anything later is told once the session is
+    // made, which it is either way.
+    let setupSummary: { ok: boolean; message: string } | null = null;
+    let madeFolder = '';
+    if (setup) {
+      settingUp = true;
+      try {
+        const result = await App.SetUpRepository(setup);
+        if (!show || generation !== operationGeneration) return;
+        sessionPath = result.path;
+        setupSummary = describeSetup(result, $t);
+        if (setup.newFolder) {
+          madeFolder = result.path;
+          if (setup.base !== $settings.newFolderBase) void saveSettings({ newFolderBase: setup.base });
+        }
+      } catch (e) {
+        if (!show || generation !== operationGeneration) return;
+        error = describeBackendError(e);
+        isSubmitting = false;
+        return;
+      } finally {
+        if (generation === operationGeneration) settingUp = false;
+      }
+    }
+
     try {
-      const session = await createSession(sessionName, sessionPath, agent, automaticYes, args, serverId,
-        canUseWorktree && useWorktree);
+      const session = await createSession(sessionName, sessionPath, agent, automaticYes, args, chosenServerId,
+        worktree);
       if (targetProjectId !== $activeProjectId) return;
       if (session) {
         if (groupId) {
@@ -415,8 +584,14 @@
     } catch (e) {
       if (!show || generation !== operationGeneration) return;
       error = String(e);
+      // The folder exists now: trying again must use it, not make it again.
+      if (madeFolder) {
+        setFolderMode('existing');
+        path = madeFolder;
+      }
     } finally {
       if (generation === operationGeneration) isSubmitting = false;
+      if (setupSummary?.message) (setupSummary.ok ? reportNotice : reportError)(setupSummary.message);
     }
   }
 
@@ -424,9 +599,11 @@
     if (e.key === 'Escape') {
       claimKeyForDialog();
       e.stopPropagation();
+      // Closed while the folder and repository are being made, nobody would
+      // be told what was made.
       if (showForkWarning) {
         showForkWarning = false;
-      } else {
+      } else if (!settingUp) {
         close();
       }
     }
@@ -457,6 +634,40 @@
       console.error('Browse failed:', e);
     }
   }
+
+  // ── The new folder's reactive wiring ──────────────────────────────────
+  // At the end on purpose: Svelte keeps unrelated reactive blocks in source
+  // order, and these placed earlier would run before the ones above them.
+
+  $: if (show && !folderSetupInitialized) {
+    folderSetupInitialized = true;
+    newFolderBase = defaultFolderBase();
+    publishTargets = null;
+    publishTargetsLoading = false;
+  }
+  $: if (!show) folderSetupInitialized = false;
+
+  $: if (serverId && folderMode === 'new') setFolderMode('existing');
+
+  // The folder's name follows the session's until it is edited, as the
+  // session's follows the folder's in the other mode.
+  $: if (folderMode === 'new' && !userTouchedFolderName) newFolderName = name;
+
+  // Offered for an existing folder only once it is known to be in no
+  // repository; a new folder is always offered it.
+  $: repoOffered = !serverId && (folderMode === 'new' ||
+    (!!path.trim() && repoAnsweredFor === path.trim() && !pathIsRepo));
+
+  $: repoFolderName = folderMode === 'new' ? newFolderName.trim() : folderNameOf(path.trim());
+  $: if (!userTouchedPublishName) publishName = safeRepoName(repoFolderName);
+
+  $: void refreshFolderPlan(show && folderMode === 'new' && !serverId, newFolderBase, newFolderName);
+
+  // Asked of gh once per opening, and only once publishing could be ticked:
+  // gh answers over the network.
+  $: if (show && createRepo && repoOffered && !publishTargets && !publishTargetsLoading) void loadPublishTargets();
+
+  $: publishReady = !!publishTargets?.available && validGitHubName(publishOwner) && validGitHubName(publishName.trim());
 </script>
 
 {#if show}
@@ -473,7 +684,7 @@
              sidebar's icon button alone would be easy to miss from here. -->
         <div class="dialog-header-actions">
           <button class="dialog-header-btn text" on:click={openTemplates}>{$t('newSession.fromTemplate')}</button>
-          <DialogCloseButton on:click={close} />
+          <DialogCloseButton on:click={close} disabled={settingUp} />
         </div>
       </div>
 
@@ -531,24 +742,109 @@
           </div>
         </div>
 
-        <!-- Path -->
+        <!-- Path: an existing folder, or a new one made by name. -->
         <div class="form-group">
-          <label class="form-label" for="path">{$t('newSession.projectPath')}</label>
-          <div class="path-input-group">
-            <input
-              id="path"
-              type="text"
-              bind:value={path}
-              placeholder="/home/user/project"
-              class="form-input"
-            />
-            <button type="button" class="browse-btn" on:click={browsePath} title={$t('newSession.browse')}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-              </svg>
-            </button>
-          </div>
+          {#if folderMode === 'existing'}
+            <label class="form-label" for="path">{$t('newSession.projectPath')}</label>
+          {:else}
+            <span class="form-label">{$t('newSession.projectPath')}</span>
+          {/if}
+          {#if !serverId}
+            <div class="folder-mode" role="radiogroup">
+              <button type="button" role="radio" aria-checked={folderMode === 'existing'}
+                class:selected={folderMode === 'existing'}
+                on:click={() => setFolderMode('existing')}>{$t('newSession.folderExisting')}</button>
+              <button type="button" role="radio" aria-checked={folderMode === 'new'}
+                class:selected={folderMode === 'new'}
+                on:click={() => setFolderMode('new')}>{$t('newSession.folderNew')}</button>
+            </div>
+          {/if}
+          {#if folderMode === 'existing'}
+            <div class="path-input-group">
+              <input
+                id="path"
+                type="text"
+                bind:value={path}
+                placeholder="/home/user/project"
+                class="form-input"
+              />
+              <button type="button" class="browse-btn" on:click={browsePath} title={$t('newSession.browse')}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                </svg>
+              </button>
+            </div>
+          {:else}
+            <div class="new-folder">
+              <input
+                id="new-folder-name"
+                type="text"
+                bind:value={newFolderName}
+                on:input={() => { userTouchedFolderName = true; }}
+                placeholder={$t('newSession.newFolderName')}
+                aria-label={$t('newSession.newFolderName')}
+                class="form-input"
+              />
+              <span class="new-folder-in">{$t('newSession.newFolderBase')}</span>
+              <div class="path-input-group">
+                <input
+                  type="text"
+                  bind:value={newFolderBase}
+                  aria-label={$t('newSession.newFolderBase')}
+                  class="form-input"
+                />
+                <button type="button" class="browse-btn" on:click={browseFolderBase} title={$t('newSession.browse')}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                  </svg>
+                </button>
+              </div>
+              {#if folderPlan?.error && newFolderName.trim()}
+                <p class="field-hint folder-plan-error">{describeBackendError(folderPlan.error)}</p>
+              {:else if folderPlan?.path}
+                <p class="field-hint worktree-plan" title={folderPlan.path}>{$t('newSession.newFolderPath', { path: folderPlan.path })}</p>
+              {/if}
+            </div>
+          {/if}
         </div>
+
+        <!-- A repository for a folder that is in none, and GitHub under it.
+             Nothing is committed, pushed or published unless ticked. -->
+        {#if repoOffered}
+          <div class="form-group repo-setup">
+            <label class="checkbox-label">
+              <input type="checkbox" bind:checked={createRepo} class="checkbox-input" />
+              <span class="checkbox-custom"></span>
+              <span class="checkbox-text">
+                {folderMode === 'new' ? $t('newSession.createRepository') : $t('newSession.createRepositoryExisting')}
+              </span>
+            </label>
+            {#if createRepo}
+              <div class="publish-block">
+                <label class="checkbox-label" class:disabled={!publishTargets?.available}>
+                  <input type="checkbox" bind:checked={publishRepo} class="checkbox-input"
+                    disabled={!publishTargets?.available} />
+                  <span class="checkbox-custom"></span>
+                  <span class="checkbox-text">{$t('newSession.publishGitHub')}</span>
+                </label>
+                {#if publishTargetsLoading}
+                  <p class="field-hint">{$t('newSession.publishChecking')}</p>
+                {:else if publishTargets && !publishTargets.available}
+                  <p class="field-hint">{describeBackendError(publishTargets.reason)}</p>
+                {:else if publishRepo && publishTargets}
+                  <GitHubPublishFields
+                    idPrefix="new-session"
+                    owners={publishTargets.owners || []}
+                    bind:owner={publishOwner}
+                    bind:name={publishName}
+                    bind:visibility={publishVisibility}
+                    on:input={() => { userTouchedPublishName = true; }}
+                  />
+                {/if}
+              </div>
+            {/if}
+          </div>
+        {/if}
 
         <!-- Name -->
         <div class="form-group">
@@ -608,7 +904,7 @@
         {/if}
 
         <!-- Available Sessions to Resume -->
-        {#if availableSessions.length > 0 || isLoadingSessions}
+        {#if folderMode === 'existing' && (availableSessions.length > 0 || isLoadingSessions)}
           <div class="form-group">
             <span class="form-label">{$t('newSession.resumePrevious')}</span>
             {#if isLoadingSessions}
@@ -718,15 +1014,16 @@
       </form>
 
       <div class="dialog-actions">
-        <button type="button" class="btn-cancel" on:click={close}>
+        <button type="button" class="btn-cancel" on:click={close} disabled={settingUp}>
           {$t('newSession.cancel')}
         </button>
-        <button type="submit" form="newsession-form" class="btn-primary" disabled={isSubmitting}>
+        <button type="submit" form="newsession-form" class="btn-primary"
+          disabled={isSubmitting || (repoOffered && createRepo && publishRepo && !publishReady)}>
           {#if isSubmitting}
             <svg class="spinner" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
             </svg>
-            {$t('newSession.creating')}
+            {settingUp ? $t('newSession.settingUp') : $t('newSession.creating')}
           {:else}
             {$t('newSession.createSession')}
           {/if}
@@ -947,6 +1244,65 @@
     gap: 10px;
     cursor: pointer;
     user-select: none;
+  }
+
+  /* Publishing without gh: still shown, with the reason under it, so the
+     option is not a mystery to someone who has not set gh up yet. */
+  .checkbox-label.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Existing / New: two halves of one control, like a segmented switch. */
+  .folder-mode {
+    display: inline-flex;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .folder-mode button {
+    padding: 6px 14px;
+    background: transparent;
+    border: none;
+    color: #9ca3af;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .folder-mode button.selected {
+    background: rgba(var(--accent-rgb), 0.18);
+    color: var(--accent-light);
+  }
+
+  .new-folder {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .new-folder-in {
+    font-size: 12px;
+    color: #6b7280;
+  }
+
+  .folder-plan-error {
+    color: #f87171;
+  }
+
+  .repo-setup {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* GitHub sits under the repository it publishes. */
+  .publish-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-left: 28px;
   }
 
   .checkbox-input {

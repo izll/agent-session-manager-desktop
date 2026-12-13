@@ -17,6 +17,9 @@ export interface GitBranchInfo {
   /** The tab runs on a server. The badge still shows the branch, but push
    *  and pull are not offered: they would act on this computer's copy. */
   onServer?: boolean;
+  /** The repository has a remote. Without one the branch menu offers to
+   *  publish it to GitHub. */
+  hasRemote?: boolean;
 }
 
 /** Branch of the currently selected tab's working directory, or null. */

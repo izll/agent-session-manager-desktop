@@ -50,6 +50,9 @@ type GitBranchInfo struct {
 	// would act on a different checkout, so the counts are not offered as
 	// actions. Per tab, so it is never cached with the path.
 	OnServer bool `json:"onServer"`
+	// HasRemote says the repository has a remote at all. Without one the
+	// badge offers to publish it; with one, pushing is what it offers.
+	HasRemote bool `json:"hasRemote"`
 }
 
 type gitBranchCacheEntry struct {
@@ -155,6 +158,7 @@ func readGitBranchName(ctx context.Context, path string) GitBranchInfo {
 		return info
 	}
 	info.Repository = true
+	info.HasRemote = len(gitRemoteNames(ctx, path)) > 0
 
 	if output, err = runDashboardGit(ctx, path, "symbolic-ref", "--quiet", "--short", "HEAD"); err == nil {
 		info.Branch = strings.TrimSpace(output)
