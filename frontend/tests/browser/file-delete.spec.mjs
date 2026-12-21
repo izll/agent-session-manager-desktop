@@ -17,6 +17,10 @@ test('the delete button asks first, and cancelling deletes nothing', async ({ pa
   await page.locator('[data-tree-path="a.txt"]').click();
   await page.locator('[data-action="delete-file"]').click();
   await expect(dialog(page)).toContainText('a.txt');
+  // The dialog takes the focus a frame after it shows, and Escape is its key
+  // only from then on: on a busy machine a press before that went to the
+  // button that opened it, and the dialog stayed.
+  await expect(dialog(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
   expect(await calls(page)).toEqual([]);
