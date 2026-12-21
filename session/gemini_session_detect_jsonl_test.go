@@ -15,6 +15,7 @@ import (
 func TestDetectGeminiSessionIDReadsJSONLChats(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads this on Windows
 	projectPath := filepath.Join(home, "work")
 	hash := sha256.Sum256([]byte(projectPath))
 	chats := filepath.Join(home, ".gemini", "tmp", hex.EncodeToString(hash[:]), "chats")
