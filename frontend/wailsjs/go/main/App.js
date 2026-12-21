@@ -850,6 +850,10 @@ export function PermanentlyDeleteTrashItem(arg1, arg2) {
   return window['go']['main']['App']['PermanentlyDeleteTrashItem'](arg1, arg2);
 }
 
+export function PinPassword(arg1, arg2, arg3) {
+  return window['go']['main']['App']['PinPassword'](arg1, arg2, arg3);
+}
+
 export function PlanCheckpointCleanup(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['PlanCheckpointCleanup'](arg1, arg2, arg3, arg4);
 }
@@ -944,6 +948,10 @@ export function RenameTab(arg1, arg2, arg3, arg4) {
 
 export function ReopenInterruptedSessions(arg1, arg2) {
   return window['go']['main']['App']['ReopenInterruptedSessions'](arg1, arg2);
+}
+
+export function ReorderPinnedPasswords(arg1) {
+  return window['go']['main']['App']['ReorderPinnedPasswords'](arg1);
 }
 
 export function ReorderServers(arg1) {
@@ -1128,6 +1136,14 @@ export function SetLastWindowIndex(arg1, arg2, arg3) {
 
 export function SetMobileAccess(arg1, arg2) {
   return window['go']['main']['App']['SetMobileAccess'](arg1, arg2);
+}
+
+export function SetPasswordSortMode(arg1) {
+  return window['go']['main']['App']['SetPasswordSortMode'](arg1);
+}
+
+export function SetPasswordSourceOrder(arg1) {
+  return window['go']['main']['App']['SetPasswordSourceOrder'](arg1);
 }
 
 export function SetProjectNotePages(arg1, arg2) {
@@ -1380,6 +1396,10 @@ export function UnfinishedTasksForSession(arg1) {
 
 export function UnlockPasswordSource(arg1, arg2) {
   return window['go']['main']['App']['UnlockPasswordSource'](arg1, arg2);
+}
+
+export function UnpinPassword(arg1, arg2) {
+  return window['go']['main']['App']['UnpinPassword'](arg1, arg2);
 }
 
 export function UpdateTask(arg1, arg2, arg3, arg4) {

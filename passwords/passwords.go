@@ -99,6 +99,12 @@ type config struct {
 	// Custom holds commands to run, so it comes from this file only, which is the
 	// user's own: nothing imports it, and no other machine can write it.
 	Custom []CustomSource `json:"custom,omitempty"`
+	// Pinned is in the order the user set.
+	Pinned []PinnedPassword `json:"pinned,omitempty"`
+	// How the rest are ordered: the uses, the mode, and the sources' order.
+	Usage       []PasswordUse `json:"usage,omitempty"`
+	SortMode    string        `json:"sort_mode,omitempty"`
+	SourceOrder []string      `json:"source_order,omitempty"`
 }
 
 // Manager holds the sources. Safe for concurrent use.
@@ -168,13 +174,25 @@ var keyringGet = keyring.Get
 // change applies an edit to the settings as they are on disk now, holding the lock
 // the other windows of the app also take.
 func (m *Manager) change(edit func()) error {
+	return m.changeIf(func() (bool, error) {
+		edit()
+		return true, nil
+	})
+}
+
+// changeIf is change for an edit that may find nothing to do, or refuse what the
+// settings on disk have made stale: either way the file is left as it is.
+func (m *Manager) changeIf(edit func() (bool, error)) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return session.WithCrossProcessFileLock(m.path+".lock", func() error {
 		if err := m.readSettings(); err != nil {
 			return err
 		}
-		edit()
+		changed, err := edit()
+		if err != nil || !changed {
+			return err
+		}
 		return m.save()
 	})
 }
@@ -293,6 +311,7 @@ func (m *Manager) List(ctx context.Context, refresh bool) ([]Entry, map[string]s
 	sort.SliceStable(entries, func(i, j int) bool {
 		return strings.ToLower(entries[i].Name) < strings.ToLower(entries[j].Name)
 	})
+	m.followRenames(entries)
 	return entries, failures
 }
 
@@ -462,7 +481,7 @@ func (m *Manager) hasLocal(id string) bool {
 	return false
 }
 
-// DeleteLocal removes an entry and its secret, the secret first: a failure then
+// DeleteLocal removes an entry, its pin, its uses and its secret, the secret first: a failure then
 // leaves a listed entry that can be tried again, not a secret nothing names.
 func (m *Manager) DeleteLocal(id string) error {
 	if !m.hasLocal(id) {
@@ -472,6 +491,8 @@ func (m *Manager) DeleteLocal(id string) error {
 		return ErrNoKeyring
 	}
 	return m.change(func() {
+		m.dropPins(func(pinned PinnedPassword) bool { return pinned.is(SourceLocal, id) })
+		m.dropUsage(func(use PasswordUse) bool { return use.Source == SourceLocal && use.ID == id })
 		for i, local := range m.cfg.Local {
 			if local.ID == id {
 				m.cfg.Local = append(m.cfg.Local[:i], m.cfg.Local[i+1:]...)

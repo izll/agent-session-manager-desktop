@@ -5,6 +5,10 @@
    *
    * An entry being edited does not hold its password. An empty field keeps the one
    * stored, which is why the form has nothing to leak.
+   *
+   * The pinned passwords are ordered here, not in the picker: the picker is for
+   * getting a password typed, and its keys stay that. So is how the rest are sorted,
+   * and with it the order of the sources.
    */
   import { get } from 'svelte/store';
   import * as App from '../../../../wailsjs/go/main/App';
@@ -12,11 +16,12 @@
   import { claimKeyForDialog } from '../../utils/dialogKeys';
   import { autoFocusDialog } from '../../utils/dialogActions';
   import { describeBackendError } from '../../utils/backendError';
-  import { CUSTOM_SOURCE_PRESETS, isBitwardenAccount, isCustomSource, type PasswordEntry } from '../../utils/passwordPicker';
+  import { CUSTOM_SOURCE_PRESETS, SORT_MODES, isBitwardenAccount, isCustomSource, orderSources, pinKey, pinState, sourceDisplayName, type PasswordEntry, type PinnedPassword } from '../../utils/passwordPicker';
   import { activeProjectId } from '../../stores/projects';
   import { loadSessions, selectedSessionId, selectedWindowIdx } from '../../stores/sessions';
   import BusySpinner from '../common/BusySpinner.svelte';
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
+  import Select from '../common/Select.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
 
   export let show = false;
@@ -30,6 +35,17 @@
 
   let entries: PasswordEntry[] = [];
   let sources: Source[] = [];
+  let pinned: PinnedPassword[] = [];
+  // Each new order is saved after the one before: two in flight could land the
+  // other way round, and the older would stay.
+  let pinSaves: Promise<void> = Promise.resolve();
+  let pinning = false;
+  let dragFrom = -1;
+  let dropAt = -1;
+  let sortMode = 'alpha';
+  let sourceOrder: string[] = [];
+  let sourceDragFrom = -1;
+  let sourceDropAt = -1;
   let keyringAvailable = true;
   let error = '';
   let generation = 0;
@@ -70,11 +86,27 @@
   $: keepass = sources.find((source) => source.source === 'keepassxc');
   $: bitwardenAccounts = sources.filter((source) => isBitwardenAccount(source.source));
   $: customSources = sources.filter((source) => isCustomSource(source.source));
+  $: sourceLabel = (source: string) => sourceDisplayName(source, sources, $t);
+  $: pinnedKeys = new Set(pinned.map((pin) => pinKey(pin.source, pin.id)));
+  // One that failed cannot say whether the entry is still there, so it counts as
+  // locked: not found would suggest unpinning a password that may be fine.
+  $: unreadableSources = sources.filter((source) => source.locked || source.error).map((source) => source.source);
+  $: sortOptions = SORT_MODES.map((mode) => ({ value: mode, label: $t(`passwords.sort.${mode}`) }));
+  // The sources set up here, in the order saved; one not in it yet (a Bitwarden
+  // account added since) last, by what it is called, as the picker puts it.
+  $: orderedSources = orderSources(sources.filter((source) => source.enabled).map((source) => source.source), sourceOrder, sourceLabel);
 
   function reset() {
     generation++;
     entries = [];
     sources = [];
+    pinned = [];
+    dragFrom = -1;
+    dropAt = -1;
+    sortMode = 'alpha';
+    sourceOrder = [];
+    sourceDragFrom = -1;
+    sourceDropAt = -1;
     error = '';
     editing = false;
     fPassword = '';
@@ -92,6 +124,9 @@
       if (!show || current !== generation) return;
       entries = (list?.entries || []) as PasswordEntry[];
       sources = (list?.sources || []) as Source[];
+      pinned = (list?.pinned || []) as PinnedPassword[];
+      sortMode = list?.sortMode || 'alpha';
+      sourceOrder = list?.sourceOrder || [];
       keyringAvailable = !!list?.keyringAvailable;
       bitwardenInstalled = !!list?.bitwardenInstalled;
       const database = sources.find((source) => source.source === 'keepassxc');
@@ -161,6 +196,146 @@
     } catch (e) {
       error = describeBackendError(e);
     }
+  }
+
+  // Pins and unpins wait behind the moves still being saved: sent past them,
+  // one would land between two moves and the list read back would undo a move.
+  async function togglePin(entry: PasswordEntry) {
+    if (pinning) return;
+    pinning = true;
+    error = '';
+    const wasPinned = pinnedKeys.has(pinKey(entry.source, entry.id));
+    pinSaves = pinSaves.then(async () => {
+      try {
+        if (wasPinned) await App.UnpinPassword(entry.source, entry.id);
+        else await App.PinPassword(entry.source, entry.id, entry.name);
+        await load();
+      } catch (e) {
+        error = describeBackendError(e);
+      } finally {
+        pinning = false;
+      }
+    });
+    await pinSaves;
+  }
+
+  async function unpin(pin: PinnedPassword) {
+    error = '';
+    pinSaves = pinSaves.then(async () => {
+      try {
+        await App.UnpinPassword(pin.source, pin.id);
+        await load();
+      } catch (e) {
+        error = describeBackendError(e);
+      }
+    });
+    await pinSaves;
+  }
+
+  // Shown at once and saved behind. Refused when another window has pinned or
+  // unpinned since: the list is read again, so what is shown is what is saved.
+  function movePin(from: number, to: number) {
+    if (from === to || from < 0 || to < 0 || from >= pinned.length || to >= pinned.length) return;
+    const next = [...pinned];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    pinned = next;
+    // Saved even if the dialog closes meanwhile: the move was made.
+    pinSaves = pinSaves.then(async () => {
+      try {
+        await App.ReorderPinnedPasswords(next);
+      } catch (e) {
+        if (!show) return;
+        error = describeBackendError(e);
+        await load();
+      }
+    });
+  }
+
+  function onPinDragStart(e: DragEvent, index: number) {
+    dragFrom = index;
+    e.dataTransfer?.setData('text/plain', pinned[index].name);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function onPinDragOver(e: DragEvent, index: number) {
+    if (dragFrom < 0) return;
+    e.preventDefault();
+    dropAt = index;
+  }
+
+  function onPinDrop(e: DragEvent, index: number) {
+    e.preventDefault();
+    if (dragFrom >= 0) movePin(dragFrom, index);
+    dragFrom = -1;
+    dropAt = -1;
+  }
+
+  function onPinDragEnd() {
+    dragFrom = -1;
+    dropAt = -1;
+  }
+
+  // Queued behind the pin moves, like them: saved in the order chosen.
+  function setSortMode(mode: string) {
+    if (mode === sortMode) return;
+    sortMode = mode;
+    error = '';
+    pinSaves = pinSaves.then(async () => {
+      try {
+        await App.SetPasswordSortMode(mode);
+      } catch (e) {
+        if (!show) return;
+        error = describeBackendError(e);
+        await load();
+      }
+    });
+  }
+
+  // Shown at once and saved behind. A source not set up now keeps its place after
+  // the others, so turning it off and on again does not lose it.
+  function moveSource(from: number, to: number) {
+    const current = orderedSources;
+    if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return;
+    const next = [...current];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    const saved = [...next, ...sourceOrder.filter((source) => !next.includes(source))];
+    sourceOrder = saved;
+    error = '';
+    pinSaves = pinSaves.then(async () => {
+      try {
+        await App.SetPasswordSourceOrder(saved);
+      } catch (e) {
+        if (!show) return;
+        error = describeBackendError(e);
+        await load();
+      }
+    });
+  }
+
+  function onSourceDragStart(e: DragEvent, index: number) {
+    sourceDragFrom = index;
+    e.dataTransfer?.setData('text/plain', sourceLabel(orderedSources[index]));
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function onSourceDragOver(e: DragEvent, index: number) {
+    if (sourceDragFrom < 0) return;
+    e.preventDefault();
+    sourceDropAt = index;
+  }
+
+  function onSourceDrop(e: DragEvent, index: number) {
+    e.preventDefault();
+    if (sourceDragFrom >= 0) moveSource(sourceDragFrom, index);
+    sourceDragFrom = -1;
+    sourceDropAt = -1;
+  }
+
+  function onSourceDragEnd() {
+    sourceDragFrom = -1;
+    sourceDropAt = -1;
   }
 
   function startCustom(source: Source | null) {
@@ -293,6 +468,105 @@
       <div class="dialog-body manager-body">
         {#if error}<div class="error-line" role="alert">{error}</div>{/if}
 
+        <section data-section="pinned">
+          <h3>{$t('passwords.pinnedTitle')}</h3>
+          {#if pinned.length}
+            <ol class="pin-order" data-pin-order>
+              {#each pinned as pin, i (pinKey(pin.source, pin.id))}
+                {@const state = pinState(pin, entries, unreadableSources)}
+                <li
+                  class="entry-row pin-row"
+                  class:dragging={dragFrom === i}
+                  class:drop-target={dropAt === i && dragFrom !== i}
+                  data-pinned={pin.name}
+                  data-pin-state={state}
+                  draggable="true"
+                  on:dragstart={(e) => onPinDragStart(e, i)}
+                  on:dragover={(e) => onPinDragOver(e, i)}
+                  on:dragleave={() => { if (dropAt === i) dropAt = -1; }}
+                  on:drop={(e) => onPinDrop(e, i)}
+                  on:dragend={onPinDragEnd}
+                >
+                  <span class="grip" aria-hidden="true">⠿</span>
+                  <span class="entry-main">
+                    <span class="entry-name">{pin.name}</span>
+                    <span class="entry-sub">
+                      {sourceLabel(pin.source)}
+                      {#if state === 'locked'}<span class="pin-mark">· 🔒 {$t('passwords.pinLocked')}</span>
+                      {:else if state === 'not-found'}<span class="pin-mark warn">· {$t('passwords.pinNotFound')}</span>{/if}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    class="btn-secondary small move-btn"
+                    data-move="up"
+                    disabled={i === 0}
+                    title={$t('viewOrder.moveUp')}
+                    aria-label="{$t('viewOrder.moveUp')}: {pin.name}"
+                    on:click={() => movePin(i, i - 1)}
+                  >↑</button>
+                  <button
+                    type="button"
+                    class="btn-secondary small move-btn"
+                    data-move="down"
+                    disabled={i === pinned.length - 1}
+                    title={$t('viewOrder.moveDown')}
+                    aria-label="{$t('viewOrder.moveDown')}: {pin.name}"
+                    on:click={() => movePin(i, i + 1)}
+                  >↓</button>
+                  <button class="btn-secondary small" data-action="unpin" on:click={() => unpin(pin)}>{$t('passwords.unpin')}</button>
+                </li>
+              {/each}
+            </ol>
+          {:else}
+            <p class="hint" data-pin-empty>{$t('passwords.pinnedEmpty')}</p>
+          {/if}
+          <div class="sort-row" data-sort-mode={sortMode}>
+            <span class="sort-label">{$t('passwords.sortTitle')}</span>
+            <Select small value={sortMode} options={sortOptions} on:change={(e) => setSortMode(e.detail)} />
+          </div>
+          {#if sortMode === 'source'}
+            <p class="hint">{$t('passwords.sourceOrderHint')}</p>
+            <ol class="pin-order" data-source-order>
+              {#each orderedSources as source, i (source)}
+                <li
+                  class="entry-row pin-row"
+                  class:dragging={sourceDragFrom === i}
+                  class:drop-target={sourceDropAt === i && sourceDragFrom !== i}
+                  data-ordered-source={source}
+                  draggable="true"
+                  on:dragstart={(e) => onSourceDragStart(e, i)}
+                  on:dragover={(e) => onSourceDragOver(e, i)}
+                  on:dragleave={() => { if (sourceDropAt === i) sourceDropAt = -1; }}
+                  on:drop={(e) => onSourceDrop(e, i)}
+                  on:dragend={onSourceDragEnd}
+                >
+                  <span class="grip" aria-hidden="true">⠿</span>
+                  <span class="entry-main"><span class="entry-name">{sourceLabel(source)}</span></span>
+                  <button
+                    type="button"
+                    class="btn-secondary small move-btn"
+                    data-move="up"
+                    disabled={i === 0}
+                    title={$t('viewOrder.moveUp')}
+                    aria-label="{$t('viewOrder.moveUp')}: {sourceLabel(source)}"
+                    on:click={() => moveSource(i, i - 1)}
+                  >↑</button>
+                  <button
+                    type="button"
+                    class="btn-secondary small move-btn"
+                    data-move="down"
+                    disabled={i === orderedSources.length - 1}
+                    title={$t('viewOrder.moveDown')}
+                    aria-label="{$t('viewOrder.moveDown')}: {sourceLabel(source)}"
+                    on:click={() => moveSource(i, i + 1)}
+                  >↓</button>
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </section>
+
         <section data-section="local">
           <h3>{$t('passwords.source.local')}</h3>
           {#if !keyringAvailable}
@@ -304,6 +578,16 @@
                 <span class="entry-name">{entry.name}</span>
                 {#if entry.username}<span class="entry-sub">{entry.username}</span>{/if}
               </span>
+              <button
+                type="button"
+                class="pin-btn"
+                class:pinned={pinnedKeys.has(pinKey(entry.source, entry.id))}
+                data-pin={entry.name}
+                aria-pressed={pinnedKeys.has(pinKey(entry.source, entry.id))}
+                title={pinnedKeys.has(pinKey(entry.source, entry.id)) ? $t('passwords.unpin') : $t('passwords.pin')}
+                disabled={pinning}
+                on:click={() => togglePin(entry)}
+              >{pinnedKeys.has(pinKey(entry.source, entry.id)) ? '★' : '☆'}</button>
               <button class="btn-secondary small" data-action="edit" on:click={() => startEdit(entry)}>{$t('passwords.edit')}</button>
               <button class="btn-secondary small" data-action="delete" on:click={() => { deleteTarget = entry; showDelete = true; }}>{$t('passwords.delete')}</button>
             </div>
@@ -520,4 +804,34 @@
   .command { font-family: var(--font-mono, monospace); }
   .entry-sub.command { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .entry-sub.warn { color: #fbbf24; }
+  .pin-order {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .pin-row { border: 1px solid transparent; cursor: grab; user-select: none; }
+  .pin-row.dragging { opacity: 0.45; }
+  .pin-row.drop-target { border-color: rgba(var(--accent-rgb), 0.6); background: rgba(var(--accent-rgb), 0.1); }
+  .grip { color: #6b7280; font-size: 13px; }
+  .pin-mark { color: #9ca3af; }
+  .pin-mark.warn { color: #fbbf24; }
+  .move-btn { padding: 3px 7px; }
+  .sort-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .sort-label { font-size: 12px; color: #9ca3af; }
+  .pin-btn {
+    flex-shrink: 0;
+    padding: 0 4px;
+    border: none;
+    background: transparent;
+    color: #6b7280;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .pin-btn:hover:not(:disabled) { color: #e4e4e7; }
+  .pin-btn.pinned { color: #fbbf24; }
+  .pin-btn:disabled { cursor: default; opacity: 0.5; }
 </style>

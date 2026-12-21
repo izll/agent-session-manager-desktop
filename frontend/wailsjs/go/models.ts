@@ -1940,6 +1940,10 @@ export namespace main {
 	export class PasswordList {
 	    entries: passwords.Entry[];
 	    sources: passwords.SourceStatus[];
+	    pinned: passwords.PinnedPassword[];
+	    usage: passwords.PasswordUse[];
+	    sortMode: string;
+	    sourceOrder: string[];
 	    bitwardenInstalled: boolean;
 	    keyringAvailable: boolean;
 
@@ -1951,6 +1955,10 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.entries = this.convertValues(source["entries"], passwords.Entry);
 	        this.sources = this.convertValues(source["sources"], passwords.SourceStatus);
+	        this.pinned = this.convertValues(source["pinned"], passwords.PinnedPassword);
+	        this.usage = this.convertValues(source["usage"], passwords.PasswordUse);
+	        this.sortMode = source["sortMode"];
+	        this.sourceOrder = source["sourceOrder"];
 	        this.bitwardenInstalled = source["bitwardenInstalled"];
 	        this.keyringAvailable = source["keyringAvailable"];
 	    }
@@ -3515,6 +3523,40 @@ export namespace passwords {
 	        this.name = source["name"];
 	        this.username = source["username"];
 	        this.group = source["group"];
+	    }
+	}
+	export class PasswordUse {
+	    source: string;
+	    id: string;
+	    last: string;
+	    count: number;
+
+	    static createFrom(source: any = {}) {
+	        return new PasswordUse(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.source = source["source"];
+	        this.id = source["id"];
+	        this.last = source["last"];
+	        this.count = source["count"];
+	    }
+	}
+	export class PinnedPassword {
+	    source: string;
+	    id: string;
+	    name: string;
+
+	    static createFrom(source: any = {}) {
+	        return new PinnedPassword(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.source = source["source"];
+	        this.id = source["id"];
+	        this.name = source["name"];
 	    }
 	}
 	export class SourceStatus {

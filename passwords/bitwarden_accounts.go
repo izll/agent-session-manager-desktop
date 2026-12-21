@@ -109,8 +109,8 @@ func (m *Manager) SaveBitwardenAccount(ctx context.Context, name, serverURL stri
 	return account.ID, nil
 }
 
-// DeleteBitwardenAccount logs out and removes what bw kept for it on this computer. The
-// vault on the server is not touched.
+// DeleteBitwardenAccount logs out and removes what bw kept for it on this computer, and
+// the pins and uses of its entries. The vault on the server is not touched.
 func (m *Manager) DeleteBitwardenAccount(ctx context.Context, id string) error {
 	// Goes into a path that gets removed, so it has to be what this package made.
 	if _, err := uuid.Parse(id); err != nil {
@@ -127,6 +127,7 @@ func (m *Manager) DeleteBitwardenAccount(ctx context.Context, id string) error {
 	err := m.change(func() {
 		delete(m.cache, bitwardenSourcePrefix+id)
 		delete(m.bitwardens, id)
+		m.forgetSource(bitwardenSourcePrefix + id)
 		for i, account := range m.cfg.Bitwarden {
 			if account.ID == id {
 				m.cfg.Bitwarden = append(m.cfg.Bitwarden[:i], m.cfg.Bitwarden[i+1:]...)

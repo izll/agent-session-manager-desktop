@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/izll/agent-session-manager-desktop/core/projectgate"
+	"github.com/izll/agent-session-manager-desktop/passwords"
 	"github.com/izll/agent-session-manager-desktop/session"
 
 	"github.com/zalando/go-keyring"
@@ -65,6 +67,41 @@ func TestInsertingAnUnknownPasswordFailsBeforeTouchingATab(t *testing.T) {
 	err := app.InsertPassword("local", "nope", "s1", 0, false, "")
 	if err == nil || !strings.Contains(err.Error(), "passwordNotFound") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// The picker orders by what GetPasswords carries, so the pins must reach it, in order.
+func TestPinnedPasswordsReachTheList(t *testing.T) {
+	app := passwordTestApp(t)
+	first, err := app.SaveLocalPassword("", "First", "", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := app.SaveLocalPassword("", "Second", "", "y")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{first, second} {
+		if err := app.PinPassword("local", id, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := app.GetPasswords(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.ReorderPinnedPasswords([]passwords.PinnedPassword{list.Pinned[1], list.Pinned[0]}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.UnpinPassword("local", first); err != nil {
+		t.Fatal(err)
+	}
+	list, err = app.GetPasswords(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Pinned) != 1 || list.Pinned[0].ID != second || list.Pinned[0].Name != "Second" {
+		t.Fatalf("pinned = %+v", list.Pinned)
 	}
 }
 
@@ -130,5 +167,108 @@ func TestBitwardenLoginIsRefusedOnAServer(t *testing.T) {
 	}
 	if _, err := app.OpenBitwardenLogin("acc", "remote", 0, ""); !errors.Is(err, errBitwardenLoginNeedsLocalTab) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// pasteExecutor stands in for the server a session runs on: it answers that the tab
+// is there and takes the paste, or refuses it.
+type pasteExecutor struct{ failPaste bool }
+
+func (p *pasteExecutor) Run(_ context.Context, args ...string) error {
+	if p.failPaste && args[0] == "paste-buffer" {
+		return errors.New("no")
+	}
+	return nil
+}
+
+func (p *pasteExecutor) Output(context.Context, ...string) ([]byte, error) { return nil, nil }
+func (p *pasteExecutor) Describe() string                                  { return "test server" }
+func (p *pasteExecutor) RunInput(context.Context, string, ...string) error { return nil }
+
+// A session on a server, whose commands go to the executor given: no tmux is touched.
+func insertTarget(t *testing.T, app *App, executor *pasteExecutor) string {
+	t.Helper()
+	inst := &session.Instance{ID: "insert-" + strings.ReplaceAll(t.Name(), "/", "-"), Name: "s", Path: t.TempDir(), ServerID: "srv"}
+	if err := app.storage.AddInstance(inst); err != nil {
+		t.Fatal(err)
+	}
+	session.SetExecutor(inst.ID, executor)
+	t.Cleanup(func() { session.ClearExecutor(inst.ID) })
+	return inst.ID
+}
+
+func usageCount(t *testing.T, app *App, source, id string) int {
+	t.Helper()
+	list, err := app.GetPasswords(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, use := range list.Usage {
+		if use.Source == source && use.ID == id {
+			return use.Count
+		}
+	}
+	return 0
+}
+
+func TestAnInsertRecordsAUse(t *testing.T) {
+	app := passwordTestApp(t)
+	id, err := app.SaveLocalPassword("", "Prod", "", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := insertTarget(t, app, &pasteExecutor{})
+	for range 2 {
+		if err := app.InsertPassword("local", id, target, 0, false, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := usageCount(t, app, "local", id); got != 2 {
+		t.Fatalf("count = %d", got)
+	}
+	list, err := app.GetPasswords(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list.SortMode != passwords.SortAlpha || list.SourceOrder == nil {
+		t.Fatalf("sortMode = %q, sourceOrder = %v", list.SortMode, list.SourceOrder)
+	}
+	if err := app.SetPasswordSortMode(passwords.SortFrequent); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SetPasswordSourceOrder([]string{"keepassxc", "local"}); err != nil {
+		t.Fatal(err)
+	}
+	if list, err = app.GetPasswords(false); err != nil {
+		t.Fatal(err)
+	}
+	if list.SortMode != passwords.SortFrequent || strings.Join(list.SourceOrder, ",") != "keepassxc,local" {
+		t.Fatalf("sortMode = %q, sourceOrder = %v", list.SortMode, list.SourceOrder)
+	}
+}
+
+// Only a password that reached the tab counts: a paste refused, a tab not there or
+// an insert called off is no use.
+func TestAFailedInsertRecordsNoUse(t *testing.T) {
+	app := passwordTestApp(t)
+	id, err := app.SaveLocalPassword("", "Prod", "", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := insertTarget(t, app, &pasteExecutor{failPaste: true})
+	if err := app.InsertPassword("local", id, target, 0, false, ""); err == nil {
+		t.Fatal("no error")
+	}
+	if err := app.InsertPassword("local", id, "no-such-session", 0, false, ""); err == nil {
+		t.Fatal("no error")
+	}
+	if err := app.InsertPassword("local", "nope", target, 0, false, ""); err == nil {
+		t.Fatal("no error")
+	}
+	if got := usageCount(t, app, "local", id); got != 0 {
+		t.Fatalf("count = %d", got)
+	}
+	if got := usageCount(t, app, "local", "nope"); got != 0 {
+		t.Fatalf("unknown count = %d", got)
 	}
 }

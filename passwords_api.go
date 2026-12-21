@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"time"
@@ -25,6 +26,12 @@ const passwordFetchTimeout = 30 * time.Second
 type PasswordList struct {
 	Entries []passwords.Entry        `json:"entries"`
 	Sources []passwords.SourceStatus `json:"sources"`
+	// Pinned come first in the picker, in this order, if their entry is listed.
+	Pinned []passwords.PinnedPassword `json:"pinned"`
+	// The rest follow sortMode, which may read the uses and the sources' order.
+	Usage       []passwords.PasswordUse `json:"usage"`
+	SortMode    string                  `json:"sortMode"`
+	SourceOrder []string                `json:"sourceOrder"`
 	// BitwardenInstalled: bw can be started here, so accounts can be added.
 	BitwardenInstalled bool `json:"bitwardenInstalled"`
 	// KeyringAvailable: without it the app's own list cannot store anything.
@@ -63,7 +70,8 @@ func (a *App) GetPasswords(refresh bool) (*PasswordList, error) {
 		sources[index].Error = failures[sources[index].Source]
 	}
 	return &PasswordList{
-		Entries: entries, Sources: sources,
+		Entries: entries, Sources: sources, Pinned: manager.Pinned(),
+		Usage: manager.Usage(), SortMode: manager.SortMode(), SourceOrder: manager.SourceOrder(),
 		BitwardenInstalled: manager.BitwardenInstalled(ctx),
 		KeyringAvailable:   session.KeyringAvailable(),
 	}, nil
@@ -108,6 +116,53 @@ func (a *App) DeleteLocalPassword(id string) error {
 		return err
 	}
 	return manager.DeleteLocal(id)
+}
+
+// PinPassword puts an entry of any source among the pinned ones, at the end.
+func (a *App) PinPassword(source, id, name string) error {
+	manager, err := a.passwordManager()
+	if err != nil {
+		return err
+	}
+	return manager.Pin(source, id, name)
+}
+
+// UnpinPassword takes an entry off the pinned ones.
+func (a *App) UnpinPassword(source, id string) error {
+	manager, err := a.passwordManager()
+	if err != nil {
+		return err
+	}
+	return manager.Unpin(source, id)
+}
+
+// ReorderPinnedPasswords saves the pins in a new order. The same pins only: an order
+// made before another window changed them is refused, not saved over that change.
+func (a *App) ReorderPinnedPasswords(order []passwords.PinnedPassword) error {
+	manager, err := a.passwordManager()
+	if err != nil {
+		return err
+	}
+	return manager.ReorderPinned(order)
+}
+
+// SetPasswordSortMode sets how the passwords not pinned are ordered: alpha, recent,
+// frequent or source.
+func (a *App) SetPasswordSortMode(mode string) error {
+	manager, err := a.passwordManager()
+	if err != nil {
+		return err
+	}
+	return manager.SetSortMode(mode)
+}
+
+// SetPasswordSourceOrder sets the order of the sources, for sorting by source.
+func (a *App) SetPasswordSourceOrder(order []string) error {
+	manager, err := a.passwordManager()
+	if err != nil {
+		return err
+	}
+	return manager.SetSourceOrder(order)
 }
 
 // SetKeePassXCDatabase points the KeePassXC source at a database; empty turns it off.
@@ -243,7 +298,14 @@ func (a *App) InsertPassword(source, id, sessionID string, windowIdx int, pressE
 	// Its own deadline: a slow vault must not use up the time to type.
 	pasteCtx, cancelPaste := context.WithTimeout(a.lifecycleContext(), session.TmuxCommandTimeout)
 	defer cancelPaste()
-	return inst.PasteSecretToWindow(pasteCtx, windowIdx, secret, pressEnter)
+	if err := inst.PasteSecretToWindow(pasteCtx, windowIdx, secret, pressEnter); err != nil {
+		return err
+	}
+	// Typed already, so a use that cannot be saved is not the insert failing.
+	if err := manager.RecordUse(source, id, time.Now()); err != nil {
+		log.Printf("passwords: recording a use: %v", err)
+	}
+	return nil
 }
 
 // CancelPasswordInsert calls off fetching a password, which can take as long as a tool

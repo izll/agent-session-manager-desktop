@@ -14,7 +14,7 @@
   import { claimKeyForDialog } from '../../utils/dialogKeys';
   import { autoFocusDialog } from '../../utils/dialogActions';
   import { describeBackendError } from '../../utils/backendError';
-  import { filterPasswords, isCustomSource, loadPressEnter, savePressEnter, sourceDisplayName, tabRunsAgent, type PasswordEntry } from '../../utils/passwordPicker';
+  import { filterPasswords, isCustomSource, loadPressEnter, orderPasswords, pinKey, savePressEnter, sourceDisplayName, tabRunsAgent, type PasswordEntry, type PasswordUse, type PinnedPassword } from '../../utils/passwordPicker';
   import { activeProjectId } from '../../stores/projects';
   import { sessions } from '../../stores/sessions';
   import BusySpinner from '../common/BusySpinner.svelte';
@@ -29,6 +29,11 @@
 
   let entries: PasswordEntry[] = [];
   let sources: Source[] = [];
+  let pinned: PinnedPassword[] = [];
+  let usage: PasswordUse[] = [];
+  let sortMode = 'alpha';
+  let sourceOrder: string[] = [];
+  let pinning = false;
   let loading = false;
   let error = '';
   let query = '';
@@ -66,17 +71,23 @@
          (sessionId !== targetSessionId || windowIdx !== targetWindowIdx ||
           $activeProjectId !== targetProjectId)) close();
 
-  $: shown = filterPasswords(entries, query);
+  $: shown = orderPasswords(filterPasswords(entries, query), pinned, sortMode, usage, sourceOrder, sourceLabel);
   $: if (selectedIdx >= shown.length) selectedIdx = Math.max(0, shown.length - 1);
   $: lockedSources = sources.filter((source) => source.enabled && source.locked && source.available);
   $: failedSources = sources.filter((source) => source.error);
   // A tool behind custom commands does its own locking, which is not ours to offer.
   $: anyOpen = sources.some((source) => source.source !== 'local' && !isCustomSource(source.source) && source.enabled && !source.locked);
   $: sourceLabel = (source: string) => sourceDisplayName(source, sources, $t);
+  $: pinnedKeys = new Set(pinned.map((pin) => pinKey(pin.source, pin.id)));
 
   function reset() {
     entries = [];
     sources = [];
+    pinned = [];
+    usage = [];
+    sortMode = 'alpha';
+    sourceOrder = [];
+    pinning = false;
     error = '';
     query = '';
     selectedIdx = 0;
@@ -106,6 +117,10 @@
       if (!show || current !== generation) return;
       entries = (list?.entries || []) as PasswordEntry[];
       sources = (list?.sources || []) as Source[];
+      pinned = (list?.pinned || []) as PinnedPassword[];
+      usage = (list?.usage || []) as PasswordUse[];
+      sortMode = list?.sortMode || 'alpha';
+      sourceOrder = list?.sourceOrder || [];
     } catch (e) {
       if (show && current === generation) error = describeBackendError(e);
     } finally {
@@ -170,6 +185,31 @@
       if (show && current === generation) await load(current, false);
     } catch (e) {
       if (show && current === generation) error = describeBackendError(e);
+    }
+  }
+
+  // By mouse only, and the focus stays in the search: Enter and the arrows go on
+  // meaning what they did. The selection follows the entry, which may have moved.
+  async function togglePin(entry: PasswordEntry) {
+    if (pinning || inserting) return;
+    const current = generation;
+    const selected = shown[selectedIdx];
+    const selectedKey = selected ? pinKey(selected.source, selected.id) : '';
+    pinning = true;
+    error = '';
+    confirmEntry = null;
+    try {
+      if (pinnedKeys.has(pinKey(entry.source, entry.id))) await App.UnpinPassword(entry.source, entry.id);
+      else await App.PinPassword(entry.source, entry.id, entry.name);
+      if (!show || current !== generation) return;
+      await load(current, false);
+      await tick();
+      const index = shown.findIndex((candidate) => pinKey(candidate.source, candidate.id) === selectedKey);
+      if (index >= 0) selectedIdx = index;
+    } catch (e) {
+      if (show && current === generation) error = describeBackendError(e);
+    } finally {
+      if (current === generation) pinning = false;
     }
   }
 
@@ -369,6 +409,17 @@
               </span>
               {#if inserting && insertingEntry === entry}<BusySpinner label={$t('common.loading')} />{/if}
               <span class="row-source">{sourceLabel(entry.source)}</span>
+              <button
+                type="button"
+                class="pin-btn"
+                class:pinned={pinnedKeys.has(pinKey(entry.source, entry.id))}
+                tabindex="-1"
+                data-pin={entry.name}
+                aria-pressed={pinnedKeys.has(pinKey(entry.source, entry.id))}
+                title={pinnedKeys.has(pinKey(entry.source, entry.id)) ? $t('passwords.unpin') : $t('passwords.pin')}
+                on:mousedown={(e) => e.preventDefault()}
+                on:click|stopPropagation={() => togglePin(entry)}
+              >{pinnedKeys.has(pinKey(entry.source, entry.id)) ? '★' : '☆'}</button>
             </div>
             {#if confirmEntry === entry}
               <div class="confirm-row" data-confirm role="alert">
@@ -474,6 +525,18 @@
   .row-sub { font-size: 11px; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .busy { cursor: wait; }
   .row-source { flex-shrink: 0; font-size: 11px; color: #6b7280; }
+  .pin-btn {
+    flex-shrink: 0;
+    padding: 0 4px;
+    border: none;
+    background: transparent;
+    color: #6b7280;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .pin-btn:hover { color: #e4e4e7; }
+  .pin-btn.pinned { color: #fbbf24; }
   .confirm-row {
     display: flex;
     align-items: center;

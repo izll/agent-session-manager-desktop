@@ -376,12 +376,14 @@ func (m *Manager) SaveCustom(id, name, list, get string) (string, error) {
 	return id, nil
 }
 
-// DeleteCustom removes a source. What the tool itself stores stays where it is.
+// DeleteCustom removes a source, its pins and its uses. What the tool itself stores
+// stays where it is.
 func (m *Manager) DeleteCustom(id string) error {
 	return m.change(func() {
 		for i, custom := range m.cfg.Custom {
 			if custom.ID == id {
 				delete(m.cache, custom.source())
+				m.forgetSource(custom.source())
 				m.cfg.Custom = append(m.cfg.Custom[:i], m.cfg.Custom[i+1:]...)
 				return
 			}

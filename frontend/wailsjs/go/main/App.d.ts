@@ -5,6 +5,7 @@ import {whatsnew} from '../models';
 import {session} from '../models';
 import {remote} from '../models';
 import {mobile} from '../models';
+import {passwords} from '../models';
 
 export function AcceptServerHostKey(arg1:string,arg2:string):Promise<void>;
 
@@ -430,6 +431,8 @@ export function PerformUpdate(arg1:string):Promise<void>;
 
 export function PermanentlyDeleteTrashItem(arg1:string,arg2:string):Promise<void>;
 
+export function PinPassword(arg1:string,arg2:string,arg3:string):Promise<void>;
+
 export function PlanCheckpointCleanup(arg1:string,arg2:number,arg3:string,arg4:main.CheckpointCleanupRule):Promise<Array<main.Checkpoint>>;
 
 export function PlanNewFolder(arg1:string,arg2:string):Promise<main.NewFolderPlan>;
@@ -477,6 +480,8 @@ export function RenameSession(arg1:string,arg2:string,arg3:string):Promise<void>
 export function RenameTab(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
 
 export function ReopenInterruptedSessions(arg1:Array<string>,arg2:string):Promise<Array<main.ReopenResult>>;
+
+export function ReorderPinnedPasswords(arg1:Array<passwords.PinnedPassword>):Promise<void>;
 
 export function ReorderServers(arg1:Array<string>):Promise<Array<main.ServerInfo>>;
 
@@ -569,6 +574,10 @@ export function SetKeePassXCDatabase(arg1:string,arg2:string):Promise<void>;
 export function SetLastWindowIndex(arg1:string,arg2:number,arg3:string):Promise<void>;
 
 export function SetMobileAccess(arg1:boolean,arg2:number):Promise<main.MobileStatus>;
+
+export function SetPasswordSortMode(arg1:string):Promise<void>;
+
+export function SetPasswordSourceOrder(arg1:Array<string>):Promise<void>;
 
 export function SetProjectNotePages(arg1:Array<session.NotePage>,arg2:string):Promise<void>;
 
@@ -695,6 +704,8 @@ export function TrashedWorktree(arg1:string):Promise<main.WorktreeInfo>;
 export function UnfinishedTasksForSession(arg1:string):Promise<Array<main.TaskInfo>>;
 
 export function UnlockPasswordSource(arg1:string,arg2:string):Promise<void>;
+
+export function UnpinPassword(arg1:string,arg2:string):Promise<void>;
 
 export function UpdateTask(arg1:string,arg2:string,arg3:Record<string, any>,arg4:string):Promise<void>;
 
