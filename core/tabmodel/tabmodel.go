@@ -1,7 +1,8 @@
 // Package tabmodel tells which model, and which reasoning effort, a tab's agent
 // is using, for a status bar.
 //
-// Claude Code and Codex name the model of every answer in their conversation logs, so
+// Claude Code, Codex and Gemini CLI name the model of every answer in their
+// conversation logs, and Cursor in its chat's store, so
 // the tab's model is the last thing its log says about it: the last answer's model, or
 // a /model switch logged after it — Claude logs "Set model to `Opus 5.5`" the moment it
 // is chosen, before any answer uses it. A spawned agent's answers are in the same log,
@@ -11,6 +12,9 @@
 // the one stored with the tab. Claude's own record of its processes says which; the
 // stored one is the fallback. Only tabs on this computer: a server's logs are there.
 //
+// Gemini logs no effort. Cursor's is the end of its model's name
+// ("gpt-5.6-sol-medium"), and is shown apart from it.
+//
 // It lives outside the desktop app so a headless daemon reads the same answer
 // from the same logs, with the same caches.
 package tabmodel
@@ -18,16 +22,24 @@ package tabmodel
 import (
 	"bufio"
 	"bytes"
+	"context"
+	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/izll/agent-session-manager-desktop/session"
 	"github.com/izll/agent-session-manager-desktop/tokenusage"
+
+	_ "modernc.org/sqlite"
 )
 
 // Model is a tab's model, as far as its log tells.
@@ -84,8 +96,38 @@ func ForInstance(inst *session.Instance, windowIdx int, roots tokenusage.Roots) 
 			model.Conversation = stored
 		}
 		return model
+	case session.AgentGemini:
+		model := Model{Conversation: stored}
+		if path := findGeminiChat(otherAgentDirs().Gemini, stored); path != "" {
+			model = readGeminiModel(path)
+			model.Conversation = stored
+		}
+		return model
+	case session.AgentCursor:
+		model := Model{Conversation: stored}
+		if path := findCursorStore(otherAgentDirs().Cursor, stored); path != "" {
+			model = readCursorModel(path)
+			model.Conversation = stored
+		}
+		return model
 	}
 	return Model{}
+}
+
+// agentDirs are where Gemini CLI and Cursor keep their chats, which the token
+// counter's Roots do not cover.
+type agentDirs struct {
+	Gemini string // ~/.gemini
+	Cursor string // ~/.cursor
+}
+
+// otherAgentDirs gives this machine's agentDirs; replaced in tests.
+var otherAgentDirs = func() agentDirs {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return agentDirs{}
+	}
+	return agentDirs{Gemini: filepath.Join(home, ".gemini"), Cursor: filepath.Join(home, ".cursor")}
 }
 
 // tabAgent gives a tab's agent and stored conversation; false for a tab that is not there.
@@ -373,4 +415,348 @@ func readCodexModel(path string) Model {
 	}
 	codexModels.Store(path, kept)
 	return kept.model
+}
+
+// fileStamp tells whether a file has changed since it was last read.
+type fileStamp struct {
+	size    int64
+	modTime time.Time
+}
+
+func stampOf(path string) (fileStamp, bool) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fileStamp{}, false
+	}
+	return fileStamp{size: info.Size(), modTime: info.ModTime()}, true
+}
+
+// readModel is a model read from a file, kept until the file (or files) change.
+type readModel struct {
+	stamps [2]fileStamp
+	model  Model
+}
+
+// --- Gemini CLI ---
+
+// Gemini keeps a chat in ~/.gemini/tmp/<project>/chats/session-<time>-<id[:8]>.json,
+// or .jsonl since 2026-09. One chat can have several files (one a run); the
+// newest whose sessionId is the tab's is the one going on.
+
+// geminiWideTail is how far back an answer is looked for in a .jsonl when the
+// usual tail has none: a "$set" of the message list is one line, and can be long.
+const geminiWideTail = 16 << 20
+
+// geminiChatLimit is the largest old-style whole-file chat read: it is one JSON
+// document, read whole.
+const geminiChatLimit = 16 << 20
+
+var geminiSessionIDField = regexp.MustCompile(`"sessionId"\s*:\s*"([^"]+)"`)
+
+var geminiChatIDs sync.Map // path → sessionId: a chat file's id does not change
+
+func findGeminiChat(root, conversation string) string {
+	if root == "" || len(conversation) < 8 || !session.IsSafeResumeID(conversation) {
+		return ""
+	}
+	prefix := conversation[:8]
+	var matches []string
+	for _, ext := range []string{".json", ".jsonl"} {
+		found, _ := filepath.Glob(filepath.Join(root, "tmp", "*", "chats", "session-*-"+prefix+ext))
+		matches = append(matches, found...)
+	}
+	type candidate struct {
+		path    string
+		modTime time.Time
+	}
+	candidates := make([]candidate, 0, len(matches))
+	for _, path := range matches {
+		if stamp, ok := stampOf(path); ok {
+			candidates = append(candidates, candidate{path, stamp.modTime})
+		}
+	}
+	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].modTime.After(candidates[j].modTime) })
+	for _, c := range candidates {
+		if geminiChatID(c.path) == conversation {
+			return c.path
+		}
+	}
+	return ""
+}
+
+// geminiChatID is the sessionId near a chat file's start: the first line of a
+// .jsonl, the first field of a .json.
+func geminiChatID(path string) string {
+	if known, ok := geminiChatIDs.Load(path); ok {
+		return known.(string)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+	head, err := io.ReadAll(io.LimitReader(file, 64<<10))
+	if err != nil {
+		return ""
+	}
+	match := geminiSessionIDField.FindSubmatch(head)
+	if match == nil {
+		return ""
+	}
+	id := string(match[1])
+	geminiChatIDs.Store(path, id)
+	return id
+}
+
+var geminiModels sync.Map // path → readModel
+
+// readGeminiModel reads the model of a Gemini chat's last answer, again only when
+// the file has changed.
+func readGeminiModel(path string) Model {
+	stamp, ok := stampOf(path)
+	if !ok {
+		return Model{}
+	}
+	if known, ok := geminiModels.Load(path); ok && known.(readModel).stamps[0] == stamp {
+		return known.(readModel).model
+	}
+	var model Model
+	if strings.HasSuffix(path, ".jsonl") {
+		model = readGeminiJSONLModel(path, stamp.size)
+	} else if stamp.size <= geminiChatLimit {
+		if data, err := os.ReadFile(path); err == nil {
+			model, _ = latestGeminiModelInChat(data)
+		}
+	}
+	geminiModels.Store(path, readModel{stamps: [2]fileStamp{stamp}, model: model})
+	return model
+}
+
+func readGeminiJSONLModel(path string, size int64) Model {
+	for _, limit := range []int64{LogTail, geminiWideTail} {
+		tail, err := readTail(path, limit)
+		if err != nil {
+			return Model{}
+		}
+		if model, ok := latestGeminiModel(tail); ok {
+			return model
+		}
+		if size <= limit {
+			break
+		}
+	}
+	return Model{}
+}
+
+// geminiMessage is what a Gemini message says of its model.
+type geminiMessage struct {
+	Type      string `json:"type"`
+	Model     string `json:"model"`
+	Timestamp string `json:"timestamp"`
+}
+
+// lastGeminiAnswer is the last of messages that is an answer naming its model.
+// A patch's update need not repeat the type: one with a model is an answer's.
+func lastGeminiAnswer(messages []geminiMessage) (Model, bool) {
+	for i := len(messages) - 1; i >= 0; i-- {
+		m := messages[i]
+		if m.Model != "" && (m.Type == "gemini" || m.Type == "") {
+			return Model{Model: m.Model, At: m.Timestamp}, true
+		}
+	}
+	return Model{}, false
+}
+
+// latestGeminiModel is the model of the last answer in a Gemini .jsonl: a message
+// written whole, one in a "$set" of the message list, or a "$patch" update to one.
+func latestGeminiModel(log []byte) (Model, bool) {
+	var found Model
+	ok := false
+	eachLineBackwards(log, func(line []byte) bool {
+		if !bytes.Contains(line, []byte(`"model"`)) {
+			return true
+		}
+		var entry struct {
+			geminiMessage
+			Messages []geminiMessage `json:"messages"`
+			Set      struct {
+				Messages []geminiMessage `json:"messages"`
+			} `json:"$set"`
+			Patch struct {
+				Updates []geminiMessage `json:"updates"`
+			} `json:"$patch"`
+		}
+		if json.Unmarshal(line, &entry) != nil {
+			return true
+		}
+		if entry.Type == "gemini" && entry.Model != "" {
+			found, ok = Model{Model: entry.Model, At: entry.Timestamp}, true
+			return false
+		}
+		for _, messages := range [][]geminiMessage{entry.Patch.Updates, entry.Set.Messages, entry.Messages} {
+			if found, ok = lastGeminiAnswer(messages); ok {
+				return false
+			}
+		}
+		return true
+	})
+	return found, ok
+}
+
+// latestGeminiModelInChat is the model of the last answer in an old-style
+// session-*.json, one document with the messages in it.
+func latestGeminiModelInChat(data []byte) (Model, bool) {
+	var chat struct {
+		Messages []geminiMessage `json:"messages"`
+	}
+	if json.Unmarshal(data, &chat) != nil {
+		return Model{}, false
+	}
+	return lastGeminiAnswer(chat.Messages)
+}
+
+// --- Cursor ---
+
+// Cursor keeps a chat in ~/.cursor/chats/<md5 of the project>/<chatId>/store.db,
+// a SQLite database cursor-agent holds open while it runs. Its "blobs" are the
+// messages, without a time: the newest is the highest row. An answer's parts name
+// their model (providerOptions.cursor.modelName); the chat's metadata names the
+// model last chosen, "default" being auto.
+
+// cursorStoreTimeout bounds one read of a store: never a wait on cursor-agent.
+const cursorStoreTimeout = 2 * time.Second
+
+// cursorRowsScanned is how many of the newest blobs are looked through for an answer.
+const cursorRowsScanned = 400
+
+var cursorModelNameField = regexp.MustCompile(`"modelName"\s*:\s*"([^"]+)"`)
+
+// cursorEffort is the effort on the end of a Cursor model's name.
+var cursorEffort = regexp.MustCompile(`^(.+)-(minimal|low|medium|high|xhigh|max)$`)
+
+// cursorModelAndEffort parts a Cursor model name from the effort on its end:
+// "claude-opus-5-thinking-high" is "claude-opus-5-thinking" at "high".
+func cursorModelAndEffort(name string) (model, effort string) {
+	if name == "default" {
+		return "auto", ""
+	}
+	if match := cursorEffort.FindStringSubmatch(name); match != nil {
+		return match[1], match[2]
+	}
+	return name, ""
+}
+
+func findCursorStore(root, chatID string) string {
+	if root == "" || chatID == "" || !session.IsSafeResumeID(chatID) {
+		return ""
+	}
+	return rememberedLog("cursor:"+chatID, func() string {
+		matches, _ := filepath.Glob(filepath.Join(root, "chats", "*", chatID, "store.db"))
+		if len(matches) == 0 {
+			return ""
+		}
+		return matches[0]
+	})
+}
+
+// readOnlyStoreDSN opens a store so that it cannot be written: the "file:" form,
+// without which mode=ro is taken for part of the name, and query_only besides.
+func readOnlyStoreDSN(path string) string {
+	clean := filepath.ToSlash(filepath.Clean(path))
+	if !strings.HasPrefix(clean, "/") {
+		clean = "/" + clean // a Windows drive letter follows the third slash
+	}
+	return "file://" + (&url.URL{Path: clean}).EscapedPath() +
+		"?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(200)"
+}
+
+var cursorModels sync.Map // path → readModel
+
+// readCursorModel reads a Cursor chat's model, again only when its store (or the
+// write-ahead log beside it) has changed. Any failure is no model.
+func readCursorModel(path string) Model {
+	stamp, ok := stampOf(path)
+	if !ok {
+		return Model{}
+	}
+	walStamp, _ := stampOf(path + "-wal")
+	stamps := [2]fileStamp{stamp, walStamp}
+	if known, ok := cursorModels.Load(path); ok && known.(readModel).stamps == stamps {
+		return known.(readModel).model
+	}
+	name := latestCursorModelName(path)
+	var model Model
+	if name != "" {
+		model.Model, model.Effort = cursorModelAndEffort(name)
+	}
+	cursorModels.Store(path, readModel{stamps: stamps, model: model})
+	return model
+}
+
+// latestCursorModelName is the model of the store's last answer, or else the one
+// its metadata says was last used.
+func latestCursorModelName(path string) string {
+	db, err := sql.Open("sqlite", readOnlyStoreDSN(path))
+	if err != nil {
+		return ""
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	ctx, cancel := context.WithTimeout(context.Background(), cursorStoreTimeout)
+	defer cancel()
+	if name := lastCursorAnswerModel(ctx, db); name != "" {
+		return name
+	}
+	return cursorLastUsedModel(ctx, db)
+}
+
+func lastCursorAnswerModel(ctx context.Context, db *sql.DB) string {
+	rows, err := db.QueryContext(ctx, `SELECT data FROM blobs ORDER BY rowid DESC LIMIT ?`, cursorRowsScanned)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var data []byte
+		if rows.Scan(&data) != nil {
+			return ""
+		}
+		// Only the JSON messages: the others are binary, and quote parts of them.
+		if len(data) == 0 || data[0] != '{' || !bytes.Contains(data, []byte(`"modelName"`)) {
+			continue
+		}
+		if names := cursorModelNameField.FindAllSubmatch(data, -1); len(names) > 0 {
+			return string(names[len(names)-1][1])
+		}
+	}
+	return ""
+}
+
+// cursorLastUsedModel reads lastUsedModel from the chat's metadata, which Cursor
+// stores as hex-encoded JSON (plain JSON accepted too).
+func cursorLastUsedModel(ctx context.Context, db *sql.DB) string {
+	rows, err := db.QueryContext(ctx, `SELECT value FROM meta`)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var value string
+		if rows.Scan(&value) != nil {
+			return ""
+		}
+		data := []byte(strings.TrimSpace(value))
+		if len(data) > 0 && data[0] != '{' {
+			if decoded, err := hex.DecodeString(string(data)); err == nil {
+				data = decoded
+			}
+		}
+		var meta struct {
+			LastUsedModel string `json:"lastUsedModel"`
+		}
+		if json.Unmarshal(data, &meta) == nil && meta.LastUsedModel != "" {
+			return meta.LastUsedModel
+		}
+	}
+	return ""
 }

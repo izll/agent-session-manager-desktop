@@ -1,9 +1,11 @@
 package session
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -15,7 +17,8 @@ const geminiSessionMetadataLimit = 4 << 20
 
 // DetectGeminiSessionID finds the most recent Gemini session ID from the filesystem.
 // Gemini creates session files at ~/.gemini/tmp/<projectIdentifier>/chats/session-*.json
-// immediately on startup. The sessionId field in the JSON is used for --resume.
+// (session-*.jsonl since 2026-09) immediately on startup. The sessionId field in the
+// file is used for --resume.
 // excludeIDs are session IDs already assigned to other tabs, so we skip them.
 func DetectGeminiSessionID(projectPath string, excludeIDs ...string) string {
 	homeDir, err := os.UserHomeDir()
@@ -40,7 +43,7 @@ func DetectGeminiSessionID(projectPath string, excludeIDs ...string) string {
 			continue
 		}
 
-		// Filter session-*.json files and sort by modification time (newest first)
+		// Filter session-*.json(l) files and sort by modification time (newest first)
 		type sessionFile struct {
 			path    string
 			modTime int64
@@ -48,7 +51,7 @@ func DetectGeminiSessionID(projectPath string, excludeIDs ...string) string {
 		var files []sessionFile
 
 		for _, entry := range entries {
-			if entry.IsDir() || !strings.HasPrefix(entry.Name(), "session-") || !strings.HasSuffix(entry.Name(), ".json") {
+			if entry.IsDir() || !isGeminiChatFileName(entry.Name()) {
 				continue
 			}
 			info, err := entry.Info()
@@ -123,9 +126,53 @@ func findGeminiSlugs(data []byte, projectPath string) []string {
 	return slugs
 }
 
-// extractGeminiSessionID reads a Gemini session JSON file and returns the sessionId field.
+// isGeminiChatFileName: a chat Gemini keeps, in the old whole-file form
+// (session-*.json) or the newer append-only one (session-*.jsonl).
+func isGeminiChatFileName(name string) bool {
+	return strings.HasPrefix(name, "session-") &&
+		(strings.HasSuffix(name, ".json") || strings.HasSuffix(name, ".jsonl"))
+}
+
+// extractGeminiSessionID reads a Gemini session file and returns the sessionId field.
 func extractGeminiSessionID(path string) string {
+	if strings.HasSuffix(path, ".jsonl") {
+		return extractGeminiJSONLSessionID(path, geminiSessionMetadataLimit)
+	}
 	return extractGeminiSessionIDAtMost(path, geminiSessionMetadataLimit)
+}
+
+// extractGeminiJSONLSessionID reads the id from a session-*.jsonl: its first line
+// is the chat's metadata, and a "$set" update may name it again. Only the file's
+// head is read — it grows with every message — and the first id found is the one.
+func extractGeminiJSONLSessionID(path string, limit int64) string {
+	file, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+	reader := bufio.NewReader(io.LimitReader(file, limit))
+	for {
+		line, readErr := reader.ReadBytes('\n')
+		var record struct {
+			SessionID string `json:"sessionId"`
+			Set       struct {
+				SessionID string `json:"sessionId"`
+			} `json:"$set"`
+		}
+		if json.Unmarshal(line, &record) == nil {
+			for _, id := range []string{record.SessionID, record.Set.SessionID} {
+				if id != "" {
+					if isValidUUID(id) {
+						return id
+					}
+					return ""
+				}
+			}
+		}
+		if readErr != nil {
+			return ""
+		}
+	}
 }
 
 func extractGeminiSessionIDAtMost(path string, limit int64) string {

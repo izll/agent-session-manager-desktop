@@ -39,7 +39,7 @@
   import { resolveViewOrder, moveView, isDefaultViewOrder, mergeVisibleOrder, visibleViews, type ViewId } from '../../utils/viewOrder';
   import { yoloButtonState } from '../../utils/yoloBadge';
   import * as App from '../../../../wailsjs/go/main/App';
-  import { modelFamily, normalModelDisplay } from '../../utils/modelDisplay';
+  import { effortLevel, modelFamily, normalModelDisplay } from '../../utils/modelDisplay';
   import { t } from '../../i18n';
   import Toast from '../common/Toast.svelte';
   import { afterUnsavedChanges } from '../../stores/unsavedChanges';
@@ -436,7 +436,7 @@
   type TabModelInfo = { model: string; switched: boolean; at: string; effort?: string };
   let tabModel: TabModelInfo | null = null;
   let tabModelGeneration = 0;
-  const MODEL_AGENTS = ['claude', 'codex'];
+  const MODEL_AGENTS = ['claude', 'codex', 'gemini', 'cursor'];
 
   async function refreshTabModel() {
     const sessionId = $selectedSessionId;
@@ -1568,7 +1568,7 @@
             class:pending={tabModel.switched}
             data-tab-model
             title={tabModelTitle}
-          >{tabModel.model}{#if tabEffort}<span class="status-effort" data-tab-effort>{tabEffort}</span>{/if}</span>
+          >{tabModel.model}{#if tabEffort}<span class="status-effort effort-{effortLevel(tabEffort)}" data-tab-effort>{tabEffort}</span>{/if}</span>
         {/if}
         <span class="agent-badge">{currentTabAgent}</span>
       </div>
@@ -1926,8 +1926,29 @@
 
   /* A pill in the family's colour: opus amber, fable violet, sonnet blue, haiku
      green, GPT teal, anything else the accent. */
-  /* The effort, quieter than the model it qualifies. */
+  /* The effort, quieter than the model it qualifies; coloured cooler to hotter with
+     the effort — as text in the plain badge, as a filled chip in the highlighted one. */
   .status-effort { margin-left: 5px; padding-left: 5px; border-left: 1px solid currentColor; opacity: 0.7; font-weight: 500; }
+  .status-effort.effort-low { --effort-rgb: 148, 163, 184; }
+  .status-effort.effort-medium { --effort-rgb: 96, 165, 250; }
+  .status-effort.effort-high { --effort-rgb: 74, 222, 128; }
+  .status-effort.effort-xhigh { --effort-rgb: 251, 146, 60; }
+  .status-effort.effort-max { --effort-rgb: 248, 113, 113; }
+  .status-effort.effort-auto { --effort-rgb: 203, 213, 225; }
+  .status-effort:not(.effort-other) { color: rgb(var(--effort-rgb)); opacity: 1; }
+  .status-model.highlight .status-effort:not(.effort-other) {
+    border-left: none;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgb(var(--effort-rgb));
+    color: #111827;
+    font-weight: 700;
+  }
+  .status-model.highlight .status-effort.effort-auto {
+    background: transparent;
+    color: rgb(var(--effort-rgb));
+    box-shadow: inset 0 0 0 1px rgb(var(--effort-rgb));
+  }
   .status-model.highlight {
     --model-rgb: var(--accent-rgb);
     padding: 1px 9px;

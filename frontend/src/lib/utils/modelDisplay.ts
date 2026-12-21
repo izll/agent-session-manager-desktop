@@ -19,3 +19,28 @@ export function modelFamily(model: string): ModelFamily {
   }
   return /\bgpt|codex|^o\d/.test(name) ? 'gpt' : 'other';
 }
+
+export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'auto' | 'other';
+
+/**
+ * Where an effort sits on the status bar's heat scale. Claude Code says low … max or
+ * auto; Codex minimal … xhigh. A word not known here stays uncoloured: a guessed
+ * colour would claim more than the log says.
+ */
+export function effortLevel(effort: string): EffortLevel {
+  const word = effort.trim().toLowerCase();
+  switch (word) {
+    case 'none':
+    case 'minimal':
+    case 'low':
+      return 'low';
+    case 'medium':
+    case 'high':
+    case 'xhigh':
+    case 'max':
+    case 'auto':
+      return word;
+    default:
+      return 'other';
+  }
+}
