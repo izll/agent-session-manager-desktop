@@ -220,6 +220,8 @@
   import Toast from './lib/components/common/Toast.svelte';
   import { describeDuplicateConversations } from './lib/utils/duplicateConversations';
   import { describeBackgroundFailure, joinBackgroundFailures, type BackgroundFailure } from './lib/utils/backgroundFailure';
+  import { stoppedTabs, needsQuestion, startOrder, type StartableTab } from './lib/utils/startTabs';
+  import { describeBackendError } from './lib/utils/backendError';
   import { setDuplicateConversations } from './lib/stores/duplicateConversations';
   import { GetDuplicateConversations } from '../wailsjs/go/main/App';
   import CodexDaemonNotice from './lib/components/common/CodexDaemonNotice.svelte';
@@ -490,6 +492,10 @@
   };
   let pendingStopTarget: SessionDialogTarget | null = null;
   let pendingStartTarget: SessionDialogTarget | null = null;
+  // What the start question offers: a stopped session's tabs, or the stopped
+  // tabs of a running one, which the tab bar reads from tmux and passes on.
+  let startMode: 'stopped' | 'running' = 'stopped';
+  let startableTabs: StartableTab[] = [];
   let showResumeChoice = false;
   let showResumeSessionPicker = false;
   let pendingResumeSession: Session | null = null;
@@ -1492,8 +1498,22 @@
     pendingStopTarget = null;
   }
 
-  function handleStart() {
-    if (!$selectedSession || $selectedSession.status === 'running') return;
+  function handleStart(event?: CustomEvent<{ tabs?: StartableTab[] } | null | undefined>) {
+    if (!$selectedSession) return;
+    const windowIdx = get(selectedWindowIdx);
+
+    // A running session reaches here only from the tab bar, when the tab on
+    // screen is stopped along with others. It brings the stopped tabs, which
+    // only it can read from tmux; one stopped tab restarts there, unasked.
+    if ($selectedSession.status === 'running') {
+      const tabs = event?.detail?.tabs;
+      if (!tabs || needsQuestion($selectedSession, tabs) !== 'running') return;
+      pendingStartTarget = startTarget($selectedSession, windowIdx);
+      startMode = 'running';
+      startableTabs = tabs;
+      showStartDialog = true;
+      return;
+    }
 
     // How much to start comes first, whatever happens after.
     //
@@ -1504,16 +1524,17 @@
     // and whether it had been resumed before. Asking here makes it one
     // question, asked once, in the one case where the answer is not obvious.
     if (($selectedSession.followedWindows?.length ?? 0) > 0) {
-      pendingStartTarget = {
-        sessionId: $selectedSession.id,
-        windowIdx: get(selectedWindowIdx),
-        name: $selectedSession.name,
-        hasFollowedWindows: true,
-      };
+      pendingStartTarget = startTarget($selectedSession, windowIdx);
+      startMode = 'stopped';
+      startableTabs = stoppedTabs($selectedSession, [], windowIdx);
       showStartDialog = true;
       return;
     }
     startWholeSession($selectedSession);
+  }
+
+  function startTarget(sess: Session, windowIdx: number): SessionDialogTarget {
+    return { sessionId: sess.id, windowIdx, name: sess.name, hasFollowedWindows: true };
   }
 
   // Starting a whole session: resume it where it left off if there is somewhere
@@ -1560,7 +1581,46 @@
       await startTabOnly(target.sessionId, target.windowIdx);
       return;
     }
-    await restartTab(target.sessionId, target.windowIdx);
+    try {
+      await restartTab(target.sessionId, target.windowIdx);
+    } catch (e) {
+      // Already reported by the store, as the tab bar's own restart is.
+      console.error('Restart tab failed:', e);
+    }
+  }
+
+  // The tabs ticked under "Choose…", one after another, through the paths a
+  // single tab takes, so each resumes as it would on its own. In a stopped
+  // session the first to start starts the session with only itself; the rest
+  // are then a running session's stopped tabs. One that fails does not stop
+  // the others; the ones that did not start are named in one message.
+  async function handleStartChosenTabs(event: CustomEvent<number[]>) {
+    const target = pendingStartTarget;
+    pendingStartTarget = null;
+    if (!target) return;
+    const tabs = startableTabs;
+    const projectId = get(activeProjectId);
+    const order = startOrder(event.detail, target.windowIdx);
+    let sessionRunning = get(sessions).find(s => s.id === target.sessionId)?.status === 'running';
+    const failed: string[] = [];
+    for (const windowIdx of order) {
+      // The rest belong to a project no longer on screen.
+      if (get(activeProjectId) !== projectId) break;
+      try {
+        if (sessionRunning) {
+          await restartTab(target.sessionId, windowIdx);
+        } else {
+          await startTabOnly(target.sessionId, windowIdx);
+          sessionRunning = true;
+        }
+      } catch (e) {
+        const name = tabs.find(tab => tab.index === windowIdx)?.name || `Tab ${windowIdx}`;
+        failed.push(`${name}: ${describeBackendError(e)}`);
+      }
+    }
+    if (failed.length > 0) {
+      sessionError.set($t('start.tabsFailed', { tabs: failed.join('; ') }));
+    }
   }
 
   function cancelStart() {
@@ -2280,8 +2340,11 @@
     bind:show={showStartDialog}
     sessionName={pendingStartTarget?.name || ''}
     hasFollowedWindows={pendingStartTarget?.hasFollowedWindows || false}
+    tabs={startableTabs}
+    mode={startMode}
     on:startSession={handleStartSession}
     on:startTab={handleStartTab}
+    on:startTabs={handleStartChosenTabs}
     on:cancel={cancelStart}
   />
   <ResumeChoiceDialog

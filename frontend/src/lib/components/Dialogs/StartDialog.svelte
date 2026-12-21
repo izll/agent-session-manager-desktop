@@ -3,16 +3,31 @@
   import { autoFocusDialog, dialogEnterBelongsToControl } from '../../utils/dialogActions';
   import { createEventDispatcher } from 'svelte';
   import { t } from '../../i18n';
+  import type { StartableTab } from '../../utils/startTabs';
 
   export let show = false;
   export let sessionName = '';
   export let hasFollowedWindows = false;
+  /** The tabs that could start: every tab of a stopped session, the stopped ones of a running one. */
+  export let tabs: StartableTab[] = [];
+  /** 'running': the session runs and several of its tabs are stopped. */
+  export let mode: 'stopped' | 'running' = 'stopped';
 
   const dispatch = createEventDispatcher<{
     startSession: void;
     startTab: void;
+    startTabs: number[];
     cancel: void;
   }>();
+
+  // The question first; "Choose…" turns the dialog into a checklist.
+  let view: 'question' | 'choose' = 'question';
+  let cameBack = false;
+  let picked = new Set<number>();
+  let wasShown = false;
+
+  $: canChoose = tabs.length > 1;
+  $: chosen = tabs.filter(tab => picked.has(tab.index)).map(tab => tab.index);
 
   function handleStartSession() {
     show = false;
@@ -24,9 +39,36 @@
     dispatch('startTab');
   }
 
+  function handleChoose() {
+    view = 'choose';
+  }
+
+  function handleBack() {
+    cameBack = true;
+    view = 'question';
+  }
+
+  function toggle(index: number) {
+    if (picked.has(index)) picked.delete(index);
+    else picked.add(index);
+    picked = picked;
+  }
+
+  function handleStartChosen() {
+    if (chosen.length === 0) return;
+    show = false;
+    dispatch('startTabs', chosen);
+  }
+
   function handleCancel() {
     show = false;
     dispatch('cancel');
+  }
+
+  // After switching views the button that had focus is gone; put focus on the
+  // new view's first control so the keyboard still reaches the dialog.
+  function focusFirst(node: HTMLElement, enabled: boolean) {
+    if (enabled) node.querySelector<HTMLElement>('input, button')?.focus();
   }
 
   function handleKeydown(e: KeyboardEvent) {
@@ -35,7 +77,19 @@
       e.stopPropagation();
       handleCancel();
     } else if (e.key === 'Enter' && !dialogEnterBelongsToControl(e)) {
-      handleStartSession();
+      if (view === 'choose') handleStartChosen();
+      else if (mode === 'running') handleStartTab();
+      else handleStartSession();
+    }
+  }
+
+  // Every opening starts at the question with every tab ticked.
+  $: if (show !== wasShown) {
+    wasShown = show;
+    if (show) {
+      view = 'question';
+      cameBack = false;
+      picked = new Set(tabs.map(tab => tab.index));
     }
   }
 </script>
@@ -54,33 +108,74 @@
         </svg>
       </div>
 
-      <h2 class="dialog-title">{$t('start.title')}</h2>
-      <p class="dialog-message">
-        {$t('start.message', { name: sessionName })}
-      </p>
+      <h2 class="dialog-title">{mode === 'running' ? $t('start.tabsTitle') : $t('start.title')}</h2>
+      {#if view === 'choose'}
+        <p class="dialog-message">{$t('start.chooseMessage')}</p>
 
-      <div class="dialog-actions">
-        <button class="btn-option session" on:click={handleStartSession}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="3" width="18" height="18" rx="2"/>
-            <line x1="9" y1="3" x2="9" y2="21"/>
-            <line x1="15" y1="3" x2="15" y2="21"/>
-          </svg>
-          <span>{hasFollowedWindows ? $t('start.entireSessionTabs') : $t('start.entireSession')}</span>
-        </button>
-        {#if hasFollowedWindows}
-          <button class="btn-option tab" on:click={handleStartTab}>
+        <div class="tab-list" use:focusFirst={true}>
+          {#each tabs as tab (tab.index)}
+            <label class="tab-row">
+              <input type="checkbox" checked={picked.has(tab.index)} on:change={() => toggle(tab.index)} />
+              <span class="tab-name">{tab.name}</span>
+              {#if tab.current}<span class="tab-this">{$t('start.thisTab')}</span>{/if}
+              <span class="tab-agent">{tab.agent}</span>
+            </label>
+          {/each}
+        </div>
+
+        <div class="dialog-actions">
+          <button class="btn-option session" disabled={chosen.length === 0} on:click={handleStartChosen}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="3" width="18" height="18" rx="2"/>
-              <polygon points="10 8 16 12 10 16 10 8"/>
+              <polygon points="5 3 19 12 5 21 5 3"/>
             </svg>
-            <span>{$t('start.currentTab')}</span>
+            <span>{$t('start.startCount', { count: chosen.length })}</span>
           </button>
-        {/if}
-        <button class="btn-cancel" on:click={handleCancel}>
-          {$t('start.cancel')}
-        </button>
-      </div>
+          <div class="secondary-actions">
+            <button class="btn-cancel" on:click={handleBack}>{$t('start.back')}</button>
+            <button class="btn-cancel" on:click={handleCancel}>{$t('start.cancel')}</button>
+          </div>
+        </div>
+      {:else}
+        <p class="dialog-message">
+          {mode === 'running'
+            ? $t('start.runningMessage', { name: sessionName, count: tabs.length })
+            : $t('start.message', { name: sessionName })}
+        </p>
+
+        <div class="dialog-actions" use:focusFirst={cameBack}>
+          {#if mode === 'stopped'}
+            <button class="btn-option session" on:click={handleStartSession}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <line x1="9" y1="3" x2="9" y2="21"/>
+                <line x1="15" y1="3" x2="15" y2="21"/>
+              </svg>
+              <span>{hasFollowedWindows ? $t('start.entireSessionTabs') : $t('start.entireSession')}</span>
+            </button>
+          {/if}
+          {#if hasFollowedWindows || mode === 'running'}
+            <button class="btn-option tab" on:click={handleStartTab}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <polygon points="10 8 16 12 10 16 10 8"/>
+              </svg>
+              <span>{$t('start.currentTab')}</span>
+            </button>
+          {/if}
+          {#if canChoose}
+            <button class="btn-option choose" on:click={handleChoose}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 11 12 14 22 4"/>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+              </svg>
+              <span>{$t('start.choose')}</span>
+            </button>
+          {/if}
+          <button class="btn-cancel" on:click={handleCancel}>
+            {$t('start.cancel')}
+          </button>
+        </div>
+      {/if}
     </div>
   </div>
 {/if}
@@ -156,6 +251,82 @@
   .btn-option.session:hover {
     transform: translateY(-1px);
     box-shadow: 0 6px 20px rgba(34, 197, 94, 0.4);
+  }
+
+  .btn-option.choose {
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+  }
+
+  .btn-option.choose:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(139, 92, 246, 0.4);
+  }
+
+  .btn-option:disabled,
+  .btn-option:disabled:hover {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .tab-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 40vh;
+    overflow-y: auto;
+    margin: -12px 0 20px;
+    text-align: left;
+  }
+
+  .tab-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #e4e4e7;
+    cursor: pointer;
+  }
+
+  .tab-row:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .tab-row input {
+    accent-color: #22c55e;
+    flex-shrink: 0;
+  }
+
+  .tab-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab-this {
+    color: #9ca3af;
+    flex-shrink: 0;
+  }
+
+  .tab-agent {
+    margin-left: auto;
+    padding-left: 12px;
+    font-size: 12px;
+    color: #6b7280;
+    flex-shrink: 0;
+  }
+
+  .secondary-actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .secondary-actions .btn-cancel {
+    flex: 1;
   }
 
   .btn-cancel {

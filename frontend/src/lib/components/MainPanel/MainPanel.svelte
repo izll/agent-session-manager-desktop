@@ -1038,7 +1038,7 @@
       on:showTerminal={() => selectView('terminal')}
       on:openColorDialog={() => dispatch('openColorDialog')}
       on:requestStop={() => dispatch('requestStop')}
-      on:requestStart={() => dispatch('requestStart')}
+      on:requestStart={(e) => dispatch('requestStart', e.detail)}
       on:requestResume={() => dispatch('requestResume')}
       on:openSettings={() => dispatch('openSettings')}
     />

@@ -38,6 +38,7 @@
   import { afterUnsavedChanges } from '../../stores/unsavedChanges';
   import { autoFocusDialog } from '../../utils/dialogActions';
   import { activeProjectId } from '../../stores/projects';
+  import { stoppedTabs, needsQuestion } from '../../utils/startTabs';
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
 
   interface TabColorTarget {
@@ -2019,6 +2020,12 @@
   async function handleStartStop() {
     if (!$selectedSession) return;
     if (currentTabStopped) {
+      // Several tabs stopped: ask whether only this one or a chosen set.
+      const tabs = stoppedTabs($selectedSession, windows, $selectedWindowIdx);
+      if (needsQuestion($selectedSession, tabs) === 'running') {
+        dispatch('requestStart', { tabs });
+        return;
+      }
       // Restart just this stopped tab
       try {
         await restartTab($selectedSession.id, $selectedWindowIdx);
