@@ -188,6 +188,8 @@ export function GetGitCommitDiff(arg1:string,arg2:string,arg3:string,arg4:boolea
 
 export function GetGitCommitFiles(arg1:string,arg2:string,arg3:number,arg4:string):Promise<Array<session.DiffFileSummary>>;
 
+export function GetGitCommitState(arg1:string,arg2:number,arg3:string):Promise<main.GitCommitState>;
+
 export function GetGitHistory(arg1:string,arg2:string,arg3:number,arg4:number,arg5:string):Promise<main.GitHistoryPage>;
 
 export function GetGitSyncPreview(arg1:string,arg2:number,arg3:string,arg4:string):Promise<main.GitSyncPreview>;
@@ -296,6 +298,12 @@ export function GetWindowAutoYes(arg1:string,arg2:number):Promise<boolean>;
 
 export function GetWindowList(arg1:string):Promise<Array<session.WindowInfo>>;
 
+export function GitCheckoutRemoteBranch(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<main.GitOpResult>;
+
+export function GitCommit(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:Array<string>,arg7:boolean,arg8:boolean):Promise<main.GitCommitResult>;
+
+export function GitCreateBranch(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<main.GitOpResult>;
+
 export function GitHubHasReposNear(arg1:string,arg2:number):Promise<boolean>;
 
 export function GitHubOpenCounts(arg1:string,arg2:boolean):Promise<main.GitHubCounts>;
@@ -308,9 +316,23 @@ export function GitHubReposOfSession(arg1:string):Promise<Record<number, string>
 
 export function GitHubReposOfTab(arg1:string,arg2:number):Promise<Array<main.GitHubRepoChoice>>;
 
+export function GitMerge(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string):Promise<main.GitMergeResult>;
+
+export function GitMergeAbort(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
+
 export function GitPull(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<main.GitSyncResult>;
 
 export function GitPush(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string,arg7:string):Promise<main.GitSyncResult>;
+
+export function GitStashApply(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string):Promise<void>;
+
+export function GitStashDrop(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string):Promise<void>;
+
+export function GitStashPop(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string):Promise<void>;
+
+export function GitStashSave(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<void>;
+
+export function GitSwitchBranch(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:boolean):Promise<main.GitOpResult>;
 
 export function GlobalSearch(arg1:string):Promise<Array<main.HistoryEntryInfo>>;
 
@@ -345,6 +367,8 @@ export function ListCheckpoints(arg1:string,arg2:number,arg3:string):Promise<mai
 export function ListGitBranches(arg1:string,arg2:number,arg3:string):Promise<main.GitBranchList>;
 
 export function ListGitRemoteBranches(arg1:string,arg2:number,arg3:string):Promise<main.GitRemoteBranchList>;
+
+export function ListGitStashes(arg1:string,arg2:number,arg3:string):Promise<Array<main.GitStash>>;
 
 export function ListIssues(arg1:string,arg2:string,arg3:string):Promise<Array<main.GitHubItem>>;
 

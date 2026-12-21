@@ -925,6 +925,7 @@ export namespace main {
 	    unpushedKnown: boolean;
 	    onServer: boolean;
 	    hasRemote: boolean;
+	    merging: boolean;
 
 	    static createFrom(source: any = {}) {
 	        return new GitBranchInfo(source);
@@ -941,6 +942,7 @@ export namespace main {
 	        this.unpushedKnown = source["unpushedKnown"];
 	        this.onServer = source["onServer"];
 	        this.hasRemote = source["hasRemote"];
+	        this.merging = source["merging"];
 	    }
 	}
 	export class GitBranchList {
@@ -1009,6 +1011,36 @@ export namespace main {
 	        this.refs = source["refs"];
 	        this.parents = source["parents"];
 	        this.unpushed = source["unpushed"];
+	    }
+	}
+	export class GitCommitResult {
+	    hash: string;
+	    pushed: boolean;
+	    pushError: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitCommitResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.hash = source["hash"];
+	        this.pushed = source["pushed"];
+	        this.pushError = source["pushError"];
+	    }
+	}
+	export class GitCommitState {
+	    merging: boolean;
+	    conflicts: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new GitCommitState(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.merging = source["merging"];
+	        this.conflicts = source["conflicts"];
 	    }
 	}
 	export class GitFetchResult {
@@ -1312,6 +1344,36 @@ export namespace main {
 	        this.error = source["error"];
 	    }
 	}
+	export class GitMergeResult {
+	    merged: boolean;
+	    fastForward: boolean;
+	    conflicts: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new GitMergeResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.merged = source["merged"];
+	        this.fastForward = source["fastForward"];
+	        this.conflicts = source["conflicts"];
+	    }
+	}
+	export class GitOpResult {
+	    branch: string;
+	    stashed: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new GitOpResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.branch = source["branch"];
+	        this.stashed = source["stashed"];
+	    }
+	}
 	export class GitRemoteBranch {
 	    remote: string;
 	    name: string;
@@ -1365,6 +1427,26 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class GitStash {
+	    ref: string;
+	    hash: string;
+	    message: string;
+	    branch: string;
+	    created: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitStash(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ref = source["ref"];
+	        this.hash = source["hash"];
+	        this.message = source["message"];
+	        this.branch = source["branch"];
+	        this.created = source["created"];
+	    }
 	}
 	export class GitSyncCommit {
 	    hash: string;

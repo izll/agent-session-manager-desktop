@@ -366,6 +366,10 @@ export function GetGitCommitFiles(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['GetGitCommitFiles'](arg1, arg2, arg3, arg4);
 }
 
+export function GetGitCommitState(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GetGitCommitState'](arg1, arg2, arg3);
+}
+
 export function GetGitHistory(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['GetGitHistory'](arg1, arg2, arg3, arg4, arg5);
 }
@@ -582,6 +586,18 @@ export function GetWindowList(arg1) {
   return window['go']['main']['App']['GetWindowList'](arg1);
 }
 
+export function GitCheckoutRemoteBranch(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['GitCheckoutRemoteBranch'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function GitCommit(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8) {
+  return window['go']['main']['App']['GitCommit'](arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+}
+
+export function GitCreateBranch(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['GitCreateBranch'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function GitHubHasReposNear(arg1, arg2) {
   return window['go']['main']['App']['GitHubHasReposNear'](arg1, arg2);
 }
@@ -606,12 +622,40 @@ export function GitHubReposOfTab(arg1, arg2) {
   return window['go']['main']['App']['GitHubReposOfTab'](arg1, arg2);
 }
 
+export function GitMerge(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['GitMerge'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
+export function GitMergeAbort(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GitMergeAbort'](arg1, arg2, arg3, arg4);
+}
+
 export function GitPull(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['GitPull'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function GitPush(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
   return window['go']['main']['App']['GitPush'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+}
+
+export function GitStashApply(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['GitStashApply'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
+export function GitStashDrop(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['GitStashDrop'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
+export function GitStashPop(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['GitStashPop'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
+export function GitStashSave(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['GitStashSave'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function GitSwitchBranch(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['GitSwitchBranch'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function GlobalSearch(arg1) {
@@ -680,6 +724,10 @@ export function ListGitBranches(arg1, arg2, arg3) {
 
 export function ListGitRemoteBranches(arg1, arg2, arg3) {
   return window['go']['main']['App']['ListGitRemoteBranches'](arg1, arg2, arg3);
+}
+
+export function ListGitStashes(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ListGitStashes'](arg1, arg2, arg3);
 }
 
 export function ListIssues(arg1, arg2, arg3) {

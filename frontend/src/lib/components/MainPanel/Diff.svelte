@@ -278,6 +278,10 @@
   import { menuPosition } from '../../utils/menuPosition';
   import { claimMenu, releaseMenu } from '../../utils/openMenu';
   import { describeBackendError } from '../../utils/backendError';
+  import { canCommit, commitPaths, tickedFiles } from '../../utils/commitSelection';
+  import type { GitSyncDirection } from '../../utils/gitSync';
+  import { revalidateGitBranch, type GitRepositoryTarget } from '../../stores/gitBranch';
+  import GitSyncPanel from '../common/GitSyncPanel.svelte';
   import { hunkLineNumbers, formatDiffComments, type DiffComment } from '../../utils/diffComments';
   import { diffComments, diffCommentsKey, setDiffComments } from '../../stores/diffComments';
   import { diffHiddenRules, hiddenRepoFor, knownHiddenRepo, hideInDiff, showInDiff } from '../../stores/diffHidden';
@@ -748,6 +752,10 @@
       loadedRoot = root;
       syncSelection();
       cacheDiff(rootCacheKey, { diff, files });
+      // Whether a commit here would conclude a merge, read with every list.
+      if (mode === 'full' && !folder?.serverId) {
+        void refreshCommitState(sessionId, windowIdx, root, `${requestedKey}\x1f${root}`);
+      }
     } catch (e) {
       if (generation !== loadGeneration || projectId !== get(activeProjectId) || sessionId !== get(selectedSessionId) ||
           windowIdx !== tabIdx() || mode !== diffMode || !active) return;
@@ -2303,6 +2311,129 @@
   $: commentedFlat = new Set(flatPlaces.flatMap((place, i) =>
     commentsOn(myComments, selectedFile?.path, place).length ? [i] : []));
   $: fileComments = selectedFile ? myComments.filter((c) => c.file === selectedFile?.path) : [];
+
+  // --- Commit -------------------------------------------------------------
+  //
+  // The uncommitted view commits what it shows: the ticked files (all, until
+  // the user unticks some), or a merge in progress whole. Only on this
+  // computer, as push and pull. Reactive parts last, like the comments', for
+  // the same reason.
+
+  /** What the user unticked; everything else shown is ticked, files that
+   *  appear later included. Hidden files are not shown, so not committed. */
+  let unticked = new Set<string>();
+  let commitMessage = '';
+  let committing = false;
+  /** How the last commit ended, above the panes: the list may empty after
+   *  it, and the box with it. */
+  let commitNotice = '';
+  let commitError = '';
+  let commitNoticeEl: HTMLDivElement;
+  /** Whether a commit here concludes a merge; null until read. */
+  let commitState: main.GitCommitState | null = null;
+  /** Why it could not be read: the box then commits nothing on a guess. */
+  let commitStateError = '';
+  let commitStateGeneration = 0;
+  /** The push/pull panel, opened when "Commit and push" could not push. */
+  let commitSync: { direction: GitSyncDirection; target: GitRepositoryTarget } | null = null;
+  let commitSyncBusy = false;
+  let lastCommitTarget = '';
+
+  function setTick(path: string, on: boolean) {
+    const next = new Set(unticked);
+    if (on) next.delete(path); else next.add(path);
+    unticked = next;
+  }
+
+  async function refreshCommitState(sessionId: string, windowIdx: number, root: string, key: string) {
+    const generation = ++commitStateGeneration;
+    try {
+      const state = await App.GetGitCommitState(sessionId, windowIdx, root);
+      if (destroyed || generation !== commitStateGeneration || key !== `${loadedDiffKey}\x1f${loadedRoot}`) return;
+      commitState = state;
+      commitStateError = '';
+    } catch (e) {
+      if (destroyed || generation !== commitStateGeneration) return;
+      // Not knowing is not "no merge": ticks sent into a merge would be
+      // ignored and the merge concluded whole. Nothing is offered until it
+      // can be read; the reason is shown.
+      commitState = null;
+      commitStateError = describeBackendError(e);
+    }
+  }
+
+  async function runCommit(push: boolean) {
+    const target = currentTarget();
+    if (!target || target.mode !== 'full' || !commitReady) return;
+    const merge = commitMerging;
+    const paths = merge ? [] : commitPaths(shownFiles, commitTicked);
+    committing = true;
+    commitError = '';
+    commitNotice = '';
+    closeCommitSync();
+    try {
+      // The mode shown goes along: the backend refuses if the repository is
+      // no longer in it.
+      const result = await App.GitCommit(target.sessionId, target.windowIdx, target.root, target.projectId,
+        commitMessage, paths, merge, push);
+      if (destroyed) return;
+      const hash = (result.hash || '').slice(0, 7);
+      if (isCurrentTarget(target)) {
+        commitMessage = '';
+        unticked = new Set();
+      }
+      if (push && !result.pushed) {
+        commitNotice = $t('diff.commit.notPushed', { hash, reason: describeBackendError(result.pushError) });
+        // The commit stands; the panel shows where the branch is now, and
+        // offers what can be done from there.
+        commitSync = {
+          direction: result.pushError === 'error.gitBehind' ? 'pull' : 'push',
+          target: { projectId: target.projectId, sessionId: target.sessionId, windowIdx: target.windowIdx, root: target.root },
+        };
+        claimMenu(closeCommitSync);
+      } else {
+        commitNotice = $t(push ? 'diff.commit.pushed' : 'diff.commit.done', { hash });
+      }
+    } catch (e) {
+      if (destroyed) return;
+      commitError = describeBackendError(e);
+    } finally {
+      if (!destroyed) committing = false;
+    }
+    if (destroyed) return;
+    void revalidateGitBranch();
+    // The list before the commit is the wrong one now.
+    invalidateDiffCache();
+    if (isCurrentTarget(target)) void loadDiff();
+  }
+
+  /** Closed for another menu too — unless a push or pull is running in it:
+   *  the panel shows how that ends, as the badge's does. */
+  function closeCommitSync() {
+    if (!commitSync) return;
+    releaseMenu(closeCommitSync);
+    if (!commitSyncBusy) commitSync = null;
+  }
+
+  $: commitOffered = diffMode === 'full' && !!diffFolder && !diffFolder.serverId;
+  $: commitMerging = !!commitState?.merging;
+  $: commitConflicts = commitState?.conflicts ?? [];
+  $: commitTicked = tickedFiles(shownFiles, unticked);
+  $: commitReady = !committing && commitState !== null && canCommit(commitMessage, commitTicked, commitMerging, commitConflicts.length);
+  $: commitTicks = commitOffered && !commitMerging && statusFilter !== 'skipped';
+  // Another tab, folder or mode: the ticks and the message were for that one.
+  $: {
+    const key = commitOffered ? `${loadedDiffKey}\x1f${loadedRoot}` : '';
+    if (key !== lastCommitTarget) {
+      lastCommitTarget = key;
+      unticked = new Set();
+      commitMessage = '';
+      commitNotice = '';
+      commitError = '';
+      commitState = null;
+      commitStateError = '';
+    }
+  }
 </script>
 
 <svelte:window
@@ -2401,6 +2532,20 @@
       </button>
     </div>
   </div>
+
+  {#if commitNotice || commitError}
+    <!-- How the last commit ended. Above everything: a commit can empty the
+         list, and the box with it. -->
+    <div
+      class="diff-error commit-notice"
+      class:ok={!commitError}
+      role={commitError ? 'alert' : 'status'}
+      bind:this={commitNoticeEl}
+    >
+      <span class="commit-notice-text">{commitError || commitNotice}</span>
+      <button class="nav-btn" on:click={() => { commitNotice = ''; commitError = ''; }}>×</button>
+    </div>
+  {/if}
 
   {#if loading && !diff}
     <div class="diff-state loading">{$t('diff.loading')}</div>
@@ -2581,6 +2726,17 @@
                   on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectFile(file.path); } }}
                 >
                   <div class="file-main">
+                    {#if commitTicks}
+                      <input
+                        type="checkbox"
+                        class="commit-tick"
+                        checked={commitTicked.has(file.path)}
+                        title={$t('diff.commit.tick')}
+                        aria-label={$t('diff.commit.tick')}
+                        on:click|stopPropagation={(e) => setTick(file.path, e.currentTarget.checked)}
+                        on:keydown={(e) => { if (e.key === ' ') e.stopPropagation(); }}
+                      />
+                    {/if}
                     <span class="file-status {file.status}" title={statusLabel(file.status, $t)}>{statusLetter(file.status)}</span>
                     <span
                       class="file-type-dot"
@@ -2678,6 +2834,17 @@
               on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectFile(file.path); } }}
             >
               <div class="file-main">
+                {#if commitTicks}
+                  <input
+                    type="checkbox"
+                    class="commit-tick"
+                    checked={commitTicked.has(file.path)}
+                    title={$t('diff.commit.tick')}
+                    aria-label={$t('diff.commit.tick')}
+                    on:click|stopPropagation={(e) => setTick(file.path, e.currentTarget.checked)}
+                    on:keydown={(e) => { if (e.key === ' ') e.stopPropagation(); }}
+                  />
+                {/if}
                 <span class="file-status {file.status}" title={statusLabel(file.status, $t)}>{statusLetter(file.status)}</span>
                 <span
                   class="file-type-dot"
@@ -2754,6 +2921,43 @@
           {/each}
           {/each}
         </div>
+        {/if}
+        {#if commitOffered}
+          <form class="commit-box" on:submit|preventDefault={() => runCommit(false)}>
+            {#if commitStateError}
+              <div class="commit-info conflicts" role="alert">
+                {$t('diff.commit.stateUnknown', { reason: commitStateError })}
+              </div>
+            {:else if commitMerging}
+              <div class="commit-info merging">{$t('diff.commit.merging')}</div>
+              {#if commitConflicts.length}
+                <div class="commit-info conflicts" title={commitConflicts.join('\n')}>
+                  {$t('diff.commit.conflicts', { files: commitConflicts.join(', ') })}
+                </div>
+              {/if}
+            {:else}
+              <div class="commit-info">{$t('diff.commit.ticked', { count: commitTicked.size, total: shownFiles.length })}</div>
+            {/if}
+            <textarea
+              class="commit-message"
+              rows="3"
+              bind:value={commitMessage}
+              placeholder={$t('diff.commit.message')}
+              aria-label={$t('diff.commit.message')}
+              disabled={committing}
+              on:keydown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); void runCommit(false); }
+              }}
+            ></textarea>
+            <div class="commit-actions">
+              <button type="submit" class="commit-btn primary" disabled={!commitReady}>
+                {committing ? $t('diff.commit.committing') : commitMerging ? $t('diff.commit.commitMerge') : $t('diff.commit.commit')}
+              </button>
+              <button type="button" class="commit-btn" disabled={!commitReady} on:click={() => runCommit(true)}>
+                {$t('diff.commit.commitAndPush')}
+              </button>
+            </div>
+          </form>
         {/if}
       </div>
 
@@ -3084,6 +3288,18 @@
   on:confirm={() => { showAllConfirm = false; void showRules(hiddenRules); }}
   on:cancel={() => (showAllConfirm = false)}
 />
+
+{#if commitSync}
+  <!-- "Commit and push" could not push: the push/pull panel, on the branch as
+       it is now, for the folder this diff shows. -->
+  <GitSyncPanel
+    direction={commitSync.direction}
+    forTarget={commitSync.target}
+    anchor={commitNoticeEl}
+    bind:busy={commitSyncBusy}
+    on:close={() => { releaseMenu(closeCommitSync); commitSync = null; }}
+  />
+{/if}
 
 <!-- The file list's context menu: hide from the view, or go to the file in
      the file browser. Portalled so the list's scroller cannot clip it. -->
@@ -4230,4 +4446,86 @@
   }
   .comment-editor-actions .comment-save { background: rgba(var(--accent-rgb), 0.35); border-color: rgba(var(--accent-rgb), 0.6); }
   .comment-editor-actions button:disabled { opacity: 0.45; cursor: default; }
+
+  /* --- Commit ------------------------------------------------------------ */
+
+  .commit-tick {
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+    margin: 0 2px 0 0;
+    accent-color: var(--accent, #6366f1);
+    cursor: pointer;
+  }
+
+  /* At the foot of the file pane, under the list that scrolls. */
+  .commit-box {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .commit-info {
+    font-size: 11px;
+    color: var(--text-muted, #9ca3af);
+  }
+  .commit-info.merging { color: var(--text-primary, #e4e4e7); }
+  .commit-info.conflicts {
+    color: var(--error, #e5534b);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .commit-message {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 48px;
+    max-height: 30vh;
+    resize: vertical;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--text-primary, #e4e4e7);
+    background: var(--bg-input, rgba(0, 0, 0, 0.25));
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+    border-radius: 4px;
+    outline: none;
+  }
+  .commit-message:focus { border-color: rgba(var(--accent-rgb), 0.6); }
+  .commit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .commit-btn {
+    flex: 1 1 auto;
+    padding: 4px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--text-primary, #e4e4e7);
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .commit-btn.primary {
+    background: rgba(var(--accent-rgb), 0.3);
+    border-color: rgba(var(--accent-rgb), 0.6);
+  }
+  .commit-btn:disabled { opacity: 0.45; cursor: default; }
+
+  /* The banner's look, in the colour of a success when it is one. */
+  .commit-notice.ok {
+    border-color: rgba(var(--accent-rgb), 0.5);
+    background: rgba(var(--accent-rgb), 0.12);
+  }
+  .commit-notice-text {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 30vh;
+    overflow: auto;
+  }
 </style>

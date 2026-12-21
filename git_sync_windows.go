@@ -5,6 +5,7 @@ package main
 import (
 	"os/exec"
 	"strconv"
+	"time"
 
 	"github.com/izll/agent-session-manager-desktop/session"
 )
@@ -26,4 +27,12 @@ func detachFromTerminal(cmd *exec.Cmd) {
 		}
 		return nil
 	}
+}
+
+// stopGitOpGently stops the tree at once on Windows, as detachFromTerminal
+// does: there is no signal to ask a console-less git to stop with.
+func stopGitOpGently(cmd *exec.Cmd, grace time.Duration) {
+	detachFromTerminal(cmd)
+	// A hook's child can hold the output pipe open after git is killed.
+	cmd.WaitDelay = grace
 }

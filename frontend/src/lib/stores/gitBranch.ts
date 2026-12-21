@@ -20,6 +20,8 @@ export interface GitBranchInfo {
   /** The repository has a remote. Without one the branch menu offers to
    *  publish it to GitHub. */
   hasRemote?: boolean;
+  /** A merge is in progress: the badge says so and offers to abort it. */
+  merging?: boolean;
 }
 
 /** Branch of the currently selected tab's working directory, or null. */

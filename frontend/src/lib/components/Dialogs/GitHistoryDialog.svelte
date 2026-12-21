@@ -39,6 +39,8 @@
   import { relativeTime } from '../../utils/githubView';
   import { describeBackendError } from '../../utils/backendError';
   import { revalidateGitBranch } from '../../stores/gitBranch';
+  import { describeGitOpError } from '../../utils/gitOpError';
+  import { errorKey, errorDetail } from '../../utils/gitOps';
 
   export let show = false;
   export let projectId = '';
@@ -81,6 +83,21 @@
   let fetching = false;
   let fetchErrors: { remote: string; error: string }[] = [];
   let fetchGeneration = 0;
+
+  /**
+   * Merging the selected branch into the current one, and checking a remote
+   * branch out. One at a time; what happened, or why not, shows above the
+   * panes.
+   */
+  let opBusy = false;
+  let opNotice = '';
+  let opError = '';
+  /** The files a merge stopped on. The merge is left in progress until it is
+   *  aborted here or finished elsewhere. */
+  let mergeConflicts: string[] = [];
+  /** A remote branch could not be checked out because a local branch of its
+   *  name exists; that one is offered instead. */
+  let existingLocal = '';
 
   let commits: main.GitCommit[] = [];
   let hasMore = false;
@@ -349,6 +366,10 @@
     fetchGeneration++;
     fetching = false;
     fetchErrors = [];
+    opNotice = '';
+    opError = '';
+    mergeConflicts = [];
+    existingLocal = '';
     commits = [];
     unpushedTotal = 0;
     selectedHash = '';
@@ -501,6 +522,94 @@
   async function changeBranch(name: string) {
     branch = name;
     await loadHistory(true, activeRepositoryTarget, repositoryGeneration);
+  }
+
+  /**
+   * Runs one operation on the repository shown. On success the branch lists
+   * are read again and the view goes to the current branch, where a merge or
+   * a check-out lands; the badge re-reads its own.
+   */
+  async function runOp(action: (target: RepositoryTarget) => Promise<string>) {
+    const target = activeRepositoryTarget;
+    if (!target || opBusy) return;
+    const repository = repositoryGeneration;
+    opBusy = true;
+    opNotice = '';
+    opError = '';
+    existingLocal = '';
+    let succeeded = false;
+    try {
+      const notice = await action(target);
+      if (!targetIsCurrent(target, repository)) return;
+      opNotice = notice;
+      succeeded = true;
+    } catch (e) {
+      if (!targetIsCurrent(target, repository)) return;
+      opError = describeGitOpError(e);
+    } finally {
+      opBusy = false;
+    }
+    void revalidateGitBranch();
+    if (!succeeded) return;
+    await Promise.all([
+      loadBranches(target, repository),
+      loadRemoteBranches(target, repository),
+    ]);
+    if (targetIsCurrent(target, repository)) await changeBranch('');
+  }
+
+  function mergeBranch(name: string) {
+    // The branch the button named; the backend refuses if another one is
+    // checked out by the time it runs.
+    const into = currentBranch;
+    void runOp(async (target) => {
+      const result = await App.GitMerge(target.sessionId, target.windowIdx, target.root, target.projectId, name, into);
+      if (!result?.merged) {
+        mergeConflicts = result?.conflicts ?? [];
+        return '';
+      }
+      mergeConflicts = [];
+      return result.fastForward
+        ? $t('gitOps.fastForwarded', { branch: name })
+        : $t('gitOps.merged', { branch: name, current: into });
+    });
+  }
+
+  function checkOut(remoteName: string) {
+    void runOp(async (target) => {
+      try {
+        const result = await App.GitCheckoutRemoteBranch(
+          target.sessionId, target.windowIdx, target.root, target.projectId, remoteName);
+        return $t('gitOps.checkedOut', { branch: result?.branch || remoteName });
+      } catch (e) {
+        if (errorKey(e) === 'error.gitBranchExists') existingLocal = errorDetail(e);
+        throw e;
+      }
+    });
+  }
+
+  function switchToExisting() {
+    const name = existingLocal;
+    if (!name) return;
+    void runOp(async (target) => {
+      const result = await App.GitSwitchBranch(
+        target.sessionId, target.windowIdx, target.root, target.projectId, name, false);
+      return $t('gitOps.switched', { branch: result?.branch || name });
+    });
+  }
+
+  function abortMerge() {
+    void runOp(async (target) => {
+      await App.GitMergeAbort(target.sessionId, target.windowIdx, target.root, target.projectId);
+      mergeConflicts = [];
+      return $t('gitOps.mergeAborted');
+    });
+  }
+
+  /** The merge stays in progress, for the agent or the user to resolve. */
+  function leaveMerge() {
+    mergeConflicts = [];
+    opNotice = $t('gitOps.mergeLeft');
   }
 
   async function selectCommit(
@@ -1116,6 +1225,34 @@
         </div>
       </div>
 
+      {#if opBusy || opError || opNotice || mergeConflicts.length > 0}
+        <div class="op-banner" data-git-op>
+          {#if opBusy}
+            <p class="op-line">{$t('gitOps.working')}</p>
+          {:else if mergeConflicts.length > 0}
+            <div class="op-conflicts" role="alert">
+              <p class="op-line">{$t('gitOps.mergeConflicts')}</p>
+              <ul class="op-files">
+                {#each mergeConflicts as file}<li title={file}>{file}</li>{/each}
+              </ul>
+              <div class="op-actions">
+                <button class="op-btn danger" on:click={abortMerge}>{$t('gitOps.abortMerge')}</button>
+                <button class="op-btn" on:click={leaveMerge}>{$t('gitOps.leaveIt')}</button>
+              </div>
+            </div>
+          {:else if opError}
+            <p class="op-line error" role="alert">{opError}</p>
+            {#if existingLocal}
+              <div class="op-actions">
+                <button class="op-btn" on:click={switchToExisting}>{$t('gitOps.switchHint', { branch: existingLocal })}</button>
+              </div>
+            {/if}
+          {:else}
+            <p class="op-line notice" role="status">{opNotice}</p>
+          {/if}
+        </div>
+      {/if}
+
       <div class="history-body">
         <!-- Branches -->
         {#if branchesCollapsed}
@@ -1155,6 +1292,13 @@
               <span class="branch-name">{entry.name}</span>
               <BranchMarks {entry} />
             </button>
+            {#if branch === entry.name && currentBranch}
+              <div class="branch-ops">
+                <button class="op-btn" disabled={opBusy} on:click={() => mergeBranch(entry.name)}
+                  title={$t('gitOps.mergeInto', { branch: currentBranch })}
+                >{$t('gitOps.mergeInto', { branch: currentBranch })}</button>
+              </div>
+            {/if}
           {/each}
           {#if remoteRepository}
             <div class="pane-title remote-title" data-remote-section>
@@ -1199,6 +1343,17 @@
                   <span class="branch-name">{branchWithoutRemote(entry)}</span>
                   <span class="branch-date">{ago(entry.committed, $locale)}</span>
                 </button>
+                {#if branch === entry.name}
+                  <div class="branch-ops">
+                    {#if currentBranch}
+                      <button class="op-btn" disabled={opBusy} on:click={() => mergeBranch(entry.name)}
+                        title={$t('gitOps.mergeInto', { branch: currentBranch })}
+                      >{$t('gitOps.mergeInto', { branch: currentBranch })}</button>
+                    {/if}
+                    <button class="op-btn" disabled={opBusy} on:click={() => checkOut(entry.name)}
+                    >{$t('gitOps.checkOut')}</button>
+                  </div>
+                {/if}
               {/each}
             {/each}
             {#if remoteTruncated}
@@ -1696,6 +1851,75 @@
     background: rgba(255, 255, 255, 0.09);
     box-shadow: inset 2px 0 0 var(--accent, #61afef);
   }
+  /* Under the selected branch: what can be done with it. */
+  .branch-ops {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 2px 12px 8px;
+    background: rgba(255, 255, 255, 0.09);
+  }
+  .op-btn {
+    max-width: 100%;
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(var(--accent-rgb), 0.35);
+    background: rgba(var(--accent-rgb), 0.1);
+    color: inherit;
+    font: inherit;
+    font-size: 0.78em;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .op-btn:hover:not(:disabled) {
+    background: rgba(var(--accent-rgb), 0.22);
+  }
+  .op-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .op-btn.danger {
+    border-color: rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.08);
+  }
+  .op-btn.danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.18);
+  }
+
+  /* What a merge or a check-out did, or why it did not, across the top. */
+  .op-banner {
+    flex-shrink: 0;
+    padding: 8px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 0.85em;
+    max-height: 30%;
+    overflow-y: auto;
+  }
+  .op-line {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .op-line.error {
+    color: #e06c75;
+  }
+  .op-line.notice {
+    color: #98c379;
+  }
+  .op-files {
+    margin: 4px 0;
+    padding-left: 18px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.92em;
+  }
+  .op-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
   .branch-tag {
     font-size: 0.68em;
     opacity: 0.5;

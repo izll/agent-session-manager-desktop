@@ -53,6 +53,9 @@ type GitBranchInfo struct {
 	// HasRemote says the repository has a remote at all. Without one the
 	// badge offers to publish it; with one, pushing is what it offers.
 	HasRemote bool `json:"hasRemote"`
+	// Merging says a merge is in progress — one that stopped on conflicts,
+	// started here or by anyone. The badge shows it, with a way to abort.
+	Merging bool `json:"merging"`
 }
 
 type gitBranchCacheEntry struct {
@@ -159,6 +162,10 @@ func readGitBranchName(ctx context.Context, path string) GitBranchInfo {
 	}
 	info.Repository = true
 	info.HasRemote = len(gitRemoteNames(ctx, path)) > 0
+
+	if output, err = runDashboardGit(ctx, path, "rev-parse", "-q", "--verify", "MERGE_HEAD"); err == nil {
+		info.Merging = strings.TrimSpace(output) != ""
+	}
 
 	if output, err = runDashboardGit(ctx, path, "symbolic-ref", "--quiet", "--short", "HEAD"); err == nil {
 		info.Branch = strings.TrimSpace(output)

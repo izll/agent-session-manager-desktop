@@ -17,6 +17,12 @@
   import { folderNameOf } from '../../utils/newRepository';
   import GitSyncPanel from './GitSyncPanel.svelte';
   import PublishRepositoryDialog from '../Dialogs/PublishRepositoryDialog.svelte';
+  import StashDialog from '../Dialogs/StashDialog.svelte';
+  import ConfirmDialog from '../Dialogs/ConfirmDialog.svelte';
+  import * as App from '../../../../wailsjs/go/main/App';
+  import { switchRefusal } from '../../utils/gitOps';
+  import { describeGitOpError } from '../../utils/gitOpError';
+  import { reportError, reportNotice } from '../../stores/appErrors';
 
   /** 'statusbar' matches the muted bottom-bar items; 'header' sits by the name. */
   export let variant: 'header' | 'statusbar' = 'header';
@@ -32,6 +38,9 @@
   let menuRef: HTMLDivElement;
   /** Drops replies from a listing whose menu has already been closed/reopened. */
   let listGeneration = 0;
+  /** The tab the open menu was opened for, and its list read for. What the
+   *  menu does acts on it, not on whichever tab is current when a click lands. */
+  let menuTarget: GitRepositoryTarget | null = null;
 
   /** Which count's panel is open, if any. */
   let syncOpen: GitSyncDirection | null = null;
@@ -51,6 +60,100 @@
     publishTarget = currentGitTarget();
     publishFolderName = folderNameOf($gitBranch?.path || publishTarget?.root || '');
     if (publishTarget) showPublish = true;
+  }
+
+  // Switching and creating branches from the list. One at a time; the backend
+  // refuses while an agent works in the repository, and says which.
+  let opBusy = false;
+  let opError = '';
+  /** The branch a switch was refused for because of local changes: that row
+   *  offers "Stash and switch". Never forced — git's refusal stands. */
+  let refusedBranch = '';
+  let newBranchName = '';
+
+  let showStashes = false;
+  let stashTarget: GitRepositoryTarget | null = null;
+  let showAbortConfirm = false;
+  let abortTarget: GitRepositoryTarget | null = null;
+
+  /** After every operation the badge re-reads its branch; the backend has
+   *  dropped its cached answer. The diff view polls on its own. */
+  function afterOp() {
+    void revalidateGitBranch();
+  }
+
+  async function switchTo(name: string, stashFirst: boolean) {
+    const target = menuTarget;
+    if (opBusy || !target) return;
+    opBusy = true;
+    opError = '';
+    // The offer stays while it is taken up: removing the button under the
+    // click would make the window's click handler see a click outside the
+    // menu, and close it.
+    if (!stashFirst) refusedBranch = '';
+    try {
+      const result = await App.GitSwitchBranch(
+        target.sessionId, target.windowIdx, target.root, target.projectId, name, stashFirst);
+      close();
+      if (result?.stashed) reportNotice($t('gitOps.stashedAndSwitched', { branch: result.branch || name }));
+      afterOp();
+    } catch (e) {
+      opError = describeGitOpError(e);
+      if (!stashFirst && switchRefusal(String(e)) !== null) refusedBranch = name;
+    } finally {
+      opBusy = false;
+    }
+  }
+
+  async function createBranch() {
+    const name = newBranchName.trim();
+    const target = menuTarget;
+    if (opBusy || !target || !name) return;
+    opBusy = true;
+    opError = '';
+    refusedBranch = '';
+    try {
+      await App.GitCreateBranch(target.sessionId, target.windowIdx, target.root, target.projectId, name);
+      newBranchName = '';
+      close();
+      afterOp();
+    } catch (e) {
+      opError = describeGitOpError(e);
+    } finally {
+      opBusy = false;
+    }
+  }
+
+  function onNewBranchKeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void createBranch();
+    }
+  }
+
+  function openStashes() {
+    stashTarget = menuTarget;
+    close();
+    if (stashTarget) showStashes = true;
+  }
+
+  function askAbortMerge() {
+    abortTarget = menuTarget;
+    close();
+    if (abortTarget) showAbortConfirm = true;
+  }
+
+  async function abortMerge() {
+    const target = abortTarget;
+    abortTarget = null;
+    if (!target) return;
+    try {
+      await App.GitMergeAbort(target.sessionId, target.windowIdx, target.root, target.projectId);
+      reportNotice($t('gitOps.mergeAborted'));
+    } catch (e) {
+      reportError(describeGitOpError(e));
+    }
+    afterOp();
   }
 
   $: behind = formatBehind($gitBranch);
@@ -107,12 +210,17 @@
     loading = true;
     failed = false;
     try {
-      const target = currentGitTarget();
+      const target = menuTarget;
       const list = await listGitBranches(target);
+      if (generation !== listGeneration) return;
       const current = currentGitTarget();
-      if (generation !== listGeneration || !target || !current ||
+      if (!target || !current ||
           target.projectId !== current.projectId || target.sessionId !== current.sessionId ||
-          target.windowIdx !== current.windowIdx || target.root !== current.root) return;
+          target.windowIdx !== current.windowIdx || target.root !== current.root) {
+        // Another tab by now: this list, and what it offers, is not its.
+        close();
+        return;
+      }
       branches = list.branches || [];
       total = list.total;
       truncated = list.truncated;
@@ -139,6 +247,7 @@
     // the status bar, any other context menu. They used to sit on top of
     // each other.
     claimMenu(close);
+    menuTarget = currentGitTarget();
     // Lazily: the badge is mounted for every session, so listing on render
     // would fork a git process per session instead of per click.
     loadBranches();
@@ -172,6 +281,8 @@
     // user has already dismissed.
     listGeneration++;
     loading = false;
+    opError = '';
+    refusedBranch = '';
   }
 
   function handleWindowClick(e: MouseEvent) {
@@ -196,12 +307,18 @@
   // unpredictable point and could make this fire on every unrelated update.
   let lastMenuSignature = '';
   $: {
-    const signature = `${isOpen}|${loading}|${failed}|${branches.length}|${truncated}`;
+    // The operation's error, the stash offer and the "working" line change
+    // the height too.
+    const signature = `${isOpen}|${loading}|${failed}|${branches.length}|${truncated}|${opError}|${refusedBranch}|${opBusy}`;
     if (signature !== lastMenuSignature) {
       lastMenuSignature = signature;
       if (isOpen) tick().then(positionMenu);
     }
   }
+
+  // Kept at the end: a reactive line placed earlier can reorder the blocks
+  // above, which lean on the order they are written in.
+  $: merging = !!$gitBranch?.merging;
 </script>
 
 <svelte:window on:click={handleWindowClick} on:keydown={handleWindowKeydown} on:resize={close} />
@@ -228,6 +345,9 @@
         <path d="M18 9a9 9 0 01-9 9"/>
       </svg>
       <span class="git-branch-name">{$gitBranch.branch}</span>
+      {#if merging}
+        <span class="git-merging" title={$t('gitOps.mergingHint')}>{$t('gitOps.merging')}</span>
+      {/if}
       <svg class="git-branch-chevron" class:open={isOpen} width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <polyline points="6 9 12 15 18 9"/>
       </svg>
@@ -283,9 +403,22 @@
   on:published={() => { void revalidateGitBranch(); }}
 />
 
+<StashDialog bind:show={showStashes} target={stashTarget} />
+
+<ConfirmDialog
+  bind:show={showAbortConfirm}
+  title={$t('gitOps.abortMergeTitle')}
+  message={$t('gitOps.abortMergeMessage')}
+  confirmText={$t('gitOps.abortMerge')}
+  cancelText={$t('common.cancel')}
+  variant="warning"
+  on:confirm={abortMerge}
+  on:cancel={() => { abortTarget = null; }}
+/>
+
 {#if isOpen}
-  <!-- Read-only listing: the rows are plain text, not buttons, so nothing here
-       offers to switch branches. -->
+  <!-- The current branch is a plain row; the others switch to themselves when
+       clicked. -->
   <div class="branch-menu" bind:this={menuRef} use:portal>
     <div class="branch-menu-title">{$t('gitBranch.listTitle')}</div>
     <!-- The history lives behind the branch badge because that is where a user
@@ -309,6 +442,25 @@
         {$t('publishRepo.menuItem')}
       </button>
     {/if}
+    {#if !$gitBranch?.onServer}
+      <button class="branch-menu-action" on:click={openStashes}>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9"/><line x1="10" y1="13" x2="14" y2="13"/>
+        </svg>
+        {$t('gitOps.stashes')}
+      </button>
+      {#if merging}
+        <button class="branch-menu-action danger" on:click={askAbortMerge}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
+          </svg>
+          {$t('gitOps.abortMerge')}
+        </button>
+      {/if}
+    {/if}
+    {#if opError}
+      <div class="branch-menu-note error op-error" role="alert">{opError}</div>
+    {/if}
     {#if loading}
       <div class="branch-menu-note">{$t('gitBranch.listLoading')}</div>
     {:else if failed}
@@ -318,17 +470,43 @@
     {:else}
       <ul class="branch-list">
         {#each branches as branch (branch.name)}
-          <li class="branch-row" class:current={branch.current}>
-            <span class="branch-check">
-              {#if branch.current}
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <polyline points="20 6 9 17 4 12"/>
-                </svg>
-              {/if}
-            </span>
-            <span class="branch-row-name" title={branch.name}>{branch.name}</span>
-            <span class="branch-row-hash">{branch.hash}</span>
-          </li>
+          {#if branch.current || $gitBranch?.onServer}
+            <li class="branch-row" class:current={branch.current}>
+              <span class="branch-check">
+                {#if branch.current}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                {/if}
+              </span>
+              <span class="branch-row-name" title={branch.name}>{branch.name}</span>
+              <span class="branch-row-hash">{branch.hash}</span>
+            </li>
+          {:else}
+            <li class="branch-row switchable">
+              <button
+                type="button"
+                class="branch-row-switch"
+                title={$t('gitOps.switchHint', { branch: branch.name })}
+                disabled={opBusy}
+                on:click={() => switchTo(branch.name, false)}
+              >
+                <span class="branch-check"></span>
+                <span class="branch-row-name">{branch.name}</span>
+                <span class="branch-row-hash">{branch.hash}</span>
+              </button>
+            </li>
+            {#if refusedBranch === branch.name}
+              <li class="branch-refusal">
+                <button
+                  type="button"
+                  class="branch-stash-switch"
+                  disabled={opBusy}
+                  on:click={() => switchTo(branch.name, true)}
+                >{$t('gitOps.stashAndSwitch')}</button>
+              </li>
+            {/if}
+          {/if}
         {/each}
       </ul>
       {#if truncated}
@@ -336,6 +514,29 @@
           {$t('gitBranch.listTruncated', { shown: branches.length, total })}
         </div>
       {/if}
+    {/if}
+    {#if !$gitBranch?.onServer && !loading && !failed}
+      <div class="branch-new">
+        <input
+          type="text"
+          class="branch-new-input"
+          bind:value={newBranchName}
+          placeholder={$t('gitOps.newBranchPlaceholder')}
+          aria-label={$t('gitOps.newBranchPlaceholder')}
+          spellcheck="false"
+          disabled={opBusy}
+          on:keydown={onNewBranchKeydown}
+        />
+        <button
+          type="button"
+          class="branch-new-create"
+          disabled={opBusy || !newBranchName.trim()}
+          on:click={createBranch}
+        >{$t('gitOps.create')}</button>
+      </div>
+    {/if}
+    {#if opBusy}
+      <div class="branch-menu-note">{$t('gitOps.working')}</div>
     {/if}
 
   </div>
@@ -362,6 +563,25 @@
   }
   .branch-menu-action:hover {
     background: rgba(255, 255, 255, 0.07);
+  }
+  .branch-menu-action.danger {
+    color: #fca5a5;
+  }
+
+  /* A merge stopped half-way: shown on the badge itself, where it is seen
+     before the next switch is attempted. */
+  .git-merging {
+    padding: 0 5px;
+    border-radius: 8px;
+    border: 1px solid rgba(251, 146, 60, 0.5);
+    background: rgba(251, 146, 60, 0.15);
+    color: #fdba74;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
   }
 
   .git-branch {
@@ -550,6 +770,90 @@
     color: #9ca3af;
     cursor: default;
     user-select: text;
+  }
+
+  /* Other branches switch when clicked: the row is a button filling the
+     item, with the hover a clickable row needs. */
+  :global(.branch-menu .branch-row.switchable) {
+    padding: 0;
+  }
+
+  :global(.branch-menu .branch-row-switch) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 5px 8px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  :global(.branch-menu .branch-row-switch:hover:not(:disabled)) {
+    background: rgba(255, 255, 255, 0.07);
+    color: #e4e4e7;
+  }
+
+  :global(.branch-menu .branch-row-switch:disabled) {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  :global(.branch-menu .branch-refusal) {
+    padding: 2px 8px 6px 28px;
+  }
+
+  :global(.branch-menu .branch-stash-switch),
+  :global(.branch-menu .branch-new-create) {
+    padding: 3px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(var(--accent-rgb), 0.35);
+    background: rgba(var(--accent-rgb), 0.12);
+    color: #e4e4e7;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  :global(.branch-menu .branch-stash-switch:hover:not(:disabled)),
+  :global(.branch-menu .branch-new-create:hover:not(:disabled)) {
+    background: rgba(var(--accent-rgb), 0.24);
+  }
+
+  :global(.branch-menu .branch-stash-switch:disabled),
+  :global(.branch-menu .branch-new-create:disabled) {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  :global(.branch-menu .op-error) {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.branch-menu .branch-new) {
+    display: flex;
+    gap: 6px;
+    padding: 6px 4px 2px;
+    margin-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.branch-menu .branch-new-input) {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(0, 0, 0, 0.25);
+    color: #e4e4e7;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 12px;
   }
 
   :global(.branch-menu .branch-row.current) {

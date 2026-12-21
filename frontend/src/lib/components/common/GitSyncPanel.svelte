@@ -21,6 +21,9 @@
   export let direction: GitSyncDirection;
   /** The count pill the panel hangs from. */
   export let anchor: HTMLElement | null = null;
+  /** The repository to act on, when it is not the badge's: the Diff view
+   *  opens the panel for the folder it shows, which may be another. */
+  export let forTarget: GitRepositoryTarget | null = null;
 
   const dispatch = createEventDispatcher<{ close: void }>();
 
@@ -54,7 +57,7 @@
     result = null;
     runError = '';
     try {
-      target = currentGitTarget();
+      target = forTarget ? { ...forTarget } : currentGitTarget();
       if (!target) throw new Error('no repository');
       preview = await getGitSyncPreview(target, direction);
       pickedRemote = '';
