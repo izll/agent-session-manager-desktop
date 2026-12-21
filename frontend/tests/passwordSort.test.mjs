@@ -30,13 +30,22 @@ const usage = [
   use('a', '2026-12-21T10:00:00Z', 9, 'local'),
 ];
 
-test('alphabetical ignores case', () => {
-  const shuffled = [entries[5], entries[2], entries[0], entries[4], entries[1], entries[3]];
-  assert.deepEqual(ids(orderPasswords(shuffled, [], 'alpha', usage, [])), ['a', 'b', 'c', 'd', 'e', 'f']);
+// The backend's List sorts by name, ignoring case; alphabetical is its order, not
+// a second one here that could disagree with it.
+test('alphabetical keeps the order the backend sent', () => {
+  const sent = [entries[5], entries[2], entries[0], entries[4], entries[1], entries[3]];
+  assert.deepEqual(ids(orderPasswords(sent, [], 'alpha', usage, [])), ['f', 'c', 'a', 'e', 'b', 'd']);
+  assert.deepEqual(ids(orderPasswords(entries, [], 'alpha', usage, [])), ['a', 'b', 'c', 'd', 'e', 'f']);
+});
+
+test('alphabetical still puts the pinned first', () => {
+  const sent = [entries[5], entries[2], entries[0], entries[4], entries[1], entries[3]];
+  assert.deepEqual(ids(orderPasswords(sent, [pin('b')], 'alpha', usage, [])), ['b', 'f', 'c', 'a', 'e', 'd']);
 });
 
 test('an unknown or missing mode is alphabetical', () => {
-  assert.deepEqual(ids(orderPasswords(entries, [], 'nonsense', usage, [])), ['a', 'b', 'c', 'd', 'e', 'f']);
+  const sent = [entries[5], entries[2], entries[0], entries[4], entries[1], entries[3]];
+  assert.deepEqual(ids(orderPasswords(sent, [], 'nonsense', usage, [])), ['f', 'c', 'a', 'e', 'b', 'd']);
   assert.deepEqual(ids(orderPasswords(entries, null, undefined, null, null)), ['a', 'b', 'c', 'd', 'e', 'f']);
 });
 

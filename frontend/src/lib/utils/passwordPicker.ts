@@ -81,6 +81,9 @@ export function orderSources(
  * mode chosen: alphabetical; recently used; most used, ties by recency; or by source
  * in the order set, a source not in it last, by what it is called. Inside each, and
  * for the entries never used, alphabetical.
+ *
+ * Alphabetical is the order the entries came in: the backend lists them by name,
+ * ignoring case, and stays the one that decides it.
  */
 export function orderPasswords(
   entries: PasswordEntry[],
@@ -115,7 +118,7 @@ export function orderPasswords(
       break;
     }
     default:
-      compare = byName;
+      return orderWithPins(entries, pinned);
   }
   return orderWithPins([...entries].sort(compare), pinned);
 }
