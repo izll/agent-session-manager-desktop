@@ -6,6 +6,51 @@ Entries describe what changed for someone using the app. Internal refactoring,
 test and CI work is left out unless it changed behaviour. Dates are release
 dates; the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## 1.1.35 — 2026-12-22
+
+### Added
+
+- **Git from the app.** In the Diff view, tick the files and commit them — and push, if
+  the branch is up to date with its remote; during a merge, conclude it. The branch badge
+  switches branches with a click, makes new ones, and keeps your stashes (save, apply,
+  pop, drop); when local changes stand in the way of a switch it offers to stash them
+  first. The commit history merges a branch into the current one and checks out a remote
+  one. None of what rewrites the files runs while an agent of any session works, or waits
+  for you, anywhere in that repository.
+- **A new session with a new project.** The New Session dialog can make the folder by
+  name, with a git repository, a README and a first commit, and publish it to GitHub —
+  private by default. A folder in no repository can be made one. "Publish to GitHub…" in
+  the branch menu does it later for a repository with no remote.
+- **The remote's branches in the commit history,** under the local ones, with "Refresh
+  from remote" to fetch them.
+- **Told of new GitHub issues, pull requests and review requests.** Turn it on per
+  repository with the bell beside a tab's GitHub buttons: every new one, or only those
+  assigned to you or mentioning you, and your own too if you like. It comes as a desktop
+  notification and as a note in the window that stays until you open or close it; the
+  bell in the header keeps the last hundred, unread counted. It is checked every three
+  minutes in the background, and what came while the app was closed is told on the next
+  start.
+- **Pinned passwords, and an order for the rest.** Pin the passwords you use most — from
+  any source — and set their order in the password manager; they come first when one is
+  inserted. The others follow alphabetically, by most recent or most frequent use, or by
+  source in an order you choose.
+- **Several stopped tabs started at once.** Start asks whether only this tab or which
+  ones, when a session has more than one stopped.
+- **The reasoning effort in colour** beside the model in the status bar, from low to max.
+  Gemini and Cursor tabs show their model too, Cursor's with its effort.
+- **More of the window for an IDE plugin:** sessions and tabs made with every option,
+  changes, branches, GitHub counts, the history search, statistics, commands,
+  checkpoints, background agents, tasks, and the terminals of tabs on servers.
+
+### Fixed
+
+- **New Gemini tabs could not be resumed:** Gemini has saved its chats in a new format
+  since September, which the app did not recognise.
+- A background agent's session lost the group it had been put in.
+- Notes in the window could be hard to read, with what was behind them showing through,
+  and could cover the header's buttons.
+- Updated DOMPurify, for a security advisory.
+
 ## 1.1.34 — 2026-12-03
 
 ### Added
