@@ -26,3 +26,14 @@ export function claimToastSlot(): number {
 export function releaseToastSlot(slot: number): void {
   taken.delete(slot);
 }
+
+/**
+ * Where the lane starts, in px from the top: under the header, so a toast that
+ * stays until it is closed — a GitHub notification — never covers the header's
+ * buttons, its own bell among them. Measured, as the header has no fixed height.
+ */
+export function toastLaneTop(): number {
+  const header = typeof document === 'undefined' ? null : document.querySelector('header.header');
+  const bottom = header?.getBoundingClientRect().bottom ?? 0;
+  return bottom > 0 ? Math.round(bottom) + 8 : 20;
+}

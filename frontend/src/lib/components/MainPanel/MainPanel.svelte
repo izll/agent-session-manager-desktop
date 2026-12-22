@@ -17,6 +17,9 @@
   import GitHubReader from './GitHubReader.svelte';
   import { githubOpenCounts, refreshGitHubOpenCounts } from '../../stores/githubCounts';
   import { shownCounts, repoCountModes } from '../../utils/githubView';
+  import GitHubWatchButton from '../common/GitHubWatchButton.svelte';
+  import { githubOpenRequest, shownGitHubRepo, GITHUB_OPEN_REQUEST_TTL_MS, type GitHubOpenRequest } from '../../stores/githubWatch';
+  import { sameRepo } from '../../utils/githubWatch';
   import ViewOrderDropDialog from '../Dialogs/ViewOrderDropDialog.svelte';
   import { activities } from '../../stores/activities';
   import { checkpointsUnavailable, sessionAgentBusy } from '../../utils/checkpoints';
@@ -1022,6 +1025,26 @@
       showFolderError = true;
     }
   }
+
+  // A toast's Open (GitHubWatchToasts): the item in this tab's reader, once the tab
+  // shows its repository. One left too long is dropped rather than opened later; one
+  // opened is let go of (githubOpened), so a reader made again does not open it again.
+  let githubOpen: GitHubOpenRequest | null = null;
+  function githubOpened(event: CustomEvent<GitHubOpenRequest>) {
+    if (event.detail === githubOpen) githubOpen = null;
+  }
+  function takeGitHubOpen(request: GitHubOpenRequest | null, repo: string) {
+    if (!request || !sameRepo(request.repo, repo)) return;
+    githubOpenRequest.set(null);
+    if (Date.now() - request.at > GITHUB_OPEN_REQUEST_TTL_MS) return;
+    githubOpen = request;
+    if (githubViewsShown) selectView(request.kind);
+    else openGitHub(request.kind);
+  }
+  $: takeGitHubOpen($githubOpenRequest, githubRepo);
+  // Which repository a toast's Open finds shown here.
+  $: shownGitHubRepo.set(visible ? githubRepo : '');
+  onDestroy(() => shownGitHubRepo.set(''));
 </script>
 
 <div class="main-panel h-full flex flex-col">
@@ -1280,6 +1303,11 @@
             {#if githubCountsShown && githubShown}<span class="github-count" class:hot={githubIssuesHot} data-highlight={githubIssuesHot} data-github-count>{githubShown.issues}</span>{/if}
           </button>
           {/if}
+          <!-- What is told of this repository as it comes: new issues, pull requests,
+               review requests. The repository's own setting, the same in each of its tabs. -->
+          {#if githubRepo}
+          <GitHubWatchButton repo={githubRepo} />
+          {/if}
           <!-- Here rather than in the history or the branch badge: a
                checkpoint is taken of the working tree, right before handing it
                to the agent in this tab, and this bar is what sits beside the
@@ -1489,11 +1517,11 @@
         {#if githubViewsShown}
           <div class="view-panel" class:active={activeView === 'prs'}>
             <GitHubReader kind="prs" sessionId={$selectedSessionId ?? ''} windowIdx={$selectedWindowIdx ?? 0}
-              active={visible && activeView === 'prs'} />
+              active={visible && activeView === 'prs'} openRequest={githubOpen} on:opened={githubOpened} />
           </div>
           <div class="view-panel" class:active={activeView === 'issues'}>
             <GitHubReader kind="issues" sessionId={$selectedSessionId ?? ''} windowIdx={$selectedWindowIdx ?? 0}
-              active={visible && activeView === 'issues'} />
+              active={visible && activeView === 'issues'} openRequest={githubOpen} on:opened={githubOpened} />
           </div>
         {/if}
       </div>
@@ -1615,6 +1643,8 @@
   kind={gitHubTarget.kind}
   sessionId={gitHubTarget.sessionId}
   windowIdx={gitHubTarget.windowIdx}
+  openRequest={githubOpen}
+  on:opened={githubOpened}
 />
 <CheckpointsDialog
   bind:show={showCheckpoints}

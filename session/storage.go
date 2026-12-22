@@ -43,6 +43,7 @@ type Storage struct {
 	projectsMu         sync.Mutex
 	lockMu             sync.Mutex
 	runningMu          sync.Mutex // guards the running.json record (running_snapshot.go)
+	githubWatchMu      sync.Mutex // guards github_watch.json (github_watch.go)
 	configDir          string
 	configPath         string
 	projectID          string // Active project ID ("" = default)
@@ -239,6 +240,8 @@ type Settings struct {
 	// GitHubRepoCounts overrides GitHubIssueCount and GitHubPrCount for one
 	// repository ("owner/repo"): one the user owns counted in full, say.
 	GitHubRepoCounts map[string]GitHubRepoCounting `json:"github_repo_counts,omitempty"`
+	// What the user is told about new issues is not here: it is the app's, not a
+	// project's (GitHubWatches). An old "github_watch" here is read once, to move it.
 	// TerminalCopyCleanAgents are the agents whose tabs that cleaning applies to:
 	// the ones that wrap their own output. Nil, never chosen, means the default;
 	// an empty list means none, which is why it is not omitempty.

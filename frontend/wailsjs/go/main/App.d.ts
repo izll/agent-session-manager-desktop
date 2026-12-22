@@ -193,6 +193,8 @@ export function GetGitCommitState(arg1:string,arg2:number,arg3:string):Promise<m
 
 export function GetGitHistory(arg1:string,arg2:string,arg3:number,arg4:number,arg5:string):Promise<main.GitHistoryPage>;
 
+export function GetGitHubWatches():Promise<Record<string, session.GitHubWatch>>;
+
 export function GetGitSyncPreview(arg1:string,arg2:number,arg3:string,arg4:string):Promise<main.GitSyncPreview>;
 
 export function GetGroups():Promise<Array<main.GroupInfo>>;
@@ -317,6 +319,8 @@ export function GitHubReposOfSession(arg1:string):Promise<Record<number, string>
 
 export function GitHubReposOfTab(arg1:string,arg2:number):Promise<Array<main.GitHubRepoChoice>>;
 
+export function GitHubWatchStatus():Promise<main.GitHubWatchStatus>;
+
 export function GitMerge(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string):Promise<main.GitMergeResult>;
 
 export function GitMergeAbort(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
@@ -367,6 +371,8 @@ export function ListCheckpoints(arg1:string,arg2:number,arg3:string):Promise<mai
 
 export function ListGitBranches(arg1:string,arg2:number,arg3:string):Promise<main.GitBranchList>;
 
+export function ListGitHubNotifications():Promise<Array<main.GitHubNotice>>;
+
 export function ListGitRemoteBranches(arg1:string,arg2:number,arg3:string):Promise<main.GitRemoteBranchList>;
 
 export function ListGitStashes(arg1:string,arg2:number,arg3:string):Promise<Array<main.GitStash>>;
@@ -388,6 +394,10 @@ export function ListSessionDirectory(arg1:string,arg2:string,arg3:number,arg4:st
 export function LockPasswordSources():Promise<void>;
 
 export function LogFrontend(arg1:string):Promise<void>;
+
+export function MarkAllGitHubNotificationsRead():Promise<void>;
+
+export function MarkGitHubNotificationRead(arg1:string):Promise<void>;
 
 export function MarkWhatsNewSeen():Promise<void>;
 
@@ -566,6 +576,10 @@ export function SessionMergeRefusals(arg1:string):Promise<Record<string, string>
 export function SetDiffDir(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
 
 export function SetExtraArgs(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
+
+export function SetGitHubWatch(arg1:string,arg2:session.GitHubWatch):Promise<void>;
+
+export function SetGitHubWatchField(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function SetGroupColor(arg1:string,arg2:string,arg3:string,arg4:boolean,arg5:string):Promise<void>;
 

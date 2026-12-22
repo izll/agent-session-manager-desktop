@@ -1298,6 +1298,36 @@ export namespace main {
 		}
 	}
 
+	export class GitHubNotice {
+	    id: string;
+	    repo: string;
+	    kind: string;
+	    number: number;
+	    title: string;
+	    url: string;
+	    more: number;
+	    moreAtLeast: boolean;
+	    at: string;
+	    read: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubNotice(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.repo = source["repo"];
+	        this.kind = source["kind"];
+	        this.number = source["number"];
+	        this.title = source["title"];
+	        this.url = source["url"];
+	        this.more = source["more"];
+	        this.moreAtLeast = source["moreAtLeast"];
+	        this.at = source["at"];
+	        this.read = source["read"];
+	    }
+	}
 	export class GitHubPublishTargets {
 	    available: boolean;
 	    reason: string;
@@ -1342,6 +1372,20 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.repo = source["repo"];
 	        this.error = source["error"];
+	    }
+	}
+	export class GitHubWatchStatus {
+	    available: boolean;
+	    reason: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubWatchStatus(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.available = source["available"];
+	        this.reason = source["reason"];
 	    }
 	}
 	export class GitMergeResult {
@@ -2759,6 +2803,7 @@ export namespace main {
 	    githubPrCount: string;
 	    githubHideReviews: boolean;
 	    githubRepoCounts: Record<string, session.GitHubRepoCounting>;
+	    githubWatch: Record<string, session.GitHubWatch>;
 	    terminalFontFamily: string;
 	    terminalShell: string;
 	    shellChoices: session.ShellChoice[];
@@ -2848,6 +2893,7 @@ export namespace main {
 	        this.githubPrCount = source["githubPrCount"];
 	        this.githubHideReviews = source["githubHideReviews"];
 	        this.githubRepoCounts = this.convertValues(source["githubRepoCounts"], session.GitHubRepoCounting, true);
+	        this.githubWatch = this.convertValues(source["githubWatch"], session.GitHubWatch, true);
 	        this.terminalFontFamily = source["terminalFontFamily"];
 	        this.terminalShell = source["terminalShell"];
 	        this.shellChoices = this.convertValues(source["shellChoices"], session.ShellChoice);
@@ -4119,6 +4165,24 @@ export namespace session {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.issues = source["issues"];
 	        this.prs = source["prs"];
+	    }
+	}
+	export class GitHubWatch {
+	    issues?: string;
+	    prs?: string;
+	    reviews?: boolean;
+	    own?: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new GitHubWatch(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.issues = source["issues"];
+	        this.prs = source["prs"];
+	        this.reviews = source["reviews"];
+	        this.own = source["own"];
 	    }
 	}
 

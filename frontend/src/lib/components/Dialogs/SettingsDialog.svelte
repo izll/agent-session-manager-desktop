@@ -34,6 +34,8 @@
   import { t, loadTranslations } from '../../i18n';
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
   import MobileAccessSection from './MobileAccessSection.svelte';
+  import GitHubWatchControls from '../common/GitHubWatchControls.svelte';
+  import { removeGitHubWatch, githubWatchUnavailable } from '../../stores/githubWatch';
   import ViewOrderEditor from '../common/ViewOrderEditor.svelte';
   import { normalizeViewOrder, isDefaultViewOrder, visibleViews, mergeVisibleOrder } from '../../utils/viewOrder';
 
@@ -689,6 +691,18 @@
       default: return action;
     }
   }
+
+  // The repositories whose new issues, pull requests and review requests are told,
+  // set with the bell at a tab's GitHub buttons: listed to change or give up. Why
+  // nothing can be told — gh missing, not logged in — asked each time Settings open.
+  let githubWatchReason = '';
+  let githubWatchAsked = false;
+  $: githubWatched = Object.keys($settings.githubWatch || {}).sort();
+  $: if (show && !githubWatchAsked) {
+    githubWatchAsked = true;
+    void githubWatchUnavailable().then((reason) => { githubWatchReason = reason; });
+  }
+  $: if (!show) githubWatchAsked = false;
 </script>
 
 {#if show}
@@ -1215,6 +1229,30 @@
                 </ul>
               </div>
             {/if}
+
+            <div class="setting-item column-item" data-setting="github-watch">
+              <span class="setting-info">
+                <span class="setting-label">{$t('githubWatch.settingsTitle')}</span>
+                <span class="setting-desc">{$t('githubWatch.settingsDesc')}</span>
+              </span>
+              {#if githubWatchReason}
+                <p class="github-watch-warning" data-github-watch-unavailable>{$t('githubWatch.unavailable', { reason: githubWatchReason })}</p>
+              {/if}
+              {#if githubWatched.length}
+                <ul class="repo-overrides github-watched">
+                  {#each githubWatched as repo (repo)}
+                    <li data-github-watched={repo}>
+                      <span class="repo-name">{repo}</span>
+                      <GitHubWatchControls {repo} />
+                      <button type="button" class="repo-reset" data-action="remove" title={$t('githubWatch.remove')}
+                        aria-label={$t('githubWatch.remove')} on:click={() => void removeGitHubWatch(repo)}>✕</button>
+                    </li>
+                  {/each}
+                </ul>
+              {:else}
+                <p class="github-watch-empty">{$t('githubWatch.none')}</p>
+              {/if}
+            </div>
 
             <label class="setting-item" data-setting="github-reviews">
               <span class="setting-info">
@@ -3153,6 +3191,10 @@
   .repo-overrides li { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #d4d4d8; }
   .repo-overrides .repo-name { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
   .repo-overrides .repo-mode { color: #a1a1aa; }
+  .github-watched li { align-items: flex-start; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+  .github-watched .repo-name { flex: 1 1 100%; }
+  .github-watch-warning { margin: 6px 0 0; font-size: 12px; color: #fbbf24; }
+  .github-watch-empty { margin: 6px 0 0; font-size: 12px; color: #8b8b95; }
   .repo-overrides .repo-reset {
     margin-left: auto; border: 0; background: transparent; color: #a1a1aa; cursor: pointer; padding: 2px 6px; border-radius: 4px;
   }

@@ -11,6 +11,12 @@ func WithCrossProcessFileLock(path string, action func() error) error {
 	return withCrossProcessFileLock(path, action)
 }
 
+// WriteFileAtomic replaces a file outside this package whole, never leaving it
+// half written: for a settings file such as the GitHub notifications.
+func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
+	return writeFileAtomic(path, data, mode)
+}
+
 func withCrossProcessFileLock(path string, action func() error) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

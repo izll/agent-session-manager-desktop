@@ -374,6 +374,10 @@ export function GetGitHistory(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['GetGitHistory'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function GetGitHubWatches() {
+  return window['go']['main']['App']['GetGitHubWatches']();
+}
+
 export function GetGitSyncPreview(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['GetGitSyncPreview'](arg1, arg2, arg3, arg4);
 }
@@ -622,6 +626,10 @@ export function GitHubReposOfTab(arg1, arg2) {
   return window['go']['main']['App']['GitHubReposOfTab'](arg1, arg2);
 }
 
+export function GitHubWatchStatus() {
+  return window['go']['main']['App']['GitHubWatchStatus']();
+}
+
 export function GitMerge(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['main']['App']['GitMerge'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
@@ -722,6 +730,10 @@ export function ListGitBranches(arg1, arg2, arg3) {
   return window['go']['main']['App']['ListGitBranches'](arg1, arg2, arg3);
 }
 
+export function ListGitHubNotifications() {
+  return window['go']['main']['App']['ListGitHubNotifications']();
+}
+
 export function ListGitRemoteBranches(arg1, arg2, arg3) {
   return window['go']['main']['App']['ListGitRemoteBranches'](arg1, arg2, arg3);
 }
@@ -764,6 +776,14 @@ export function LockPasswordSources() {
 
 export function LogFrontend(arg1) {
   return window['go']['main']['App']['LogFrontend'](arg1);
+}
+
+export function MarkAllGitHubNotificationsRead() {
+  return window['go']['main']['App']['MarkAllGitHubNotificationsRead']();
+}
+
+export function MarkGitHubNotificationRead(arg1) {
+  return window['go']['main']['App']['MarkGitHubNotificationRead'](arg1);
 }
 
 export function MarkWhatsNewSeen() {
@@ -1120,6 +1140,14 @@ export function SetDiffDir(arg1, arg2, arg3, arg4) {
 
 export function SetExtraArgs(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SetExtraArgs'](arg1, arg2, arg3, arg4);
+}
+
+export function SetGitHubWatch(arg1, arg2) {
+  return window['go']['main']['App']['SetGitHubWatch'](arg1, arg2);
+}
+
+export function SetGitHubWatchField(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetGitHubWatchField'](arg1, arg2, arg3);
 }
 
 export function SetGroupColor(arg1, arg2, arg3, arg4, arg5) {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
   import { fade, fly } from 'svelte/transition';
-  import { claimToastSlot, releaseToastSlot, toastSlotHeight } from './toastSlots';
+  import { claimToastSlot, releaseToastSlot, toastSlotHeight, toastLaneTop } from './toastSlots';
 
   export let message = '';
   export let variant: 'error' | 'success' | 'warning' | 'info' = 'error';
@@ -32,11 +32,16 @@
   // together stack instead of overlapping, and a gap left by one that closes
   // is reused by the next.
   let slot = -1;
-  $: slotOffset = 20 + Math.max(slot, 0) * toastSlotHeight;
+  /**
+   * Where it sits, in px from the top, when whoever shows it keeps its own slots of
+   * the lane for a stack of toasts (GitHubWatchToasts); null takes the next free slot.
+   */
+  export let top: number | null = null;
+  $: slotOffset = top ?? toastLaneTop() + Math.max(slot, 0) * toastSlotHeight;
 
   $: {
-    if (show && slot < 0) slot = claimToastSlot();
-    if (!show && slot >= 0) {
+    if (show && slot < 0 && top === null) slot = claimToastSlot();
+    if ((!show || top !== null) && slot >= 0) {
       releaseToastSlot(slot);
       slot = -1;
     }
@@ -98,12 +103,15 @@
 {#if show}
   <div
     class="toast"
-    style="top: {slotOffset}px; background: {variantConfig.bg}; border-color: {variantConfig.border}"
+    style="top: {slotOffset}px; background: linear-gradient({variantConfig.bg}, {variantConfig.bg}), var(--bg-raised, #1a1a2e); border-color: {variantConfig.border}"
     transition:fly={{ y: -20, duration: 200 }}
     role="alert"
   >
     <div class="toast-icon" style="color: {variantConfig.icon}">
-      {#if variant === 'error'}
+      {#if $$slots.icon}
+        <!-- One who knows better what the toast is about draws its own. -->
+        <slot name="icon" />
+      {:else if variant === 'error'}
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10"/>
           <line x1="15" y1="9" x2="9" y2="15"/>

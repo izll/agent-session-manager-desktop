@@ -16,6 +16,7 @@
   import { refreshGitHubOpenCounts } from '../../stores/githubCounts';
   import { settings, saveSettings } from '../../stores/settings';
   import { diffFolderVersion } from '../../stores/diffFolder';
+  import { openRequestDue, type GitHubOpenRequest } from '../../utils/githubWatch';
   import Select from '../common/Select.svelte';
 
   export let kind: 'prs' | 'issues' = 'prs';
@@ -23,8 +24,11 @@
   export let windowIdx = 0;
   /** Loads when first shown for a tab, not before. */
   export let active = false;
+  /** An item to open once the list is in: a toast's Open (GitHubWatchToasts). Said
+   *  back with "opened", so the one who asked lets go of it. */
+  export let openRequest: GitHubOpenRequest | null = null;
 
-  const dispatch = createEventDispatcher<{ repo: string }>();
+  const dispatch = createEventDispatcher<{ repo: string; opened: GitHubOpenRequest }>();
 
   let state = 'open';
   let search = '';
@@ -286,6 +290,16 @@
     clearDetail();
     await tick();
     void loadList();
+  }
+
+  // Opened once, when this reader shows the item's repository and its list is in, and
+  // not at all when it waited too long. Said back, so it is not opened again by a
+  // reader made later — the dialog opened again, the views shown again.
+  let openedRequest: GitHubOpenRequest | null = null;
+  $: if (openRequest && openRequestDue(openRequest, { kind, repo, loading, opened: openedRequest, now: Date.now() })) {
+    openedRequest = openRequest;
+    void choose({ number: openRequest.number } as main.GitHubItem);
+    dispatch('opened', openRequest);
   }
 </script>
 

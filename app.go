@@ -76,6 +76,7 @@ type App struct {
 	attentionMu       sync.Mutex
 	attentionCancel   context.CancelFunc
 	attentionWG       sync.WaitGroup
+	githubWatch       githubWatchRunner
 	orphanCleanupMu   sync.Mutex
 	orphanCleanupStop context.CancelFunc
 	orphanCleanupWG   sync.WaitGroup
@@ -180,6 +181,12 @@ func (a *App) startup(ctx context.Context) {
 	}
 	a.storage = storage
 	go purgeStaleDeletedFiles(storage.DeletedFilesDir(), time.Now())
+	// The GitHub subscriptions were once kept in the active project's settings; the
+	// first read moves them to the app's own file. Read now, before anything saves
+	// the project's settings without the old field.
+	if _, err := storage.GitHubWatches(); err != nil {
+		log.Printf("[github-watch] could not read the subscriptions: %v", err)
+	}
 
 	// Single-instance-per-project guard. Two GUIs on the same project attach
 	// to the same tmux sessions and rip each other's ptys out
@@ -232,6 +239,7 @@ func (a *App) startup(ctx context.Context) {
 		log.Printf("[notify] native desktop notification initialization failed: %v", err)
 	}
 	a.startAttentionWatcher(ctx)
+	a.startGitHubWatcher(ctx)
 	a.startTokenUsageWatcher()
 
 	// Set dictation callbacks (instance created in main.go). There is none without a
@@ -458,6 +466,7 @@ func (a *App) shutdown(ctx context.Context) {
 	// shutdown is about to invalidate.
 	a.stopAutoCheckForUpdate()
 	a.stopAttentionWatcher()
+	a.stopGitHubWatcher()
 	a.stopTokenUsage()
 	a.stopPasswords()
 	desktopNotificationCleanup(ctx)
@@ -4140,9 +4149,12 @@ type SettingsInfo struct {
 	GitHubPrCount             string   `json:"githubPrCount"`
 	GitHubHideReviews         bool     `json:"githubHideReviews"`
 	// GitHubRepoCounts: per repository; nil in a save is a save that did not mention it.
-	GitHubRepoCounts   map[string]GitHubRepoCounting `json:"githubRepoCounts"`
-	TerminalFontFamily string                        `json:"terminalFontFamily"`
-	TerminalShell      string                        `json:"terminalShell"`
+	GitHubRepoCounts map[string]GitHubRepoCounting `json:"githubRepoCounts"`
+	// GitHubWatch: the app's, not the project's (storage.GitHubWatches); read only
+	// here, SetGitHubWatch changes it, a save leaves it be.
+	GitHubWatch        map[string]GitHubWatch `json:"githubWatch"`
+	TerminalFontFamily string                 `json:"terminalFontFamily"`
+	TerminalShell      string                 `json:"terminalShell"`
 	// ShellChoices is what this platform offers for TerminalShell. Supplied by
 	// the backend because the answer is platform-specific and the frontend has
 	// no way to know which platform it is running on.
@@ -4201,6 +4213,12 @@ func (a *App) GetSettings() (*SettingsInfo, error) {
 	}
 	if settings == nil {
 		settings = &session.Settings{}
+	}
+	// The subscriptions are the app's: the same whichever project is open. One that
+	// cannot be read does not keep the rest of the settings from the window.
+	githubWatches, err := a.storage.GitHubWatches()
+	if err != nil {
+		log.Printf("[github-watch] could not read the subscriptions: %v", err)
 	}
 
 	// Language fallback so the i18n loader doesn't see an empty string.
@@ -4301,6 +4319,7 @@ func (a *App) GetSettings() (*SettingsInfo, error) {
 		GitHubPrCount:             normalGitHubMine(settings.GitHubPrCount),
 		GitHubHideReviews:         settings.GitHubHideReviews,
 		GitHubRepoCounts:          normalGitHubRepoCounts(settings.GitHubRepoCounts),
+		GitHubWatch:               normalGitHubWatches(githubWatches),
 		TerminalFontFamily:        settings.TerminalFontFamily,
 		GitBranchDisplay:          branchDisplay,
 		NotesDefaultScope:         lastUsedIfUnset(settings.NotesDefaultScope),

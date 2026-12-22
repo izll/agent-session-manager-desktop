@@ -105,6 +105,9 @@ export interface Settings {
   githubHideReviews: boolean;
   /** Per repository ("owner/repo"): 'all' or 'mine', over the two settings above. */
   githubRepoCounts: Record<string, { issues?: 'all' | 'mine'; prs?: 'all' | 'mine' }>;
+  /** Per repository (lower case): what is told of it as it comes. Changed only through
+   *  SetGitHubWatchField and read back (stores/githubWatch.ts); a save leaves it as it is. */
+  githubWatch: Record<string, { issues?: 'all' | 'mine'; prs?: 'all' | 'mine'; reviews?: boolean }>;
   markedWindowIdx: number;
   language: string;
   /** Interface accent colour id (see uiThemes.ts). */
@@ -236,6 +239,7 @@ function defaultSettings(): Settings {
     githubPrCount: '',
     githubHideReviews: false,
     githubRepoCounts: {},
+    githubWatch: {},
     markedWindowIdx: 0,
     language: 'en',
     uiTheme: 'violet',

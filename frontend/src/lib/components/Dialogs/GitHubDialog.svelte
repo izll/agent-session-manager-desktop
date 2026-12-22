@@ -9,11 +9,14 @@
   import { selectedSessionId, selectedWindowIdx } from '../../stores/sessions';
   import DialogCloseButton from '../common/DialogCloseButton.svelte';
   import GitHubReader from '../MainPanel/GitHubReader.svelte';
+  import type { GitHubOpenRequest } from '../../utils/githubWatch';
 
   export let show = false;
   export let kind: 'prs' | 'issues' = 'prs';
   export let sessionId = '';
   export let windowIdx = 0;
+  /** An item to open in it: a toast's Open; "opened" says it was. */
+  export let openRequest: GitHubOpenRequest | null = null;
 
   const dispatch = createEventDispatcher();
   let repo = '';
@@ -67,7 +70,7 @@
         </div>
       </div>
       <div class="github-dialog-body">
-        <GitHubReader {kind} {sessionId} {windowIdx} active={show} on:repo={(e) => { repo = e.detail; }} />
+        <GitHubReader {kind} {sessionId} {windowIdx} active={show} {openRequest} on:opened on:repo={(e) => { repo = e.detail; }} />
       </div>
     </div>
   </div>

@@ -218,6 +218,8 @@
   import { focusTerminal } from './lib/utils/focus';
   import { shortcutForEvent, capturingShortcut } from './lib/stores/shortcuts';
   import Toast from './lib/components/common/Toast.svelte';
+  import GitHubWatchToasts from './lib/components/common/GitHubWatchToasts.svelte';
+  import GitHubNotificationsBell from './lib/components/common/GitHubNotificationsBell.svelte';
   import { describeDuplicateConversations } from './lib/utils/duplicateConversations';
   import { describeBackgroundFailure, joinBackgroundFailures, type BackgroundFailure } from './lib/utils/backgroundFailure';
   import { stoppedTabs, needsQuestion, startOrder, type StartableTab } from './lib/utils/startTabs';
@@ -1947,6 +1949,8 @@
           {/if}
         </div>
       {/if}
+        <!-- What the GitHub watcher told, kept: a toast closed or missed is still here. -->
+        <GitHubNotificationsBell />
         <button class="btn btn-ghost btn-icon" on:click={() => showBgAgents = true} title={$t('bgAgents.open')}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="5" y="7" width="14" height="12" rx="2"/>
@@ -2385,6 +2389,7 @@
 <Toast bind:show={showDuplicateToast} message={duplicateMessage} revision={duplicateRevision} variant="warning" duration={0} />
 <Toast bind:show={showNoticeToast} message={noticeMessage} revision={noticeRevision} variant="success" duration={5000} />
 <Toast bind:show={showReopenToast} message={reopenToastMessage} revision={reopenToastRevision} variant={reopenToastVariant} duration={reopenToastVariant === 'success' ? 5000 : 9000} />
+<GitHubWatchToasts />
 
 <CodexDaemonNotice />
 
